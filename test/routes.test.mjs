@@ -1,0 +1,102 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createRoutes, splitProject } from '../lib/routes.js'
+import { createRegistry, CAPABILITY_MATRIX } from '../lib/platforms/registry.js'
+
+function makeCtx(config) {
+  const routes = []
+  const ctx = {
+    get(name) {
+      if (name === 'connection')
+        return {
+          fetch: {
+            register(route) {
+              routes.push(route)
+              return async () => {}
+            }
+          }
+        }
+      return null
+    }
+  }
+  return { ctx, routes }
+}
+
+const fakeFetch = async (url) => {
+  const u = String(url)
+  if (u.endsWith('/user')) return new Response(JSON.stringify({ login: 'alice' }), { status: 200 })
+  if (u.includes('/user/repos') || u.includes('/user/repos'))
+    return new Response(JSON.stringify([{ id: 1, full_name: 'alice/demo', html_url: 'u', default_branch: 'main', private: false }]), { status: 200 })
+  if (u.includes('/issues?'))
+    return new Response(JSON.stringify([{ id: 5, number: 5, title: 'Hi', body: '', state: 'open', labels: [], milestone: null, html_url: 'h', user: { login: 'alice' } }]), {
+      status: 200
+    })
+  return new Response('{}', { status: 200 })
+}
+
+test('status lists connected accounts and policy', async () => {
+  const { ctx } = makeCtx()
+  const { routes } = createRoutes({ ctx, config: { writeEnabled: false }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl: fakeFetch })
+  const status = routes.find((r) => r.path.endsWith('/status'))
+  const res = await status.fetch(new Request('http://x/api/dsh-project-hub/status'))
+  const json = await res.json()
+  assert.equal(json.ok, true)
+  assert.equal(json.value.accounts[0].login, 'alice')
+  assert.equal(json.value.policy.writeEnabled, false)
+  assert.equal(JSON.stringify(json).includes('"t"'), false)
+})
+
+test('writes are rejected while writeEnabled is false', async () => {
+  const { ctx } = makeCtx()
+  const { routes } = createRoutes({ ctx, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl: fakeFetch })
+  const create = routes.find((r) => r.path.endsWith('/issue/create'))
+  const res = await create.fetch(
+    new Request('http://x/api/dsh-project-hub/issue/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
+  )
+  assert.equal(res.status, 403)
+  const json = await res.json()
+  assert.equal(json.error.code, 'forbidden')
+})
+
+test('write allowed only for allowRepos when configured', async () => {
+  const { ctx } = makeCtx()
+  let called = 0
+  const fetchImpl = async (url, init) => {
+    if (String(url).includes('/issues') && init?.method === 'POST') {
+      called++
+      return new Response(JSON.stringify({ id: 1, number: 1, title: 'T', state: 'open', labels: [], milestone: null }), { status: 201 })
+    }
+    return fakeFetch(url, init)
+  }
+  const { routes } = createRoutes({ ctx, config: { writeEnabled: true, allowRepos: ['alice/other'] }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+  const create = routes.find((r) => r.path.endsWith('/issue/create'))
+  const res = await create.fetch(
+    new Request('http://x/api/dsh-project-hub/issue/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
+  )
+  assert.equal(res.status, 403)
+  assert.equal(called, 0)
+})
+
+test('splitProject rejects invalid paths', () => {
+  assert.deepEqual(splitProject('github', 'a/b'), { platform: 'github', host: 'github.com', path: 'a/b', id: 'a/b', owner: 'a', repo: 'b' })
+  assert.throws(() => splitProject('gitee', 'noslash'))
+})
+
+test('capability matrix covers both platforms', () => {
+  assert.deepEqual(Object.keys(CAPABILITY_MATRIX).sort(), ['gitee', 'github'])
+  assert.ok(CAPABILITY_MATRIX.gitee.reviewVerdicts.includes('force'))
+})
+
+test('registry reports unsupported platform without throwing', () => {
+  const reg = createRegistry([{ platform: 'gongfeng', token: 'x' }])
+  assert.equal(reg.adapters.length, 0)
+  assert.equal(reg.problems[0].code, 'unsupported')
+})
+
+test('registry builds both adapters with tokens', () => {
+  const reg = createRegistry([
+    { platform: 'github', token: 'a' },
+    { platform: 'gitee', token: 'b' }
+  ])
+  assert.deepEqual(reg.platforms.sort(), ['gitee', 'github'])
+})

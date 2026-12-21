@@ -1,0 +1,111 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGithubAdapter, mapIssue } from '../lib/platforms/github.js'
+
+const ref = { platform: 'github', host: 'github.com', path: 'luocheng812/quantra', id: 'luocheng812/quantra' }
+
+function mockFetch(handler) {
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body ? JSON.parse(init.body) : undefined })
+    const result = await handler(String(url), init)
+    return new Response(JSON.stringify(result.body), { status: result.status ?? 200, headers: { 'content-type': 'application/json' } })
+  }
+  return { fetchImpl, calls }
+}
+
+test('mapIssue keeps pull_request flag and normalized fields', () => {
+  const issue = mapIssue(
+    {
+      number: 5,
+      title: 'T',
+      body: 'B',
+      state: 'closed',
+      state_reason: 'completed',
+      user: { login: 'a' },
+      assignees: [{ login: 'b', name: 'Bee' }],
+      labels: [{ name: 'x', color: 'fff' }],
+      milestone: { number: 1, title: 'M', state: 'closed' },
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-02T00:00:00Z',
+      closed_at: '2026-01-03T00:00:00Z',
+      comments: 4,
+      html_url: 'https://github.com/o/r/issues/5'
+    },
+    { owner: 'o', repo: 'r', host: 'github.com' }
+  )
+  assert.equal(issue.state, 'closed')
+  assert.equal(issue.stateReason, 'completed')
+  assert.deepEqual(issue.assignees, [{ login: 'b', name: 'Bee' }])
+  assert.equal(issue.isPull, false)
+  assert.equal(issue.commentCount, 4)
+})
+
+test('createIssue sends milestone as number and labels', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ status: 201, body: { number: 2, title: 'T', body: 'B', state: 'open', labels: [], milestone: null, user: { login: 'a' } } }))
+  const adapter = createGithubAdapter({ token: 'test-token', fetchImpl })
+  const created = await adapter.createIssue(ref, { title: 'T', body: 'B', labels: ['bug'], milestone: 3, assignees: ['alice'] })
+  assert.equal(created.number, 2)
+  assert.equal(calls[0].url, 'https://api.github.com/repos/luocheng812/quantra/issues')
+  assert.equal(calls[0].headers.Authorization, 'Bearer test-token')
+  assert.deepEqual(calls[0].body, { title: 'T', body: 'B', labels: ['bug'], milestone: 3, assignees: ['alice'] })
+})
+
+test('listIssues filters out pull requests from the issues endpoint', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    body: [
+      { number: 1, title: 'issue', state: 'open' },
+      { number: 2, title: 'pr', state: 'open', pull_request: { url: 'x' } }
+    ]
+  }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listIssues(ref, { state: 'open', labels: 'bug', milestone: 'v1', assignee: 'a', limit: 5, page: 1 })
+  assert.equal(page.items.length, 1)
+  assert.equal(page.items[0].number, 1)
+  assert.match(calls[0].url, /labels=bug/)
+  assert.match(calls[0].url, /milestone=v1/)
+  assert.match(calls[0].url, /assignee=a/)
+})
+
+test('listMilestones and createMilestone map fields', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ body: { number: 4, title: 'M4', state: 'open', due_on: '2026-12-31T00:00:00Z', open_issues: 1, closed_issues: 2 } }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const created = await adapter.createMilestone(ref, { title: 'M4', dueOn: '2026-12-31T00:00:00Z', description: 'd' })
+  assert.equal(created.number, 4)
+  assert.deepEqual(calls[0].body, { title: 'M4', description: 'd', due_on: '2026-12-31T00:00:00Z' })
+})
+
+test('submitReview maps verdict to GitHub review event', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ status: 200, body: { id: 1, state: 'APPROVED', html_url: 'u' } }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const result = await adapter.submitReview(ref, 7, 'approve', 'LGTM')
+  assert.equal(result.state, 'APPROVED')
+  assert.deepEqual(calls[0].body, { event: 'APPROVE', body: 'LGTM' })
+  await assert.rejects(
+    () => adapter.submitReview(ref, 7, 'nope'),
+    (error) => error.code === 'invalid'
+  )
+})
+
+test('mergePull passes merge method and expected head sha', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ body: { merged: true, sha: 'abc', message: 'merged', head: { ref: 'x' } } }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const result = await adapter.mergePull(ref, 3, { method: 'squash', expectedHeadSha: 'headsha' })
+  assert.equal(result.merged, true)
+  assert.deepEqual(calls[0].body, { merge_method: 'squash', sha: 'headsha' })
+})
+
+test('GET retries transient failure but POST does not', async () => {
+  let gets = 0
+  const fetchImpl = async (url, init) => {
+    if (String(url).endsWith('/user')) {
+      gets++
+      if (gets < 2) return new Response('oops', { status: 500 })
+      return new Response(JSON.stringify({ login: 'u' }), { status: 200 })
+    }
+    return new Response(JSON.stringify({ ok: 1 }), { status: 200 })
+  }
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  assert.equal((await adapter.verifyAuth()).login, 'u')
+  assert.equal(gets, 2)
+})

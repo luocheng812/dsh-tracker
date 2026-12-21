@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "项目枢纽",
+    "description": "在 GitHub 与 Gitee 上统一管理仓库的 Issue、Milestone 与 Pull Request。",
+    "detail": "docs/DETAIL.md"
+  }
+}

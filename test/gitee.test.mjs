@@ -1,0 +1,152 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGiteeAdapter, mapIssue, mapPull, mapMilestone } from '../lib/platforms/gitee.js'
+
+const ref = { platform: 'gitee', host: 'gitee.com', path: 'luocheng812/quantra', id: 'luocheng812/quantra' }
+
+function mockFetch(handler) {
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : undefined })
+    const result = await handler(String(url), init)
+    return new Response(JSON.stringify(result.body), { status: result.status ?? 200, headers: { 'content-type': 'application/json' } })
+  }
+  return { fetchImpl, calls }
+}
+
+test('mapIssue normalizes Gitee issue fields', () => {
+  const issue = mapIssue(
+    {
+      id: 123,
+      number: 7,
+      title: 'Bug',
+      body: 'details',
+      state: 'open',
+      user: { login: 'alice', name: 'Alice' },
+      assignee: { login: 'bob' },
+      labels: [{ name: 'bug', color: 'FF0000' }],
+      milestone: { number: 2, title: 'v1', state: 'open' },
+      created_at: '2026-01-02T03:04:05+08:00',
+      updated_at: '2026-01-03T00:00:00Z',
+      comments: 2,
+      html_url: 'https://gitee.com/o/r/issues/7'
+    },
+    { owner: 'o', repo: 'r', host: 'gitee.com' }
+  )
+  assert.equal(issue.platform, 'gitee')
+  assert.equal(issue.number, 7)
+  assert.equal(issue.state, 'open')
+  assert.deepEqual(issue.labels, [{ name: 'bug', color: 'FF0000' }])
+  assert.deepEqual(issue.milestone, { number: 2, title: 'v1', state: 'open' })
+  assert.equal(issue.createdAt, '2026-01-01T19:04:05.000Z')
+  assert.equal(issue.author.login, 'alice')
+  assert.equal(issue.webUrl, 'https://gitee.com/o/r/issues/7')
+})
+
+test('mapMilestone and mapPull handle Gitee shapes', () => {
+  const ms = mapMilestone(
+    { number: 3, title: 'M3', description: 'd', state: 'open', due_on: '2026-12-31T00:00:00Z', open_issues: 4, closed_issues: 2, html_url: 'https://gitee.com/o/r/milestones/3' },
+    { owner: 'o', repo: 'r', host: 'gitee.com' }
+  )
+  assert.equal(ms.id, '3')
+  assert.equal(ms.openIssues, 4)
+  const merged = mapPull(
+    {
+      id: 9,
+      number: 5,
+      title: 'fix',
+      state: 'merged',
+      merged_at: '2026-02-01T00:00:00Z',
+      head: { ref: 'fix', sha: 'abc' },
+      base: { ref: 'main', sha: 'def' },
+      user: { login: 'alice' },
+      draft: false
+    },
+    { owner: 'o', repo: 'r', host: 'gitee.com' }
+  )
+  assert.equal(merged.state, 'merged')
+  assert.equal(merged.head.sha, 'abc')
+  assert.equal(merged.base.ref, 'main')
+  assert.equal(merged.mergedAt, '2026-02-01T00:00:00.000Z')
+})
+
+test('createIssue uses /repos/{owner}/issues with repo in body and milestone as number', async () => {
+  const { fetchImpl, calls } = mockFetch((url) => {
+    if (url.includes('/repos/luocheng812/issues')) return { status: 201, body: { id: 1, number: 1, title: 't', body: 'b', state: 'open', labels: [], milestone: null } }
+    throw new Error('unexpected ' + url)
+  })
+  const adapter = createGiteeAdapter({ token: 'test-token', fetchImpl })
+  const created = await adapter.createIssue(ref, { title: 't', body: 'b', labels: ['bug', 'p1'], milestone: 2, assignee: 'alice' })
+  assert.equal(created.number, 1)
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].url, /^https:\/\/gitee\.com\/api\/v5\/repos\/luocheng812\/issues\?access_token=/)
+  assert.equal(calls[0].method, 'POST')
+  assert.deepEqual(calls[0].body, { repo: 'quantra', title: 't', body: 'b', labels: 'bug,p1', milestone: 2, assignee: 'alice' })
+})
+
+test('listIssues sends filters and maps a page', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ body: [{ id: 1, number: 1, title: 'A', body: '', state: 'open', labels: [], milestone: null }] }))
+  const adapter = createGiteeAdapter({ token: 'test-token', fetchImpl })
+  const page = await adapter.listIssues(ref, { state: 'open', milestone: 'v1', labels: 'bug', limit: 1, page: 2 })
+  assert.equal(page.items.length, 1)
+  assert.match(calls[0].url, /\/repos\/luocheng812\/quantra\/issues\?/)
+  assert.match(calls[0].url, /milestone=v1/)
+  assert.match(calls[0].url, /labels=bug/)
+  assert.match(calls[0].url, /per_page=1/)
+  assert.match(calls[0].url, /page=2/)
+  assert.equal(page.page.nextPage, 3)
+})
+
+test('token is redacted from error messages and never in message text', async () => {
+  const { fetchImpl } = mockFetch(() => ({ status: 401, body: { message: 'bad token test-token' } }))
+  const adapter = createGiteeAdapter({ token: 'secret-token-xyz', fetchImpl })
+  await assert.rejects(
+    () => adapter.verifyAuth(),
+    (error) => {
+      assert.equal(error.code, 'unauthorized')
+      assert.equal(error.message.includes('secret-token-xyz'), false)
+      return true
+    }
+  )
+})
+
+test('createMilestone requires due date and sends due_on', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ status: 201, body: { number: 1, title: 'M', state: 'open', due_on: '2026-12-31T00:00:00Z' } }))
+  const adapter = createGiteeAdapter({ token: 'test-token', fetchImpl })
+  await assert.rejects(
+    () => adapter.createMilestone(ref, { title: 'M' }),
+    (error) => error.code === 'invalid'
+  )
+  const ms = await adapter.createMilestone(ref, { title: 'M', dueOn: '2026-12-31T00:00:00Z', description: 'd' })
+  assert.equal(ms.number, 1)
+  assert.deepEqual(calls[0].body, { title: 'M', due_on: '2026-12-31T00:00:00Z', description: 'd' })
+})
+
+test('submitReview only supports force verdict', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ status: 201, body: {} }))
+  const adapter = createGiteeAdapter({ token: 'test-token', fetchImpl })
+  await assert.rejects(
+    () => adapter.submitReview(ref, 1, 'approve'),
+    (error) => error.code === 'unsupported'
+  )
+  const result = await adapter.submitReview(ref, 1, 'force', { force: true })
+  assert.equal(result.state, 'FORCED')
+  assert.match(calls[0].url, /\/pulls\/1\/review\?/)
+  assert.match(calls[0].url, /force=true/)
+})
+
+test('mergePull checks expected head and never retries writes', async () => {
+  let calls = 0
+  const fetchImpl = async (url, init) => {
+    calls++
+    if (String(url).includes('/merge')) throw Object.assign(new Error('boom'), { status: 500 })
+    if (String(url).match(/\/pulls\/5(\?|$)/)) return new Response(JSON.stringify({ number: 5, head: { sha: 'new', ref: 'x' } }), { status: 200 })
+    throw new Error('unexpected ' + url)
+  }
+  const adapter = createGiteeAdapter({ token: 't', fetchImpl })
+  await assert.rejects(
+    () => adapter.mergePull(ref, 5, { expectedHeadSha: 'old' }),
+    (error) => error.code === 'conflict'
+  )
+  assert.equal(calls, 1)
+})

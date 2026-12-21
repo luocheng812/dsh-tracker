@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Project hub",
+    "description": "Manage issues, milestones and pull requests on GitHub and Gitee from one DSH panel.",
+    "detail": "docs/DETAIL.md"
+  }
+}
