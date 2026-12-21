@@ -26,7 +26,8 @@
           # apiBase: https://gitee.com/api/v5
 ```
 
-- 令牌只从 DSH 凭据库（按 `tokenRef` 读取）或环境变量（`GITHUB_TOKEN` / `GITEE_TOKEN`）取得，不写入日志、不回显在界面或错误消息里。
+- 令牌只从 DSH 凭据库（按 `tokenRef` 读取）、进程环境变量（`GITHUB_TOKEN` / `GITEE_TOKEN`）或 GitHub 的 `gh auth login` keyring（GitHub 专用回退，经 `gh auth token` 读取）取得，不写入日志、不回显在界面或错误消息里。
+- 如果只配了 DSH `/api` 的登录态而没有 GitHub 令牌，仍可通过宿主已登录的 `gh` 使用 GitHub；Gitee 必须提供令牌或设置 `GITEE_TOKEN`。
 - `writeEnabled` 默认 `false`；`allowRepos` 为空表示允许所有可见仓库，非空时只允许列出的 `owner/repo`。
 
 ## 当前能力

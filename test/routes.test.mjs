@@ -100,3 +100,36 @@ test('registry builds both adapters with tokens', () => {
   ])
   assert.deepEqual(reg.platforms.sort(), ['gitee', 'github'])
 })
+import { resolveAccounts, resolveToken } from '../lib/config.js'
+
+test('resolveToken reads credentials.resolve and falls back to env', async () => {
+  const ctx = {
+    get: (name) => (name === 'credentials' ? { resolve: async (ref) => (ref === 'PROJECT_HUB_GITHUB_TOKEN' ? { value: 'from-cred', source: 'stored' } : undefined) } : null)
+  }
+  assert.equal(await resolveToken(ctx, { platform: 'github', tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', envName: 'GITHUB_TOKEN_NOT_SET' }), 'from-cred')
+  process.env.DSH_PROJECT_HUB_TEST_TOKEN = 'from-env'
+  assert.equal(await resolveToken(ctx, { platform: 'github', tokenRef: 'MISSING_REF', envName: 'DSH_PROJECT_HUB_TEST_TOKEN' }), 'from-env')
+  delete process.env.DSH_PROJECT_HUB_TEST_TOKEN
+})
+
+test('resolveAccounts only includes platforms with tokens', async () => {
+  const ctx = { get: () => null }
+  const accounts = await resolveAccounts(ctx, { github: { token: 'a' }, gitee: { enabled: false } })
+  assert.equal(accounts.length, 1)
+  assert.equal(accounts[0].platform, 'github')
+})
+import { resolveAccountsWithCli, readGhToken } from '../lib/config.js'
+
+test('resolveAccountsWithCli falls back to gh token when configured', async () => {
+  const ctx = { get: () => null }
+  const accounts = await resolveAccountsWithCli(ctx, { github: { enabled: true } })
+  assert.ok(
+    accounts.some((a) => a.platform === 'github'),
+    'expected github account from gh keyring'
+  )
+  assert.ok(accounts[0].token.length > 0)
+})
+
+test('readGhToken returns empty for a nonexistent explicit command', () => {
+  assert.equal(readGhToken('Z:/no-such-gh-command.exe'), '')
+})
