@@ -116,7 +116,7 @@
 ## 安全边界
 
 - 所有路由只接受 DSH owner 登录态（注册在 `connection.fetch` 的受认证通道上）。
-- 参数校验：`state` 仅接受 `open` / `closed` / `all` / `merged`，其它值 400 `invalid`；路径校验：`project` 只接受 `owner/repo` 两段且每段仅限字母、数字、`_ . -`（拒绝 `\`、`?`、`#`、空白、`%` 等会改变 URL 路径的字符——WHATWG URL 会把 `\` 当斜杠，`a\..\..\victim/repo` 曾可逃出仓库路径）；`number` 参数`number` 参数只允许字母、数字、`_`、`-`（1–64 字符，Gitee 的 `IL00OX` 等字符串编号可用）；含 `/`、`.`、空白或其它字符的 `number` 返回 400 `invalid`，在调用上游前拒绝——避免数字被直接拼进上游 URL 后穿越到其它仓库/路径（冒烟复现过 `number=1/../../../../repos/...`）。
+- 参数校验：`state` 仅接受 `open` / `closed` / `all`，其它值 400 `invalid`；路径校验：`project` 只接受 `owner/repo` 两段且每段仅限字母、数字、`_ . -`（拒绝 `\`、`?`、`#`、空白、`%` 等会改变 URL 路径的字符——WHATWG URL 会把 `\` 当斜杠，`a\..\..\victim/repo` 曾可逃出仓库路径）；`number` 参数`number` 参数只允许字母、数字、`_`、`-`（1–64 字符，Gitee 的 `IL00OX` 等字符串编号可用）；含 `/`、`.`、空白或其它字符的 `number` 返回 400 `invalid`，在调用上游前拒绝——避免数字被直接拼进上游 URL 后穿越到其它仓库/路径（冒烟复现过 `number=1/../../../../repos/...`）。
 - 令牌只来自 DSH 凭据库（`tokenRef`）、进程环境变量，或 GitHub 专用的 `gh auth token` 回退；不写入日志或界面文本，错误信息经脱敏。
 - 写操作不重试（避免重复评论/重复建单）；GET 在可重试的网络/限流错误上最多重试 2 次，单次请求超时 20 秒。GitHub 用 403 表达的限流（`x-ratelimit-remaining: 0`、有 `Retry-After` 或消息含 rate limit）归类为 `rate_limited`（HTTP 429）并按 GET 重试；普通 403 权限错误仍是 `forbidden` 且不重试。
 - 客户端只请求本插件自己的 `/api/dsh-project-hub/*` 路由；不读取其他插件 DOM，不注入外部脚本，不写 `localStorage`。
