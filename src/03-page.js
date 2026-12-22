@@ -699,6 +699,12 @@
     var selectedHook = React.useState(null)
     var selected = selectedHook[0]
     var setSelected = selectedHook[1]
+    var modeHook = React.useState('local')
+    var mode = modeHook[0]
+    var setMode = modeHook[1]
+    var tickHook = React.useState(0)
+    var tick = tickHook[0]
+    var setTick = tickHook[1]
     var tabHook = React.useState('issues')
     var tab = tabHook[0]
     var setTab = tabHook[1]
@@ -752,6 +758,12 @@
     var policy = status ? status.policy : { writeEnabled: false }
     var selectedWritable = policy.writeEnabled === true && (!policy.allowRepos || policy.allowRepos.length === 0 || policy.allowRepos.indexOf(selected ? selected.path : '') !== -1)
     var caps = selected && status && status.capabilities ? status.capabilities[selected.platform] : null
+    function openRemoteForLocal(repo) {
+      var hit = (projects || []).filter(function (p) { return p.platform === repo.platform && p.path === repo.slug })[0]
+      if (hit) setSelected(hit)
+      setMode('remote')
+      setTab('issues')
+    }
     return h('div', { className: 'dph-root' },
       h('style', null, CSS),
       h('div', { className: 'dph-shell' },
@@ -763,7 +775,11 @@
               h('h2', { className: 'dph-title' }, t('page.title')),
               h('div', { className: 'dph-subtitle' }, t('page.subtitle')))),
           h('div', { className: 'dph-header-actions' },
-            h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local') setTick(function (t) { return t + 1 }); else load() }, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+        h('div', { className: 'dph-modebar', role: 'tablist' },
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dph-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dph-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote'))),
+        mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
         h('div', { className: 'dph-status' },
           status ? status.accounts.map(function (a) {
             return h('span', { key: a.platform, className: 'dph-chip ' + (a.authenticated ? 'ok' : 'bad') },
@@ -800,7 +816,7 @@
                 [['issues', t('tabs.issues'), 'issue'], ['milestones', t('tabs.milestones'), 'milestone'], ['pulls', t('tabs.pulls'), 'pull']].map(function (item) {
                   return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dph-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
                 })),
-              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.empty'))))))
+              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.empty')))))))
   }
 
   function factory(require) {

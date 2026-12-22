@@ -1,0 +1,286 @@
+/** Local git scanning: real temp repos, read-only, bounded roots. */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { candidateRepos, clearScanCache, normalizeRoots, parseStatus, readRepo, readRepoDetail, scanRepos, validateRoots } from '../lib/localgit.js'
+import { createRoutes } from '../lib/routes.js'
+
+function git(dir, args) {
+  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+}
+
+function makeRepo(root, name, { commit = true, dirty = false } = {}) {
+  const dir = path.join(root, name)
+  fs.mkdirSync(dir, { recursive: true })
+  git(dir, ['init', '-q'])
+  git(dir, ['config', 'user.email', 'test@example.com'])
+  git(dir, ['config', 'user.name', 'Tester'])
+  fs.writeFileSync(path.join(dir, 'README.md'), '# ' + name + '\n')
+  if (commit) {
+    git(dir, ['add', '.'])
+    git(dir, ['commit', '-q', '-m', 'init ' + name])
+  }
+  if (dirty) fs.writeFileSync(path.join(dir, 'README.md'), '# changed\n')
+  return dir
+}
+
+test('normalizeRoots / validateRoots accept existing absolute dirs and reject relative paths', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-roots-'))
+  try {
+    assert.deepEqual(normalizeRoots([' ' + root + ' ', root, '', 'rel/dir']), [path.resolve(root)])
+    assert.equal(validateRoots([root]).ok, true)
+    const bad = validateRoots(['relative/path'])
+    assert.equal(bad.ok, false)
+    assert.match(bad.message, /absolute/)
+    const missing = validateRoots([path.join(root, 'nope')])
+    assert.equal(missing.ok, false)
+    assert.match(missing.message, /not a directory/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('candidateRepos finds repos at roots and one level below, deduped', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-cand-'))
+  try {
+    makeRepo(root, 'one')
+    makeRepo(root, 'two')
+    const found = candidateRepos([root])
+      .map((p) => path.basename(p))
+      .sort()
+    assert.deepEqual(found, ['one', 'two'])
+    const found2 = candidateRepos([root, path.join(root, 'one')])
+      .map((p) => path.basename(p))
+      .sort()
+    assert.deepEqual(found2, ['one', 'two'])
+    // a root that is itself a repository is returned once
+    const self = candidateRepos([path.join(root, 'one')]).map((p) => path.basename(p))
+    assert.deepEqual(self, ['one'])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('readRepo reads branch, dirty files, upstream/ahead and last commit without writing', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-read-'))
+  try {
+    const repo = makeRepo(root, 'dirty-repo', { dirty: true })
+    git(repo, ['checkout', '-q', '-b', 'feature/demo'])
+    const r = await readRepo(repo)
+    assert.equal(r.name, 'dirty-repo')
+    assert.equal(r.branch, 'feature/demo')
+    assert.equal(r.hasCommits, true)
+    assert.equal(r.changed.length, 1)
+    assert.match(r.changed[0].code, /M/)
+    assert.equal(r.changed[0].file, 'README.md')
+    assert.equal(r.lastCommit.subject, 'init dirty-repo')
+    assert.equal(r.ahead, 0)
+    assert.equal(r.remote, '')
+    assert.equal(r.platform, '')
+    // reading did not change anything
+    assert.equal(git(repo, ['status', '--porcelain']).trim(), 'M README.md')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('parseStatus handles porcelain v2 branch headers, untracked and ahead counts', () => {
+  const text = [
+    '# branch.oid 1234567',
+    '# branch.head main',
+    '# branch.upstream origin/main',
+    '# branch.ab +2 -1',
+    '1 .M N... 100644 100644 100644 abcdef abcdef README.md',
+    '? new-file.txt'
+  ].join('\n')
+  const st = parseStatus(text)
+  assert.equal(st.branch, 'main')
+  assert.equal(st.upstream, 'origin/main')
+  assert.equal(st.ahead, 2)
+  assert.equal(st.behind, 1)
+  assert.equal(st.changed.length, 2)
+  assert.equal(st.changed[1].code, '??')
+  const initial = parseStatus('# branch.oid (initial)\n# branch.head main\n')
+  assert.equal(initial.hasCommits, false)
+})
+
+test('readRepoDetail lists commits, branches and unpushed commits', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-detail-'))
+  try {
+    const repo = makeRepo(root, 'detail-repo')
+    git(repo, ['branch', 'other'])
+    const det = await readRepoDetail(repo)
+    assert.equal(det.commits.length, 1)
+    assert.equal(det.commits[0].subject, 'init detail-repo')
+    assert.equal(det.branches.length, 2)
+    assert.equal(det.unpushed.length, 0)
+    assert.equal(det.stash, 0)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('scanRepos prefers config localRoots and reports counts; cache can be bypassed', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-scan-'))
+  try {
+    makeRepo(root, 'clean-one')
+    makeRepo(root, 'dirty-one', { dirty: true })
+    const ctx = { get: () => null }
+    const config = { localRoots: [root] }
+    clearScanCache()
+    const snap = await scanRepos(ctx, config, { force: true })
+    assert.equal(snap.source, 'config')
+    assert.equal(snap.counts.total, 2)
+    assert.equal(snap.counts.dirty, 1)
+    assert.equal(snap.repos.length, 2)
+    const cached = await scanRepos(ctx, config)
+    assert.equal(cached.at, snap.at)
+    const forced = await scanRepos(ctx, config, { force: true })
+    assert.equal(forced.counts.total, 2)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('scanRepos falls back to DSH workspaceRegistry paths and their parents', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ws-'))
+  try {
+    makeRepo(root, 'from-workspace')
+    const ctx = { get: (name) => (name === 'workspaceRegistry' ? { list: () => [{ path: path.join(root, 'from-workspace') }] } : null) }
+    clearScanCache()
+    const snap = await scanRepos(ctx, {}, { force: true })
+    assert.equal(snap.source, 'workspaces')
+    assert.equal(snap.counts.total, 1)
+    assert.equal(snap.repos[0].name, 'from-workspace')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('GET /local and /local/repo serve read-only repo data and reject unknown dirs', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-routes-'))
+  try {
+    const repo = makeRepo(root, 'route-repo', { dirty: true })
+    clearScanCache()
+    const routes = createRoutes({ ctx: { get: () => null }, config: { localRoots: [root] }, loadAccounts: async () => [] }).routes
+    const list = routes.find((r) => r.path === '/api/dsh-project-hub/local')
+    const one = routes.find((r) => r.path === '/api/dsh-project-hub/local/repo')
+    assert.ok(list && list.methods.includes('GET'))
+    assert.ok(one && one.methods.includes('GET'))
+    const res = await list.fetch(new Request('http://x/api/dsh-project-hub/local?refresh=1'))
+    const body = await res.json()
+    assert.equal(body.ok, true)
+    assert.equal(body.value.counts.total, 1)
+    assert.equal(body.value.repos[0].name, 'route-repo')
+    assert.equal(body.value.repos[0].changed.length, 1)
+    const detail = await one.fetch(new Request('http://x/api/dsh-project-hub/local/repo?dir=' + encodeURIComponent(repo)))
+    const dbody = await detail.json()
+    assert.equal(dbody.ok, true)
+    assert.equal(dbody.value.name, 'route-repo')
+    assert.ok(Array.isArray(dbody.value.commits))
+    const missing = await one.fetch(new Request('http://x/api/dsh-project-hub/local/repo?dir=' + encodeURIComponent(path.join(root, '..', 'elsewhere'))))
+    assert.equal(missing.status, 404)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('localRoots is editable through the settings route and validated', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-set-'))
+  try {
+    const edits = []
+    const editor = {
+      async edit(entry, change) {
+        edits.push(change({}, {}))
+      }
+    }
+    const ctx = {
+      get: (name) => (name === 'configEditor' ? editor : null),
+      fiber: { entry: { id: 'dsh-project-hub' } }
+    }
+    const routes = createRoutes({ ctx, config: {}, loadAccounts: async () => [] }).routes
+    const route = routes.find((r) => r.path.endsWith('/settings'))
+    const res = await route.fetch(
+      new Request('http://x/api/dsh-project-hub/settings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ localRoots: [root, ' ' + root + ' ', 'relative/nope'] })
+      })
+    )
+    assert.equal(res.status, 400)
+    assert.equal(edits.length, 0)
+    const res2 = await route.fetch(
+      new Request('http://x/api/dsh-project-hub/settings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ localRoots: [root, ' ' + root + ' '] })
+      })
+    )
+    assert.equal(res2.status, 200)
+    assert.deepEqual(edits[0].localRoots, [path.resolve(root)])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('scanRepos reports ahead and no-upstream accurately against a bare remote', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ahead-'))
+  try {
+    const bare = path.join(root, 'remote.git')
+    fs.mkdirSync(bare)
+    git(bare, ['init', '--bare', '-q'])
+    const work = path.join(root, 'work')
+    fs.mkdirSync(work)
+    git(work, ['init', '-q'])
+    git(work, ['config', 'user.email', 'test@example.com'])
+    git(work, ['config', 'user.name', 'Tester'])
+    fs.writeFileSync(path.join(work, 'a.txt'), 'a')
+    git(work, ['add', '.'])
+    git(work, ['commit', '-q', '-m', 'first'])
+    git(work, ['remote', 'add', 'origin', bare])
+    git(work, ['push', '-q', '-u', 'origin', 'HEAD'])
+    fs.writeFileSync(path.join(work, 'a.txt'), 'b')
+    git(work, ['commit', '-q', '-am', 'second'])
+    clearScanCache()
+    const snap = await scanRepos({ get: () => null }, { localRoots: [root] }, { force: true })
+    const repo = snap.repos.find((r) => r.name === 'work')
+    assert.ok(repo.upstream)
+    assert.equal(repo.ahead, 1)
+    assert.equal(repo.behind, 0)
+    assert.equal(snap.counts.ahead, 1)
+    const det = await readRepoDetail(work)
+    assert.equal(det.unpushed.length, 1)
+    assert.equal(det.unpushed[0].subject, 'second')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('project_hub local actions list repos and a single repo, read-only', async () => {
+  const { runProjectHub } = await import('../lib/tools.js')
+  const { mkdtempSync: mk, rmSync } = fs
+  const root = mk(path.join(os.tmpdir(), 'dsh-ph-tool-'))
+  try {
+    makeRepo(root, 'tool-repo')
+    clearScanCache()
+    const ctx = { get: () => null }
+    const out = await runProjectHub({ action: 'local' }, {}, { ctx, config: { localRoots: [root] } })
+    assert.match(out, /本地 git 仓库 \(1\)/)
+    assert.match(out, /tool-repo/)
+    const one = await runProjectHub({ action: 'local_repo', dir: path.join(root, 'tool-repo') }, {}, { ctx, config: { localRoots: [root] } })
+    assert.match(one, /local tool-repo ·/)
+    assert.match(one, /init tool-repo/)
+    await assert.rejects(() => runProjectHub({ action: 'local_repo', dir: path.join(root, 'missing') }, {}, { ctx, config: { localRoots: [root] } }), /not found/)
+    await assert.rejects(() => runProjectHub({ action: 'local_repo' }, {}, { ctx, config: { localRoots: [root] } }), /dir/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    clearScanCache()
+  }
+})

@@ -2,11 +2,21 @@
 
 Browse and manage issues, milestones and pull requests for **GitHub and Gitee** repositories from one DeepSeek Harness (DSH) panel.
 
-Current version: **0.3.0**. After installation, open it from the DSH sidebar entry **Project board** (Chinese UI: 「项目看板」).
+Current version: **0.3.1**. After installation, open it from the DSH sidebar entry **Project board** (Chinese UI: 「项目看板」). The default page is **My projects** (local git repositories); the **Remote issues / PRs** tab is the GitHub/Gitee issue milestone PR layer.
 
 > Writes are off by default. The plugin is read-only until you explicitly set `writeEnabled: true` in the profile's `cordis.patch.yml` (subject to `allowRepos`). In read-only mode the panel hides every write control and the Host's write routes answer `forbidden`.
 
 ## Screenshots
+
+**Default page: My projects (local git)**
+
+![My projects (light)](docs/screenshots/local-home-light.png)
+
+![My projects (dark)](docs/screenshots/local-home-dark.png)
+
+![My projects (narrow)](docs/screenshots/local-home-narrow.png)
+
+**Remote issues / PRs**
 
 ![Main page (light)](docs/screenshots/home-light.png)
 
@@ -19,6 +29,16 @@ Current version: **0.3.0**. After installation, open it from the DSH sidebar ent
 ![DSH Settings → Project board](docs/screenshots/settings-light.png)
 
 > Rendered from the real `client.js` (React + jsdom + mocked Host API) and headless Chrome by `scripts/preview-ui.mjs`. More: `docs/screenshots/` (`home-narrow.png`, `milestones-light.png`, `pull-detail-light.png`, `settings-dark.png`).
+
+## Default page: My projects = your local git repositories
+
+The first screen is **local git state**, not a remote issue table (read-only):
+
+- Five stat cards: local repos, needs you (dirty or unpushed), uncommitted, unpushed, no upstream.
+- Left list: defaults to "Needs attention" (dirty / ahead) with All / Uncommitted / Unpushed filters; each row shows repo name, branch, platform, dirty/ahead/behind counts, last commit date and subject. Filter by name, path or owner/repo.
+- Right detail: uncommitted changes (per file M/A/D/R/NEW + add/remove line counts), unpushed commits, recent commits, branches and the remote URL. "Open remote issues / PRs" switches to the Remote tab and selects the same owner/repo when connected.
+- `localRoots` setting (DSH Settings → Project board → Local scan roots): one absolute directory per line; empty means auto-discover from the DSH workspace list and their parent directories. Scanning is one level deep; never recursive over the disk.
+- On 2026-12-23 01:00 this machine auto-discovered **20 repos** from DSH workspaces (3 dirty, 2 ahead, 2 without upstream); with localRoots configured it showed all **24** (including the DSH plugin repos and Obsidian vaults). The `local-home-*` screenshots render those real repositories.
 
 ## Install
 
@@ -38,6 +58,7 @@ DSH Settings (Ctrl+, or the sidebar settings entry) now lists **Project board** 
 
 - **Account tokens**: one password field each for GitHub and Gitee. Saving stores the value in the **DSH credential store** (default refs `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`). The page only shows configured / not configured, the source (DSH credential store / environment) and the provider's masked preview (`ghp_…abcd`); the full token is never echoed and the field is cleared after saving. **Clear token** removes the stored value (an environment fallback may then apply again).
 - **Write policy**: `writeEnabled` (off by default), `dryRun`, `allowRepos` (one `owner/repo` per line, empty = unlimited) and `allowHosts` (one hostname per line).
+- **Local scan roots (`localRoots`)**: one absolute directory per line; empty = DSH workspaces auto-discovery.
 - **Advanced** (collapsed): `github.enabled` / `gitee.enabled`, `github.tokenRef` / `gitee.tokenRef`, `github.apiBase` / `gitee.apiBase` and `github.ghCommand`.
 - **Saving**: policy fields are written back to the profile through the official `configEditor.edit()` (never by hand-editing YAML) and the plugin reloads with the new policy. Saving only a token never triggers a config reload. Every save appends a `settings.update` audit entry with field names only.
 - You can still write the same values by hand in the profile's `cordis.patch.yml` (next section). `stateDir` is not editable from the page; use the `PROJECT_HUB_STATE_DIR` environment variable or the config block.

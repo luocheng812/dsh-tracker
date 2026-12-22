@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.1 (2026-12-23)
+
+### Changed — local git first (「我的项目」)
+
+- **默认页变成「我的项目」**：先读本机 git 仓库的**本地状态**，不再一上来就是远端 issue 表格。顶部 5 格：本地仓库 / 需要你处理 / 有未提交改动 / 有未推送提交 / 没有上游。
+- **列表**：按「需要注意（默认）/ 全部 / 未提交 / 未推送」筛选；每条一行：仓库名、分支、平台、变更数、ahead/behind、最后提交日期与主题。支持按名字/路径/远端筛选。
+- **详情**：未提交改动（逐文件 +/− 行数、M/A/D/R/NEW 标记）、未推送提交列表、最近提交（12 条）、分支列表、远端地址；「查看远端 Issue / PR」可跳到远端模式并定位同仓库（按 owner/repo 匹配）。
+- **可读不可写**：只用 `git status --porcelain=v2 --branch` / `git log` / `git for-each-ref` / `git diff --numstat` / `git stash list` 等只读命令；**绝不 commit / push / 切分支**。
+- **账号/远端降为第二层**：顶部「远端 Issue / PR」页签保留原 Issue、Milestone、PR 全部能力；只有打开该页签才调用 GitHub/Gitee API。远端部分的写策略、设置、审计、`project_hub` 工具都不变。
+- **新增设置项 `localRoots`**（DSH 设置 →「项目看板」→ 本地扫描目录）：每行一个绝对路径；扫描该路径本身（若是 git 仓库）及其一级子目录的 `.git`。留空时用 **DSH 工作区列表**（`ctx.workspaceRegistry.list()`）及其父目录自动发现，无需任何配置即可看到当前工作区/插件仓库。
+- **新路由**（22→25）：`GET /api/dsh-project-hub/local`（扫描快照，15s TTL 缓存，`?refresh=1` 强制刷新）与 `GET /api/dsh-project-hub/local/repo?dir=...`（详情，只接受快照内的目录，否则 404）。所有路径显示给浏览器前去掉 https remote 中的凭据。
+- **`project_hub` 工具新增两个只读 action**：`local`（列出本地仓库及 dirty/ahead/no-upstream）与 `local_repo`（单仓库详情，需 `dir`）。
+- **设置页**：新增「本地扫描目录（localRoots）」区块（在可写策略之后、高级之前）；保存走同一 `configEditor.edit`，校验必须是存在的绝对目录。
+- 副标题改为「先看本地 git 状态；远端 Issue、PR 需要时再下钻」；新增 `docs/screenshots/local-home-{light,dark,narrow}.png`；设置页截图加高显示 localRoots。
+
+### Tests
+
+- 新增 `test/localgit.test.mjs`（11 个：真实临时 git 仓库的 readRepo/parseStatus/readRepoDetail/scanRepos/ahead/upstream/route/tool/settings 校验）与 2 个 UI 测试（本地优先视图、空态）；settings/ui/tools 断言更新。**123/123 pass**，`pnpm run check` 绿。
+- 真机验证：`tools.project_hub({action:'local'})` 可用，自动从 DSH workspaceRegistry 发现 20 个仓库（未提交 3 / 未推送 2 / 无上游 2）。
+
 ## 0.3.0 (2026-12-23)
 
 ### Added — Settings page in DSH Settings

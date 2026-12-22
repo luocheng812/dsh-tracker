@@ -103,6 +103,8 @@ async function openRepo(writeEnabled = false, extra = {}, { queries } = {}) {
   )
   const ui = await mountClient()
   ui.setHandler(handler)
+  await ui.clickButton('远端 Issue / PR')
+  await ui.flush()
   await ui.clickButton('刷新')
   await ui.flush()
   await ui.clickButton('alice/demo')
@@ -350,6 +352,8 @@ test('English locale renders the localized UI and shows capability-gated create 
   const ui2 = await mountClient({ lang: 'en' })
   try {
     ui2.setHandler(routeTable(routes))
+    await ui2.clickButton('Remote issues / PRs')
+    await ui2.flush()
     await ui2.clickButton('Refresh')
     await ui2.flush()
     await ui2.clickButton('alice/demo')
@@ -453,6 +457,8 @@ test('project list offers Load more when the Host reports a next page and append
       if (result instanceof Response) return result
       return jsonResponse({ ok: true, value: result })
     })
+    await ui.clickButton('远端 Issue / PR')
+    await ui.flush()
     await ui.clickButton('刷新')
     await ui.flush()
     assert.match(ui.text(), /alice\/demo/)
@@ -470,6 +476,104 @@ test('UI shows dry-run chip when writeEnabled + dryRun policy is on', async () =
   const { ui } = await openRepo(true, base)
   try {
     assert.match(ui.text(), /dry-run/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+const LOCAL_SNAP = {
+  at: '2026-12-23T01:00:00Z',
+  roots: ['D:/Projects'],
+  source: 'config',
+  counts: { total: 2, dirty: 1, ahead: 0, noUpstream: 1, noCommits: 0 },
+  repos: [
+    {
+      name: 'dirty-one',
+      dir: 'D:/Projects/dirty-one',
+      branch: 'main',
+      hasCommits: true,
+      upstream: 'origin/main',
+      ahead: 0,
+      behind: 0,
+      changed: [{ code: 'M', file: 'README.md' }],
+      lastCommit: { sha: 'abc1234', date: '2026-12-22', author: 'alice', subject: 'fix: something' },
+      remote: 'git@gitee.com:alice/dirty-one.git',
+      slug: 'alice/dirty-one',
+      platform: 'gitee'
+    },
+    {
+      name: 'clean-one',
+      dir: 'D:/Projects/clean-one',
+      branch: 'master',
+      hasCommits: true,
+      upstream: 'origin/master',
+      ahead: 0,
+      behind: 0,
+      changed: [],
+      lastCommit: { sha: 'def5678', date: '2026-12-20', author: 'alice', subject: 'docs: readme' },
+      remote: '',
+      slug: '',
+      platform: ''
+    }
+  ]
+}
+const LOCAL_DETAIL = {
+  ...LOCAL_SNAP.repos[0],
+  commits: [{ sha: 'abc1234', date: '2026-12-22', author: 'alice', subject: 'fix: something' }],
+  branches: [{ name: 'main', sha: 'abc1234', date: '2026-12-22' }],
+  numstat: [{ add: 3, del: 1, file: 'README.md' }],
+  unpushed: [],
+  stash: 0
+}
+
+test('local-first My projects view: real git state, attention-filtered, read-only and defaults to local', async () => {
+  const ui = await mountClient()
+  ui.setHandler(
+    routeTable({
+      ...baseRoutes(false),
+      local: LOCAL_SNAP,
+      'local/repo': (q) => ({ ...LOCAL_DETAIL, dir: q.dir, name: q.dir.endsWith('clean-one') ? 'clean-one' : 'dirty-one' })
+    })
+  )
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    const text = ui.text()
+    assert.match(text, /我的项目/)
+    assert.match(text, /远端 Issue \/ PR/)
+    assert.match(text, /24|本地仓库/)
+    assert.match(text, /需要你处理/)
+    assert.match(text, /dirty-one/)
+    assert.match(text, /未提交 1/)
+    assert.match(text, /README\.md/)
+    assert.match(text, /fix: something/)
+    assert.match(text, /只读/)
+    // clean repo is hidden by the default attention filter and appears under all
+    assert.equal(text.includes('clean-one'), false)
+    await ui.clickButton('全部 2')
+    await ui.flush()
+    assert.match(ui.text(), /clean-one/)
+    await ui.clickButton('clean-one')
+    await ui.flush()
+    assert.match(ui.text(), /docs: readme/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('local-first view shows a helpful empty state with settings hint and no write controls', async () => {
+  const empty = { at: 'now', roots: [], source: 'none', counts: { total: 0, dirty: 0, ahead: 0, noUpstream: 0, noCommits: 0 }, repos: [] }
+  const ui = await mountClient()
+  ui.setHandler(routeTable({ ...baseRoutes(false), local: empty }))
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    assert.match(ui.text(), /还没有发现本地 git 仓库/)
+    assert.match(ui.text(), /localRoots/)
+    assert.equal(
+      ui.buttons().some((b) => /新建 Issue|推送|提交/.test(b.textContent)),
+      false
+    )
   } finally {
     await ui.unmount()
   }

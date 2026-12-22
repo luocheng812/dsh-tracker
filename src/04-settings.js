@@ -20,6 +20,7 @@
       dryRun: values.dryRun === true,
       allowRepos: (values.allowRepos || []).join('\n'),
       allowHosts: (values.allowHosts || []).join('\n'),
+      localRoots: (values.localRoots || []).join('\n'),
       github: { enabled: github.enabled !== false, tokenRef: github.tokenRef || '', apiBase: github.apiBase || '', ghCommand: github.ghCommand || '' },
       gitee: { enabled: gitee.enabled !== false, tokenRef: gitee.tokenRef || '', apiBase: gitee.apiBase || '' }
     }
@@ -77,6 +78,7 @@
         if (parts.length !== 2 || !parts.every(function (s) { return REPO_PART_RE.test(s) && s !== '.' && s !== '..' })) { setMessage({ kind: 'err', text: t('settings.validation.repos') }); return }
       }
       var hosts = settingsList(form.allowHosts).map(function (h) { return h.toLowerCase() })
+      var roots = settingsList(form.localRoots)
       for (var j = 0; j < hosts.length; j++) {
         if (hosts[j].indexOf('://') >= 0 || !HOST_RE.test(hosts[j])) { setMessage({ kind: 'err', text: t('settings.validation.hosts') }); return }
       }
@@ -85,6 +87,7 @@
         dryRun: form.dryRun === true,
         allowRepos: repos,
         allowHosts: hosts,
+        localRoots: roots,
         github: { enabled: form.github.enabled !== false, tokenRef: String(form.github.tokenRef || '').trim(), apiBase: String(form.github.apiBase || '').trim() },
         gitee: { enabled: form.gitee.enabled !== false, tokenRef: String(form.gitee.tokenRef || '').trim(), apiBase: String(form.gitee.apiBase || '').trim() }
       }
@@ -214,6 +217,13 @@
               h('span', { className: 'dph-set-hint' }, t('settings.allowHosts.hint'))),
             h('div', { className: 'dph-set-actions' },
               h('button', { type: 'button', className: 'dph-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
+        h('section', { className: 'dph-set-section' },
+          h('h2', { className: 'dph-set-section-title' }, t('settings.localRoots')),
+          h('p', { className: 'dph-set-hint' }, t('settings.localRoots.hint')),
+          h('div', { className: 'dph-set-card' },
+            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.localRoots')),
+              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 3, placeholder: 'D:\\Projects', value: form.localRoots, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { localRoots: fieldValue(e) } }) } }),
+              h('span', { className: 'dph-set-hint' }, t('settings.localRoots.example'))))),
         h('section', { className: 'dph-set-section' },
           h('h2', { className: 'dph-set-section-title' }, t('settings.advanced')),
           h('div', { className: 'dph-set-actions' }, h('button', { type: 'button', className: 'dph-btn', 'aria-expanded': advanced, onClick: function () { setAdvanced(!advanced) } }, t('settings.advanced') + (advanced ? ' ▴' : ' ▾'))),

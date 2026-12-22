@@ -100,7 +100,7 @@
   var ZH = {
     'entry.label': '项目看板',
     'page.title': '项目看板',
-    'page.subtitle': 'GitHub · Gitee 的 Issue、Milestone 与 PR，一处查看',
+    'page.subtitle': '先看本地 git 状态；远端 Issue、PR 需要时再下钻',
     'refresh': '刷新',
     'loading': '读取中…',
     'empty': '暂无内容',
@@ -262,13 +262,50 @@
     'settings.save.tokens.first': '请先保存或清除令牌。',
     'settings.more': '其余配置',
     'settings.more.body': '还可通过 profile 的 cordis.patch.yml 配置 stateDir（审计与幂等缓存的目录，默认 %LOCALAPPDATA%\\dsh-project-hub，或用环境变量 PROJECT_HUB_STATE_DIR）。令牌不接受明文写入配置文件；旧字段 github.token / gitee.token 会被忽略。界面保存会写回 profile patch，并热重载本插件。',
+    'settings.localRoots': '本地扫描目录（localRoots）',
+    'settings.localRoots.hint': '「我的项目」要扫描的本地项目根目录：每行一个绝对路径。留空时自动使用 DSH 工作区列表及其父目录，不需要这里配置。',
+    'settings.localRoots.example': '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
     'settings.back': '返回项目看板',
+    'mode.local': '我的项目',
+    'mode.remote': '远端 Issue / PR',
+    'local.loading': '正在读取本地 git 状态…',
+    'local.stat.total': '本地仓库',
+    'local.stat.attention': '需要你处理',
+    'local.stat.dirty': '有未提交改动',
+    'local.stat.ahead': '有未推送提交',
+    'local.stat.noupstream': '没有上游',
+    'local.filter.attention': '需要注意',
+    'local.filter.all': '全部',
+    'local.filter.dirty': '未提交',
+    'local.filter.ahead': '未推送',
+    'local.search': '筛选本地仓库（名字 / 路径 / 远端）…',
+    'local.empty.attention': '全部干净，没有需要处理的仓库',
+    'local.empty.all': '还没有发现本地 git 仓库',
+    'local.empty.hint': '到 DSH 设置 →「我的项目」的「本地扫描目录（localRoots）」里添加项目根目录，例如 D:\\Projects；留空时自动读取 DSH 工作区及其父目录。',
+    'local.detail.none': '从左侧选一个仓库',
+    'local.clean': '工作区干净',
+    'local.changed': '未提交的改动',
+    'local.unpushed': '未推送的提交',
+    'local.recent': '最近提交',
+    'local.branches': '分支',
+    'local.remote': '远端',
+    'local.remote.none': '没有配置远端（git remote）',
+    'local.remote.open': '查看远端 Issue / PR',
+    'local.remote.hint': 'Issue、PR、里程碑是远端的另一层，点「远端 Issue / PR」页签再看。',
+    'local.noCommits': '尚无提交',
+    'local.noUpstream': '没有上游',
+    'local.dirty': '未提交',
+    'local.ahead': '未推送',
+    'local.behind': '落后',
+    'local.readonly': '只读：这里只读取 git 状态，不会提交、推送或修改你的仓库。',
+    'local.scope': '扫描范围',
+    'local.unknownChange': '改动',
   }
 
   var EN = {
     'entry.label': 'Project board',
     'page.title': 'Project board',
-    'page.subtitle': 'Issues, milestones and pull requests across GitHub and Gitee',
+    'page.subtitle': 'Local git state first; drill down to remote issues and PRs when needed',
     'refresh': 'Refresh',
     'loading': 'Loading…',
     'empty': 'Nothing here yet',
@@ -385,7 +422,7 @@
     'pulls.diff.truncated': 'Gitee returns at most 100 files from this endpoint; the diff may be incomplete',
     'settings.nav': 'Project board',
     'settings.title': 'Project board settings',
-    'settings.sub': 'Manage GitHub and Gitee account tokens, write policy and advanced connections. Tokens are stored in the DSH credential store and never shown again.',
+    'settings.sub': 'Manage GitHub / Gitee account tokens, write policy, local scan roots and advanced connections. Tokens are stored in the DSH credential store and never shown again.',
     'settings.loading': 'Loading settings…',
     'settings.tokens': 'Account tokens',
     'settings.tokens.hint': 'Tokens live in the DSH credential store (referenced by tokenRef) and apply immediately after saving. Leaving the input empty keeps the current token.',
@@ -431,6 +468,43 @@
     'settings.more': 'Other configuration',
     'settings.more.body': 'You can also set stateDir via the profile cordis.patch.yml (audit and idempotency cache directory; defaults to %LOCALAPPDATA%\\dsh-project-hub, or PROJECT_HUB_STATE_DIR). Plaintext tokens are not accepted in config; legacy github.token / gitee.token fields are ignored. Saving here writes the profile patch and hot-reloads this plugin.',
     'settings.back': 'Back to Project board',
+    'mode.local': 'My projects',
+    'mode.remote': 'Remote issues / PRs',
+    'local.loading': 'Reading local git state…',
+    'local.stat.total': 'Local repos',
+    'local.stat.attention': 'Needs you',
+    'local.stat.dirty': 'Uncommitted',
+    'local.stat.ahead': 'Unpushed',
+    'local.stat.noupstream': 'No upstream',
+    'local.filter.attention': 'Needs attention',
+    'local.filter.all': 'All',
+    'local.filter.dirty': 'Uncommitted',
+    'local.filter.ahead': 'Unpushed',
+    'local.search': 'Filter local repos (name / path / remote)…',
+    'local.empty.attention': 'All clean — nothing needs attention',
+    'local.empty.all': 'No local git repositories found yet',
+    'local.empty.hint': 'Add project roots in DSH Settings → My projects → "Local scan roots (localRoots)", e.g. D:\\Projects. Leave it empty to auto-read DSH workspaces and their parents.',
+    'local.detail.none': 'Pick a repository on the left',
+    'local.clean': 'Working tree clean',
+    'local.changed': 'Uncommitted changes',
+    'local.unpushed': 'Unpushed commits',
+    'local.recent': 'Recent commits',
+    'local.branches': 'Branches',
+    'local.remote': 'Remote',
+    'local.remote.none': 'No remote configured',
+    'local.remote.open': 'Open remote issues / PRs',
+    'local.remote.hint': 'Issues, PRs and milestones are a separate remote layer — open the "Remote issues / PRs" tab.',
+    'local.noCommits': 'No commits yet',
+    'local.noUpstream': 'No upstream',
+    'local.dirty': 'Uncommitted',
+    'local.ahead': 'Unpushed',
+    'local.behind': 'Behind',
+    'local.readonly': 'Read-only: this page only reads git state; it never commits, pushes or changes your repositories.',
+    'local.scope': 'Scan scope',
+    'local.unknownChange': 'change',
+    'settings.localRoots': 'Local scan roots (localRoots)',
+    'settings.localRoots.hint': 'Absolute directories to scan for "My projects": one per line. Leave empty to auto-use the DSH workspace list and their parent folders.',
+    'settings.localRoots.example': 'One absolute directory per line, e.g. D:\\Projects or D:\\Projects\\work. Read-only scan: git status/log only, never commit, push or switch branches.',
   }
 
   var CSS = `
@@ -842,6 +916,108 @@
 @media (prefers-reduced-motion: reduce) {
   .dph-root *, .dph-root *::before, .dph-root *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   .dph-spinner { animation: none; border-top-color: var(--dph-accent); }
+}
+
+/* ── Mode switch: local-first "My projects" ─────────────────── */
+.dph-modebar { display: inline-flex; gap: 3px; padding: 4px; margin: 2px 0 16px; border-radius: 12px;
+  background: color-mix(in srgb, var(--dph-text) 5%, transparent); border: 1px solid var(--dph-line-soft); }
+.dph-modebtn { appearance: none; border: 1px solid transparent; background: transparent; color: var(--dph-text-2);
+  font-size: 12.5px; font-weight: 600; padding: 7px 15px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
+.dph-modebtn:hover { color: var(--dph-text); }
+.dph-modebtn.active { background: var(--dph-surface); color: var(--dph-text); border-color: var(--dph-line);
+  box-shadow: var(--dph-shadow-sm); }
+
+/* ── Local workbench ─────────────────────────────────────────── */
+.dph-local { display: flex; flex-direction: column; gap: 14px; }
+.dph-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.dph-stat { background: var(--dph-surface); border: 1px solid var(--dph-line); border-radius: 14px; padding: 13px 15px 12px;
+  box-shadow: var(--dph-shadow-sm); min-width: 0; }
+.dph-stat.alert { border-color: color-mix(in srgb, var(--dph-warn) 36%, var(--dph-line));
+  background: color-mix(in srgb, var(--dph-warn) 5%, var(--dph-surface)); }
+.dph-stat-num { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--dph-text);
+  font-variant-numeric: tabular-nums; }
+.dph-stat.alert .dph-stat-num { color: var(--dph-warn-ink); }
+.dph-stat-label { font-size: 11.5px; color: var(--dph-text-2); margin-top: 3px; font-weight: 550; }
+.dph-stat-hint { font-size: 10.5px; color: var(--dph-text-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dph-lgrid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
+.dph-lside { padding: 15px 14px 14px; }
+.dph-lside-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px 10px; }
+.dph-lside-head h3 { margin: 0; }
+.dph-lcount { font-size: 11px; color: var(--dph-text-3); font-variant-numeric: tabular-nums; }
+.dph-lfilter { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 9px; }
+.dph-lfilter-btn { appearance: none; border: 1px solid var(--dph-line); background: transparent; color: var(--dph-text-2);
+  font-size: 11px; font-weight: 550; padding: 4px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.dph-lfilter-btn:hover { border-color: var(--dph-line-strong); color: var(--dph-text); }
+.dph-lfilter-btn.active { background: var(--dph-accent-soft); border-color: var(--dph-accent-line); color: var(--dph-text); }
+.dph-lrepos { display: flex; flex-direction: column; gap: 2px; }
+.dph-lrepo { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--dph-text);
+  padding: 9px 10px; border-radius: 12px; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+.dph-lrepo:hover { background: var(--dph-hover); }
+.dph-lrepo.active { background: var(--dph-accent-soft); border-color: var(--dph-accent-line); box-shadow: inset 2px 0 0 var(--dph-accent); }
+.dph-lrepo-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dph-lrepo-name { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dph-lrepo-date { font-size: 10.5px; color: var(--dph-text-3); flex: none; font-variant-numeric: tabular-nums; }
+.dph-lrepo-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 11px; color: var(--dph-text-2); min-width: 0; }
+.dph-lrepo-branch { display: inline-flex; align-items: center; gap: 3px; font-family: var(--dph-mono); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dph-lrepo-host { color: var(--dph-text-3); font-size: 10.5px; flex: none; }
+.dph-lrepo-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.dph-lrepo-subject { font-size: 11px; color: var(--dph-text-3); margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dph-lbadge { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  border: 1px solid var(--dph-line); color: var(--dph-text-2); background: color-mix(in srgb, var(--dph-surface) 70%, transparent); white-space: nowrap; }
+.dph-lbadge.clean { color: var(--dph-ok-ink); border-color: color-mix(in srgb, var(--dph-ok) 26%, var(--dph-line)); }
+.dph-lbadge.dirty { color: var(--dph-warn-ink); border-color: color-mix(in srgb, var(--dph-warn) 36%, var(--dph-line)); background: color-mix(in srgb, var(--dph-warn) 8%, transparent); }
+.dph-lbadge.ahead { color: color-mix(in srgb, var(--dph-accent) 60%, var(--dph-text)); border-color: var(--dph-accent-line); background: var(--dph-accent-soft); }
+.dph-lbadge.muted { color: var(--dph-text-2); }
+.dph-ldetail { padding: 20px 22px 22px; }
+.dph-ldetail-head { margin-bottom: 8px; }
+.dph-ldetail-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dph-ldetail-name { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.dph-ldetail-path { margin-top: 3px; font-family: var(--dph-mono); font-size: 10.5px; color: var(--dph-text-3); overflow-wrap: anywhere; }
+.dph-ldetail-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
+.dph-ldetail-slug { font-family: var(--dph-mono); font-size: 11px; color: var(--dph-text-3); margin-left: 3px; }
+.dph-ldetail-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.dph-ldetail-remote-hint { font-size: 11px; color: var(--dph-text-3); }
+.dph-lsec { border-top: 1px solid var(--dph-line-soft); margin-top: 16px; padding-top: 13px; }
+.dph-lsec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.dph-lsec-head h4 { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dph-text-3); }
+.dph-lsec-count { font-size: 11px; color: var(--dph-text-3); font-variant-numeric: tabular-nums; }
+.dph-lzero { margin: 0; font-size: 12px; color: var(--dph-text-3); }
+.dph-filelist, .dph-commits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dph-file { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 12px; min-width: 0; }
+.dph-file:hover { background: var(--dph-hover); }
+.dph-codechip { flex: none; font-family: var(--dph-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 5px; border-radius: 5px;
+  border: 1px solid var(--dph-line); color: var(--dph-text-2); min-width: 34px; text-align: center; }
+.dph-codechip.mod { color: var(--dph-warn-ink); border-color: color-mix(in srgb, var(--dph-warn) 32%, var(--dph-line)); }
+.dph-codechip.new { color: var(--dph-ok-ink); border-color: color-mix(in srgb, var(--dph-ok) 30%, var(--dph-line)); }
+.dph-codechip.del { color: var(--dph-err-ink); border-color: color-mix(in srgb, var(--dph-err) 30%, var(--dph-line)); }
+.dph-codechip.ren { color: color-mix(in srgb, var(--dph-accent) 60%, var(--dph-text)); border-color: var(--dph-accent-line); }
+.dph-file-name { flex: 1 1 auto; min-width: 0; font-family: var(--dph-mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dph-filediff { flex: none; font-family: var(--dph-mono); font-size: 10.5px; display: inline-flex; gap: 5px; }
+.dph-filediff .plus { color: var(--dph-ok-ink); }
+.dph-filediff .minus { color: var(--dph-err-ink); }
+.dph-commits li { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 12px; }
+.dph-commits li:hover { background: var(--dph-hover); }
+.dph-commits code { flex: none; font-family: var(--dph-mono); font-size: 10.5px; color: var(--dph-accent); background: var(--dph-accent-soft);
+  padding: 1px 5px; border-radius: 5px; }
+.dph-commit-subject { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dph-commit-meta { flex: none; font-size: 10.5px; color: var(--dph-text-3); }
+.dph-branch-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.dph-branchchip { font-family: var(--dph-mono); font-size: 10.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--dph-line);
+  color: var(--dph-text-2); background: color-mix(in srgb, var(--dph-surface) 70%, transparent); }
+.dph-branchchip.current { color: var(--dph-text); border-color: var(--dph-accent-line); background: var(--dph-accent-soft); font-weight: 600; }
+.dph-remoteurl { display: inline-block; font-family: var(--dph-mono); font-size: 11px; color: var(--dph-text-2); overflow-wrap: anywhere; }
+.dph-lnote { margin: 2px 2px 0; font-size: 11px; color: var(--dph-text-3); }
+
+@media (max-width: 1040px) {
+  .dph-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dph-lgrid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .dph-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dph-shell { padding: 18px 14px 40px; }
+  .dph-modebar { width: 100%; }
+  .dph-modebtn { flex: 1 1 0; }
 }
 `
 
@@ -1546,6 +1722,12 @@
     var selectedHook = React.useState(null)
     var selected = selectedHook[0]
     var setSelected = selectedHook[1]
+    var modeHook = React.useState('local')
+    var mode = modeHook[0]
+    var setMode = modeHook[1]
+    var tickHook = React.useState(0)
+    var tick = tickHook[0]
+    var setTick = tickHook[1]
     var tabHook = React.useState('issues')
     var tab = tabHook[0]
     var setTab = tabHook[1]
@@ -1599,6 +1781,12 @@
     var policy = status ? status.policy : { writeEnabled: false }
     var selectedWritable = policy.writeEnabled === true && (!policy.allowRepos || policy.allowRepos.length === 0 || policy.allowRepos.indexOf(selected ? selected.path : '') !== -1)
     var caps = selected && status && status.capabilities ? status.capabilities[selected.platform] : null
+    function openRemoteForLocal(repo) {
+      var hit = (projects || []).filter(function (p) { return p.platform === repo.platform && p.path === repo.slug })[0]
+      if (hit) setSelected(hit)
+      setMode('remote')
+      setTab('issues')
+    }
     return h('div', { className: 'dph-root' },
       h('style', null, CSS),
       h('div', { className: 'dph-shell' },
@@ -1610,7 +1798,11 @@
               h('h2', { className: 'dph-title' }, t('page.title')),
               h('div', { className: 'dph-subtitle' }, t('page.subtitle')))),
           h('div', { className: 'dph-header-actions' },
-            h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local') setTick(function (t) { return t + 1 }); else load() }, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+        h('div', { className: 'dph-modebar', role: 'tablist' },
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dph-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dph-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote'))),
+        mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
         h('div', { className: 'dph-status' },
           status ? status.accounts.map(function (a) {
             return h('span', { key: a.platform, className: 'dph-chip ' + (a.authenticated ? 'ok' : 'bad') },
@@ -1647,7 +1839,7 @@
                 [['issues', t('tabs.issues'), 'issue'], ['milestones', t('tabs.milestones'), 'milestone'], ['pulls', t('tabs.pulls'), 'pull']].map(function (item) {
                   return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dph-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
                 })),
-              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.empty'))))))
+              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.empty')))))))
   }
 
   function factory(require) {
@@ -1680,6 +1872,222 @@
     }
   }
 
+  /* ---- Local-first "My projects" view: read-only git state of local repositories ---- */
+
+  function LocalStat(props) {
+    return h('div', { className: 'dph-stat' + (props.alert ? ' alert' : '') },
+      h('div', { className: 'dph-stat-num' }, props.value),
+      h('div', { className: 'dph-stat-label' }, props.label),
+      props.hint ? h('div', { className: 'dph-stat-hint' }, props.hint) : null)
+  }
+
+  function changeTone(code) {
+    if (code === '??') return 'new'
+    if (code.indexOf('D') >= 0) return 'del'
+    if (code.indexOf('R') >= 0) return 'ren'
+    return 'mod'
+  }
+
+  function LocalView(props) {
+    var tick = props.tick
+    var onOpenRemote = props.onOpenRemote
+    var snapHook = React.useState(null)
+    var snap = snapHook[0]
+    var setSnap = snapHook[1]
+    var loadingHook = React.useState(true)
+    var loading = loadingHook[0]
+    var setLoading = loadingHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var filterHook = React.useState('attention')
+    var filter = filterHook[0]
+    var setFilter = filterHook[1]
+    var qHook = React.useState('')
+    var q = qHook[0]
+    var setQ = qHook[1]
+    var selectedHook = React.useState(null)
+    var selected = selectedHook[0]
+    var setSelected = selectedHook[1]
+    var detailHook = React.useState(null)
+    var detail = detailHook[0]
+    var setDetail = detailHook[1]
+    var detailLoadingHook = React.useState(false)
+    var detailLoading = detailLoadingHook[0]
+    var setDetailLoading = detailLoadingHook[1]
+    var detailErrorHook = React.useState(null)
+    var detailError = detailErrorHook[0]
+    var setDetailError = detailErrorHook[1]
+    var reqRef = React.useRef(0)
+
+    var load = React.useCallback(function (force) {
+      setLoading(true)
+      setError(null)
+      api('local' + (force ? '?refresh=1' : ''))
+        .then(function (value) {
+          setSnap(value)
+          setLoading(false)
+        })
+        .catch(function (err) { setError(err); setLoading(false) })
+    }, [])
+
+    React.useEffect(function () { load(tick > 0) }, [tick, load])
+
+    var repos = (snap && snap.repos) || []
+    var attention = repos.filter(function (r) { return r.changed.length > 0 || r.ahead > 0 })
+    var visible = repos.filter(function (r) {
+      if (filter === 'attention' && !(r.changed.length > 0 || r.ahead > 0)) return false
+      if (filter === 'dirty' && !(r.changed.length > 0)) return false
+      if (filter === 'ahead' && !(r.ahead > 0)) return false
+      if (q) {
+        var needle = q.toLowerCase()
+        if (r.name.toLowerCase().indexOf(needle) < 0 && r.dir.toLowerCase().indexOf(needle) < 0 && (r.slug || '').toLowerCase().indexOf(needle) < 0) return false
+      }
+      return true
+    })
+
+    // Auto-select the first repo that needs attention (or the first repo).
+    React.useEffect(function () {
+      if (!snap) return
+      if (selected && repos.some(function (r) { return r.dir === selected })) {
+        if (detail && detail.dir === selected) return
+      } else if (repos.length) {
+        var pick = attention.length ? attention[0].dir : repos[0].dir
+        setSelected(pick)
+      } else {
+        setSelected(null)
+        setDetail(null)
+      }
+    }, [snap])
+
+    React.useEffect(function () {
+      if (!selected) { setDetail(null); return }
+      var token = ++reqRef.current
+      setDetailLoading(true)
+      setDetailError(null)
+      api('local/repo?dir=' + encodeURIComponent(selected))
+        .then(function (value) { if (token === reqRef.current) { setDetail(value); setDetailLoading(false) } })
+        .catch(function (err) { if (token === reqRef.current) { setDetailError(err); setDetailLoading(false) } })
+    }, [selected, tick])
+
+    function pick(repo) { setSelected(repo.dir) }
+
+    if (loading && !snap) {
+      return h('div', { className: 'dph-card dph-main' }, h(Empty, { loading: true }, t('local.loading')))
+    }
+    if (error && !snap) {
+      return h('div', { className: 'dph-card dph-main' }, h(ErrorBanner, { error: error }),
+        h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', onClick: function () { load(true) } }, t('refresh'))))
+    }
+    var counts = (snap && snap.counts) || { total: 0, dirty: 0, ahead: 0, noUpstream: 0, noCommits: 0 }
+    if (!snap) return null
+
+    return h('div', { className: 'dph-local' },
+      h('div', { className: 'dph-stats' },
+        h(LocalStat, { value: counts.total, label: t('local.stat.total'), hint: snap.roots && snap.roots.length ? snap.source === 'config' ? t('local.scope') + ': localRoots' : t('local.scope') + ': DSH workspaces' : t('local.empty.all') }),
+        h(LocalStat, { value: attention.length, label: t('local.stat.attention'), alert: attention.length > 0 }),
+        h(LocalStat, { value: counts.dirty, label: t('local.stat.dirty') }),
+        h(LocalStat, { value: counts.ahead, label: t('local.stat.ahead') }),
+        h(LocalStat, { value: counts.noUpstream, label: t('local.stat.noupstream') })),
+      error ? h(ErrorBanner, { error: error }) : null,
+      repoCountIsZero(snap) ? h('div', { className: 'dph-card dph-main' },
+        h(Empty, { icon: 'inbox' }, t('local.empty.all')),
+        h('p', { className: 'dph-set-hint', style: { textAlign: 'center', margin: '0 auto 6px', maxWidth: '560px' } }, t('local.empty.hint'))) :
+      h('div', { className: 'dph-lgrid' },
+        h('div', { className: 'dph-card dph-lside' },
+          h('div', { className: 'dph-lside-head' },
+            h('h3', null, t('mode.local')),
+            h('span', { className: 'dph-lcount' }, visible.length + ' / ' + repos.length)),
+          h('input', { className: 'dph-input', placeholder: t('local.search'), value: q, 'aria-label': t('local.search'), onChange: function (e) { setQ(fieldValue(e)) }, style: { marginBottom: '10px' } }),
+          h('div', { className: 'dph-lfilter', role: 'tablist' },
+            [['attention', t('local.filter.attention') + ' ' + attention.length], ['all', t('local.filter.all') + ' ' + repos.length], ['dirty', t('local.filter.dirty') + ' ' + counts.dirty], ['ahead', t('local.filter.ahead') + ' ' + counts.ahead]].map(function (item) {
+              return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': filter === item[0], className: 'dph-lfilter-btn' + (filter === item[0] ? ' active' : ''), onClick: function () { setFilter(item[0]) } }, item[1])
+            })),
+          visible.length === 0 ? h(Empty, { icon: 'inbox' }, filter === 'attention' ? t('local.empty.attention') : t('local.empty.all')) :
+          h('div', { className: 'dph-lrepos' }, visible.map(function (repo) {
+            var active = selected === repo.dir
+            var flags = []
+            if (repo.changed.length) flags.push(h('span', { key: 'd', className: 'dph-lbadge dirty' }, t('local.dirty') + ' ' + repo.changed.length))
+            if (repo.ahead) flags.push(h('span', { key: 'a', className: 'dph-lbadge ahead' }, t('local.ahead') + ' ' + repo.ahead))
+            if (repo.behind) flags.push(h('span', { key: 'b', className: 'dph-lbadge muted' }, t('local.behind') + ' ' + repo.behind))
+            if (!repo.upstream) flags.push(h('span', { key: 'n', className: 'dph-lbadge muted' }, t('local.noUpstream')))
+            return h('button', { key: repo.dir, type: 'button', className: 'dph-lrepo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { pick(repo) } },
+              h('div', { className: 'dph-lrepo-top' },
+                h('span', { className: 'dph-lrepo-name' }, repo.name),
+                h('span', { className: 'dph-lrepo-date' }, repo.lastCommit && repo.lastCommit.date ? repo.lastCommit.date : t('local.noCommits'))),
+              h('div', { className: 'dph-lrepo-meta' },
+                h('span', { className: 'dph-lrepo-branch' }, h(Glyph, { name: 'branch', size: 12 }), repo.branch),
+                repo.platform ? h('span', { className: 'dph-lrepo-host' }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null),
+              flags.length ? h('div', { className: 'dph-lrepo-flags' }, flags) : h('div', { className: 'dph-lrepo-flags' }, h('span', { className: 'dph-lbadge clean' }, t('local.clean'))),
+              repo.lastCommit && repo.lastCommit.subject ? h('div', { className: 'dph-lrepo-subject' }, repo.lastCommit.subject) : null)
+          }))),
+        h('div', { className: 'dph-card dph-main dph-ldetail' },
+          !selected ? h(Empty, { icon: 'inbox' }, t('local.detail.none')) : detailLoading && (!detail || detail.dir !== selected) ? h(Empty, { loading: true }, t('local.loading')) :
+          detailError ? h('div', null, h(ErrorBanner, { error: detailError })) :
+          detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote }) : null)),
+      h('p', { className: 'dph-lnote' }, t('local.readonly')))
+  }
+
+  function repoCountIsZero(snap) {
+    return !snap || !snap.repos || snap.repos.length === 0
+  }
+
+  function LocalDetail(props) {
+    var repo = props.repo
+    var totalAdd = 0
+    var totalDel = 0
+    var stats = {}
+    ;(repo.numstat || []).forEach(function (n) { stats[n.file] = n; if (n.add !== null) totalAdd += n.add; if (n.del !== null) totalDel += n.del })
+    var codeLabel = { '??': 'NEW', M: 'MOD', A: 'ADD', D: 'DEL', R: 'REN', C: 'COPY', U: 'CONFLICT' }
+    return h('div', { className: 'dph-ldetail-body' },
+      h('div', { className: 'dph-ldetail-head' },
+        h('div', { className: 'dph-ldetail-title' },
+          h('h3', { className: 'dph-ldetail-name' }, repo.name),
+          repo.platform ? h('span', { className: 'dph-badge ' + repo.platform }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null,
+          repo.private ? h('span', { className: 'dph-badge' }, t('projects.private')) : null),
+        h('div', { className: 'dph-ldetail-path' }, repo.dir)),
+      h('div', { className: 'dph-ldetail-chips' },
+        h('span', { className: 'dph-lbadge muted' }, h(Glyph, { name: 'branch', size: 12 }), ' ' + repo.branch),
+        repo.upstream ? h('span', { className: 'dph-lbadge muted' }, repo.upstream) : h('span', { className: 'dph-lbadge muted' }, t('local.noUpstream')),
+        repo.ahead ? h('span', { className: 'dph-lbadge ahead' }, '↑ ' + repo.ahead + ' ' + t('local.ahead')) : null,
+        repo.behind ? h('span', { className: 'dph-lbadge dirty' }, '↓ ' + repo.behind + ' ' + t('local.behind')) : null,
+        repo.slug ? h('span', { className: 'dph-ldetail-slug' }, repo.slug) : null),
+      repo.slug && props.onOpenRemote ? h('div', { className: 'dph-ldetail-actions' },
+        h('button', { type: 'button', className: 'dph-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')),
+        h('span', { className: 'dph-ldetail-remote-hint' }, t('local.remote.hint'))) : null,
+      h('div', { className: 'dph-lsec' },
+        h('div', { className: 'dph-lsec-head' },
+          h('h4', null, t('local.changed')),
+          h('span', { className: 'dph-lsec-count' }, (repo.changed || []).length ? (repo.changed.length + (repo.numstat && repo.numstat.length ? ' · +' + totalAdd + ' −' + totalDel : '')) : '0')),
+        (repo.changed || []).length === 0 ? h('p', { className: 'dph-lzero' }, t('local.clean')) :
+        h('ul', { className: 'dph-filelist' }, repo.changed.map(function (c) {
+          var st = stats[c.file] || {}
+          return h('li', { key: c.file, className: 'dph-file' },
+            h('span', { className: 'dph-codechip ' + changeTone(c.code) }, codeLabel[c.code] || c.code || '?'),
+            h('span', { className: 'dph-file-name' }, c.file),
+            st.add !== undefined ? h('span', { className: 'dph-filediff' }, h('span', { className: 'plus' }, '+' + st.add), h('span', { className: 'minus' }, '−' + st.del)) : null)
+        }))),
+      (repo.unpushed && repo.unpushed.length) ? h('div', { className: 'dph-lsec' },
+        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.unpushed')), h('span', { className: 'dph-lsec-count' }, repo.unpushed.length)),
+        h('ul', { className: 'dph-commits' }, repo.unpushed.map(function (c) {
+          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dph-commit-subject' }, c.subject), h('span', { className: 'dph-commit-meta' }, c.date))
+        }))) : null,
+      h('div', { className: 'dph-lsec' },
+        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.recent')), h('span', { className: 'dph-lsec-count' }, (repo.commits || []).length)),
+        (repo.commits || []).length === 0 ? h('p', { className: 'dph-lzero' }, t('local.noCommits')) :
+        h('ul', { className: 'dph-commits' }, repo.commits.slice(0, 8).map(function (c) {
+          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dph-commit-subject' }, c.subject), h('span', { className: 'dph-commit-meta' }, c.date))
+        }))),
+      h('div', { className: 'dph-lsec' },
+        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.branches')), h('span', { className: 'dph-lsec-count' }, (repo.branches || []).length)),
+        h('div', { className: 'dph-branch-chips' }, (repo.branches || []).map(function (b) {
+          return h('span', { key: b.name, className: 'dph-branchchip' + (b.name === repo.branch ? ' current' : '') }, b.name === repo.branch ? '● ' : '', b.name)
+        }))),
+      h('div', { className: 'dph-lsec' },
+        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.remote'))),
+        repo.remote ? h('code', { className: 'dph-remoteurl' }, repo.remote) : h('p', { className: 'dph-lzero' }, t('local.remote.none'))))
+  }
+
   /* ---- DSH Settings page: tokens (via credentials service) + governance policy (via configEditor) ---- */
 
   var REPO_PART_RE = /^[\p{L}\p{N}_.-]{1,100}$/u
@@ -1702,6 +2110,7 @@
       dryRun: values.dryRun === true,
       allowRepos: (values.allowRepos || []).join('\n'),
       allowHosts: (values.allowHosts || []).join('\n'),
+      localRoots: (values.localRoots || []).join('\n'),
       github: { enabled: github.enabled !== false, tokenRef: github.tokenRef || '', apiBase: github.apiBase || '', ghCommand: github.ghCommand || '' },
       gitee: { enabled: gitee.enabled !== false, tokenRef: gitee.tokenRef || '', apiBase: gitee.apiBase || '' }
     }
@@ -1759,6 +2168,7 @@
         if (parts.length !== 2 || !parts.every(function (s) { return REPO_PART_RE.test(s) && s !== '.' && s !== '..' })) { setMessage({ kind: 'err', text: t('settings.validation.repos') }); return }
       }
       var hosts = settingsList(form.allowHosts).map(function (h) { return h.toLowerCase() })
+      var roots = settingsList(form.localRoots)
       for (var j = 0; j < hosts.length; j++) {
         if (hosts[j].indexOf('://') >= 0 || !HOST_RE.test(hosts[j])) { setMessage({ kind: 'err', text: t('settings.validation.hosts') }); return }
       }
@@ -1767,6 +2177,7 @@
         dryRun: form.dryRun === true,
         allowRepos: repos,
         allowHosts: hosts,
+        localRoots: roots,
         github: { enabled: form.github.enabled !== false, tokenRef: String(form.github.tokenRef || '').trim(), apiBase: String(form.github.apiBase || '').trim() },
         gitee: { enabled: form.gitee.enabled !== false, tokenRef: String(form.gitee.tokenRef || '').trim(), apiBase: String(form.gitee.apiBase || '').trim() }
       }
@@ -1896,6 +2307,13 @@
               h('span', { className: 'dph-set-hint' }, t('settings.allowHosts.hint'))),
             h('div', { className: 'dph-set-actions' },
               h('button', { type: 'button', className: 'dph-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
+        h('section', { className: 'dph-set-section' },
+          h('h2', { className: 'dph-set-section-title' }, t('settings.localRoots')),
+          h('p', { className: 'dph-set-hint' }, t('settings.localRoots.hint')),
+          h('div', { className: 'dph-set-card' },
+            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.localRoots')),
+              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 3, placeholder: 'D:\\Projects', value: form.localRoots, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { localRoots: fieldValue(e) } }) } }),
+              h('span', { className: 'dph-set-hint' }, t('settings.localRoots.example'))))),
         h('section', { className: 'dph-set-section' },
           h('h2', { className: 'dph-set-section-title' }, t('settings.advanced')),
           h('div', { className: 'dph-set-actions' }, h('button', { type: 'button', className: 'dph-btn', 'aria-expanded': advanced, onClick: function () { setAdvanced(!advanced) } }, t('settings.advanced') + (advanced ? ' ▴' : ' ▾'))),

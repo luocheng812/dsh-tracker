@@ -41,7 +41,14 @@ test('GET settings reports config values, token presence and writability without
     }
   }
   const route = setup({
-    config: { writeEnabled: true, dryRun: false, allowRepos: ['alice/demo'], allowHosts: ['api.enterprise.example'], github: { tokenRef: 'PROJECT_HUB_GITHUB_TOKEN' } },
+    config: {
+      writeEnabled: true,
+      dryRun: false,
+      allowRepos: ['alice/demo'],
+      allowHosts: ['api.enterprise.example'],
+      localRoots: ['D:/Projects'],
+      github: { tokenRef: 'PROJECT_HUB_GITHUB_TOKEN' }
+    },
     credentials,
     editor
   })
@@ -51,6 +58,7 @@ test('GET settings reports config values, token presence and writability without
   assert.equal(value.values.writeEnabled, true)
   assert.deepEqual(value.values.allowRepos, ['alice/demo'])
   assert.deepEqual(value.values.allowHosts, ['api.enterprise.example'])
+  assert.deepEqual(value.values.localRoots, ['D:/Projects'])
   assert.equal(value.values.github.tokenRef, 'PROJECT_HUB_GITHUB_TOKEN')
   assert.equal(value.values.gitee.tokenRef, 'PROJECT_HUB_GITEE_TOKEN')
   assert.equal(value.tokens.github.configured, true)
@@ -91,6 +99,7 @@ test('POST settings validates config and saves policy through configEditor.edit'
         dryRun: true,
         allowRepos: ['alice/demo', 'alice/demo', ' '],
         allowHosts: ['API.Example.com'],
+        localRoots: ['C:/tmp/one', 'C:/tmp/one'],
         gitee: { enabled: false, apiBase: 'https://gitee.example/api/v5' }
       })
     })
@@ -103,6 +112,7 @@ test('POST settings validates config and saves policy through configEditor.edit'
   assert.equal(edits[0].next.dryRun, true)
   assert.deepEqual(edits[0].next.allowRepos, ['alice/demo'])
   assert.deepEqual(edits[0].next.allowHosts, ['api.example.com'])
+  assert.deepEqual(edits[0].next.localRoots, ['C:\\tmp\\one'])
   assert.equal(edits[0].next.preserved, 'yes')
   assert.equal(edits[0].next.gitee.enabled, false)
   assert.equal(edits[0].next.gitee.apiBase, 'https://gitee.example/api/v5')

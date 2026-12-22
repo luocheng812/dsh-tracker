@@ -192,5 +192,5 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 23)
+  assert.equal(routes.length, 25)
 })

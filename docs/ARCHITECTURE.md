@@ -1,4 +1,4 @@
-# 架构（dsh-project-hub 0.3.0）
+# 架构（dsh-project-hub 0.3.0–0.3.1）
 
 ## 分层
 
@@ -52,3 +52,11 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 - **改名**：「项目枢纽 / Project hub」→「项目看板 / Project board」；package 名、id、路由、slot id、NS 不变。
 - **UI**：主页面与设置页视觉重做（新 token 化 CSS、卡片/行层次、状态图标、focus-visible、spinner 降级）；截图在 `docs/screenshots/`，渲染脚本 `scripts/preview-ui.mjs`（JSDOM 真实 client + mock API → headless Chrome 截图）。
 - **测试**：`test/settings.test.mjs`（后端 8）、`test/tools.test.mjs`（10）、`test/settings-ui.test.mjs`（6）；路由数 22→23。
+
+## 0.3.1 补充：本地 git 优先（「我的项目」）
+
+- `lib/localgit.js`：只读本地 git 层。`resolveScanRoots(ctx, config)` → 配置的 `localRoots` 优先，否则 `ctx.get('workspaceRegistry').list()` 的 path 及其父目录；`candidateRepos` 扫根目录自身与一级子目录的 `.git`；`readRepo` 用 `git status --porcelain=v2 --branch --untracked-files=normal` + `git log -1` + `git remote get-url origin`；`readRepoDetail` 用 `git log -12`、`git for-each-ref refs/heads`、`git diff --numstat`、`git stash list`、`git log @{u}..HEAD`；`scanRepos` 聚合 counts（total/dirty/ahead/noUpstream/noCommits），15s TTL 内存缓存，并发 8；所有 git 调用 8s 超时、不写任何文件。所有 remote URL 去掉 https 凭据后才返回浏览器；`localRoots` 必须是已存在的绝对目录（`validateRoots`）。
+- 新路由：`GET /api/dsh-project-hub/local`（`?refresh=1` 跳过缓存）、`GET /api/dsh-project-hub/local/repo?dir=...`（只在快照里查，未知目录 404）。路由总数 23 → 25。
+- 客户端：`src/03a-local.js` 的 `LocalView` + `LocalDetail`；`ProjectHubPage` 顶部模式切换 `mode: 'local' | 'remote'`（默认 local）；local 只调用 /local*，remote 才调用 status/projects/issues 等远端接口。`localRoots` 加入 `lib/settings.js` 的 EDITABLE_KEYS 与设置页表单（第 3 个 textarea）。
+- `project_hub` 工具：新增 action `local` 与 `local_repo`（参数 `dir`）。
+- 测试：`test/localgit.test.mjs` 11 个（真实临时 git 仓库），client +2，settings/settings-ui/tools 各补断言；123 tests。

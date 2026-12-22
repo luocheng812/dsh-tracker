@@ -1,10 +1,51 @@
+## 界面截图
+
+**默认页：我的项目（本地 git，真实 24 个仓库状态）**
+
+![我的项目 · 亮色](docs/screenshots/local-home-light.png)
+
+![我的项目 · 暗色](docs/screenshots/local-home-dark.png)
+
+![我的项目 · 窄屏](docs/screenshots/local-home-narrow.png)
+
+**第二层：远端 Issue / PR**
+
+![远端主界面（亮色）](docs/screenshots/home-light.png)
+
+![Issue 详情](docs/screenshots/issue-detail-light.png)
+
+![新建 Issue 表单](docs/screenshots/new-issue-light.png)
+
+![远端主界面（暗色）](docs/screenshots/home-dark.png)
+
+![DSH 设置 → 项目看板](docs/screenshots/settings-light.png)
+
+> 截图由 `scripts/preview-ui.mjs` 用真实 `client.js`（React + jsdom + mock Host API）+ headless Chrome 渲染；「我的项目」用的是本机 24 个仓库的真实 `git status`/`git log` 快照，亮/暗主题用 DSH 主题 token 的明暗两套取值。完整列表见 `docs/screenshots/`（含 `milestones-light.png`、`pull-detail-light.png`、`settings-dark.png`）。
+
 # 项目看板（dsh-project-hub）
 
-在 DeepSeek Harness（DSH）里统一浏览和管理 **GitHub 与 Gitee** 仓库的 Issue、Milestone 与 Pull Request。
+在 DeepSeek Harness（DSH）里**先看本地 git 状态，再下钻 GitHub / Gitee 的 Issue、Milestone 与 Pull Request**：一屏回答「哪些项目有没提交/没推送的东西，哪个最后改过」，不用先看别人的 issue 面板。
 
-当前版本 **0.3.0**。安装后从 DSH 侧栏点击「项目看板」（英文界面为 Project board）打开主页面。
+当前版本 **0.3.1**。安装后从 DSH 侧栏点击「项目看板」（英文界面为 Project board）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub/Gitee 的 issue/milestone/PR。
 
 > 写操作默认关闭。默认只读；要写入，必须在 profile 的 `cordis.patch.yml` 里显式设置 `writeEnabled: true`，并遵守 `allowRepos`。只读模式下界面隐藏所有写控件，Host 端写路由也一律返回 `forbidden`。
+
+## 默认页：「我的项目」= 你的本地 git 仓库
+
+打开「项目看板」看到的第一屏不是远端 issue，而是**本机的 git 仓库状态**（只读）：
+
+- 顶部 5 格：`本地仓库`、`需要你处理`（有未提交改动或有未推送提交的仓库数）、`有未提交改动`、`有未推送提交`、`没有上游`。
+- 左列：默认筛「需要注意」，另有「全部 / 未提交 / 未推送」；每条显示仓库名、当前分支、平台、未提交数 / ahead / behind、最后提交日期与主题。支持按名字 / 路径 / 远端（owner/repo）筛选。
+- 右列详情：**未提交改动**（逐文件 `M/A/D/R/NEW` 标记 + 增删行数）、**未推送提交**、**最近提交**、**分支列表**、**远端地址**。
+- `查看远端 Issue / PR` 会切到「远端 Issue / PR」页签并定位到同名 owner/repo（如已连接）。
+- **只读**：只用 `git status` / `git log` / `git for-each-ref` / `git diff --numstat` / `git stash list`；不会 commit、push、切换分支或改文件。
+
+### 扫描哪些本地仓库？
+
+- 默认**不用配置**：读取 DSH 的**工作区列表**（`ctx.workspaceRegistry.list()`）以及它们所在的父目录（父目录为一级子目录）。
+- 也可以在 **DSH 设置 →「项目看板」→「本地扫描目录（localRoots）」**里，每行写一个绝对目录（如 `D:\\Projects`、`D:\\Projects\\work`）：扫描该目录本身（若是 git 仓库）以及它的一级子目录里的 `.git`。写配置优先于自动发现。
+- 只扫描一层：不会递归整个磁盘；找不到的目录、符号链接、很大的仓库都不会被强扫（每条 git 命令 8s 超时；15s 快照缓存，点「刷新」强制重扫）。
+- 实测（2026-12-23 01:00，本机）：默认 DSH 工作区自动发现 **20 个仓库**（未提交 3、未推送 2、无上游 2）；再配 `localRoots` 可看到全部 **24 个**（含 4 个 DSH 插件仓库与 Obsidian 笔记库）。界面截图 `docs/screenshots/local-home-*.png` 就是用这 24 个真实仓库的真实状态下渲染的。
 
 ## 安装
 
@@ -28,6 +69,7 @@ DSH 设置（Ctrl+, 或侧栏设置入口）的左侧导航里新增一项 **「
   - `dryRun`：dry-run，只预览不写入
   - `allowRepos`：可写仓库白名单，每行 `owner/repo`；留空 = 不限制
   - `allowHosts`：额外 API 主机白名单，每行一个主机名
+- **本地扫描目录（localRoots）**：每行一个绝对目录；留空 = 自动用 DSH 工作区列表。
 - **高级**（折叠区）：`github.enabled` / `gitee.enabled`、`github.tokenRef` / `gitee.tokenRef`、`github.apiBase` / `gitee.apiBase`、`github.ghCommand`。
 - **保存行为**：策略字段通过 DSH 官方的 `configEditor.edit()` 写回 profile 配置（**不直接改 YAML**）；保存后 Loader 会热重载本插件，新的 host 路由实例会以新 policy 生效。只改令牌时只写凭据库、不触发配置重载。每次保存都在审计日志里留一条 `settings.update`（只记字段名，不记令牌值）。
 - **仍然可以在 profile 的 `cordis.patch.yml` 里手写配置**（见下节）；两种方式等效，设置页只是更容易的入口。设置页**不提供** `stateDir` 的编辑（它属于 host 侧路径），请用 `PROJECT_HUB_STATE_DIR` 环境变量或配置块设置。
