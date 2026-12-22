@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.2 (2026-12-22)
+
+- **Governance for writes (M1 contract items)**:
+  - `dryRun` config (default `false`) and per-request `dryRun:true`: every write route validates and returns `{dryRun:true, executed:false, plan}` without any upstream write; audit outcome `dry_run`; the panel shows a dry-run chip when `writeEnabled` + `dryRun` are both on.
+  - **Append-only audit log**: every write intent appends one JSON line to `%LOCALAPPDATA%\dsh-project-hub\audit.jsonl` (override with `PROJECT_HUB_STATE_DIR` or config `stateDir`), outcome `ok`/`error`/`dry_run`, no tokens. New read-only route `GET /api/dsh-project-hub/audit?limit=200`.
+  - **Idempotency keys**: POST writes accept `idempotencyKey`; a key completed successfully within 24h returns the cached result with `replayed:true` and no second upstream call (verified against the live GitHub API: repeated issue create did not duplicate). Failed writes are not cached; concurrent calls share one in-flight promise.
+  - **allowHosts**: custom `github.apiBase` / `gitee.apiBase` hostnames must be listed in `allowHosts` (built-in `api.github.com` / `gitee.com` always allowed); blocked platforms are reported as `forbidden` in `/status` problems and `/projects` failures.
+- **UI/API gap closure**:
+  - `/projects` now forwards `page` and `q` (limit 1–100) and returns `page.nextPage`; the panel offers a "加载更多仓库 / Load more repositories" button.
+  - i18n: `Milestone:` label, the milestones state label and PR states now go through the dictionary; added English/Chinese dry-run strings.
+  - `/status` policy now exposes `dryRun`, `allowHosts`; README/README.en document all new config fields, the audit endpoint and paging.
+- Tests: 85/85 (7 new: dryRun, idempotency replay, failed-write audit, allowHosts block, projects paging, UI load-more, dry-run chip). `pnpm run check` green.
+- Real-world validation: 13 evidence-backed issues filed on `luocheng812/dsh-panorama` through the project-hub write route (issue/create), audited, replayed once by idempotency key without a duplicate.
+
 ## 0.2.1 (2026-12-22)
 
 - 包管理迁移：npm → **pnpm 12.18.0**（`packageManager` + `pnpm-lock.yaml` + `pnpm-workspace.yaml`）；删除 `package-lock.json`；`check` 改用 `pnpm run …`；`.prettierignore` 改忽略 `pnpm-lock.yaml`；README / README.en 的 npm 命令改 pnpm。

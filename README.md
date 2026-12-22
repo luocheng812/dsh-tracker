@@ -27,6 +27,8 @@
   config:
     writeEnabled: false # 必须显式设为 true 才允许任何写操作；默认 false
     allowRepos: [] # 例如 ["owner/repo"]；为空表示不限制可写仓库
+    dryRun: false # true 时所有写操作只返回计划、不真正写入；也可以单次请求带 dryRun:true
+    allowHosts: [] # 可选：除默认 api.github.com / gitee.com 外，允许的 apiBase 主机名
     github:
       tokenRef: PROJECT_HUB_GITHUB_TOKEN
       # apiBase: https://api.github.com
@@ -38,6 +40,9 @@
 - 这是按 `id` 覆盖该插件行的 `config`；为免遗漏，请把要用的字段都写进这个 `config` 块。改完需**重启 DSH**，live 进程不会热更新 Host 配置。
 - `writeEnabled`（默认 `false`）：只有值为 `true` 才允许写。为 `false` 时，面板隐藏新建/编辑/删除/评论/评审/合并/关闭/重新打开等写控件，Host 写路由返回 `forbidden`。
 - `allowRepos`（默认 `[]`）：写操作的仓库白名单，元素为 `owner/repo`。为空数组表示不限制可写仓库；非空时只有列出的仓库可写。它**只限制写**，不限制读取可见仓库。面板对不在白名单里的仓库仍可浏览，但会隐藏写控件并显示「只读此仓库」提示。
+- `dryRun`（默认 `false`）：为 `true` 时所有写操作只做校验并返回 `{dryRun:true, executed:false, plan}`，不发起任何上游写请求；单个 POST 请求也可以带 `dryRun:true` 做预览。
+- `allowHosts`（默认 `[]`）：额外允许的 apiBase 主机名白名单。内置 API 主机（`api.github.com`、`gitee.com`）始终允许；若在 `github.apiBase` / `gitee.apiBase` 配了其它主机，必须把它加进 `allowHosts`，否则该平台不会加载并在 `/status` 的 `problems` / `/projects` 的 `failures` 里报 `forbidden`。
+- **写操作治理**：写路由会记入本地审计日志（`%LOCALAPPDATA%\\dsh-project-hub\\audit.jsonl`，可用 `PROJECT_HUB_STATE_DIR` 覆盖目录），字段 `{at,action,platform,project,number,outcome,code?,summary?,ms?,idempotencyKey?}`；读取接口 `GET /api/dsh-project-hub/audit?limit=200`。POST 写请求可带 `idempotencyKey`：同一 key 在 24 小时内已成功执行过则直接返回上次结果并带 `replayed:true`，不会重复建单/评论。`dryRun` 的预览也会记审计（`outcome:dry_run`）；失败写不缓存 key（可重试）。
 - `github.tokenRef` / `gitee.tokenRef`：DSH 凭据库中的条目名，默认分别为 `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`。
 - `github.apiBase` / `gitee.apiBase`（可选）：覆盖 API 基地址，默认 `https://api.github.com` 与 `https://gitee.com/api/v5`。
 - 也可用 `github.enabled: false` / `gitee.enabled: false` 跳过某个平台（可选）。
@@ -73,29 +78,30 @@
 
 面板使用的 Host 路由都在 `/api/dsh-project-hub` 前缀下，注册在 DSH 的 owner 登录态通道上（需要 DSH 登录，不另设令牌）。响应统一为 `{ "ok": true, "value": ... }` 或 `{ "ok": false, "error": { "code", "message" } }`，带 `cache-control: no-store`。
 
-| 方法 | 路径                | 用途                                                                                                               | 写操作 |
-| ---- | ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------ |
-| GET  | `/status`           | 账号连接状态、策略 `policy`（`writeEnabled`、`allowRepos`）与 `capabilities` 能力矩阵                              | 否     |
-| GET  | `/projects`         | 可见仓库列表（可选 `platform`、`limit`）；单平台失败不拖垮另一平台，结果含 `failures[]`（平台/错误码/脱敏消息）    | 否     |
-| GET  | `/issues`           | Issue 列表：`platform`、`project`、`state`、`labels`、`milestone`、`assignee`、`q`、`page`、`limit`                | 否     |
-| GET  | `/issue`            | Issue 详情（`number`）                                                                                             | 否     |
-| POST | `/issue/create`     | 新建 Issue                                                                                                         | 是     |
-| POST | `/issue/update`     | 编辑 Issue（`patch`）                                                                                              | 是     |
-| POST | `/issue/comment`    | 发表 Issue 评论                                                                                                    | 是     |
-| GET  | `/issue/comments`   | Issue 评论列表（`page`、`limit`，默认 30）                                                                         | 否     |
-| GET  | `/milestones`       | Milestone 列表（`state`）                                                                                          | 否     |
-| POST | `/milestone/create` | 新建 Milestone                                                                                                     | 是     |
-| POST | `/milestone/update` | 编辑 Milestone（`patch`）                                                                                          | 是     |
-| POST | `/milestone/delete` | 删除 Milestone                                                                                                     | 是     |
-| GET  | `/pulls`            | PR 列表（`state`、`page`、`limit`）                                                                                | 否     |
-| GET  | `/pull`             | PR 详情（`number`）                                                                                                | 否     |
-| POST | `/pull/create`      | 新建 PR（`title`、`head`、`base`、`body?`、`draft?`）                                                              | 是     |
-| GET  | `/pull/diff`        | PR diff（`patch`；Gitee 另含 `truncated`）                                                                         | 否     |
-| POST | `/pull/comment`     | 发表 PR 对话评论                                                                                                   | 是     |
-| GET  | `/pull/comments`    | PR 对话评论列表（`page`、`limit`，默认 30）                                                                        | 否     |
-| POST | `/pull/review`      | 评审：GitHub `verdict` 为 `approve` / `request_changes` / `comment`（可带 `body`）；Gitee `verdict` 只能为 `force` | 是     |
-| POST | `/pull/merge`       | 合并：必须带 `expectedHeadSha`；`method` 为 `merge` / `squash` / `rebase`；`deleteBranch` 布尔                     | 是     |
-| POST | `/pull/close`       | 关闭 PR；带 `reopen: true` 则重新打开                                                                              | 是     |
+| 方法 | 路径                | 用途                                                                                                                                               | 写操作 |
+| ---- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| GET  | `/status`           | 账号连接状态、策略 `policy`（`writeEnabled`、`allowRepos`）与 `capabilities` 能力矩阵                                                              | 否     |
+| GET  | `/audit`            | 最近审计日志（`limit` 默认 200，最多 1000）；只读                                                                                                  | 否     |
+| GET  | `/projects`         | 可见仓库列表（可选 `platform`、`limit`、`page`、`q`；`limit` 1–100，默认 60）；返回 `page.nextPage`；单平台失败不拖垮另一平台，结果含 `failures[]` | 否     |
+| GET  | `/issues`           | Issue 列表：`platform`、`project`、`state`、`labels`、`milestone`、`assignee`、`q`、`page`、`limit`                                                | 否     |
+| GET  | `/issue`            | Issue 详情（`number`）                                                                                                                             | 否     |
+| POST | `/issue/create`     | 新建 Issue                                                                                                                                         | 是     |
+| POST | `/issue/update`     | 编辑 Issue（`patch`）                                                                                                                              | 是     |
+| POST | `/issue/comment`    | 发表 Issue 评论                                                                                                                                    | 是     |
+| GET  | `/issue/comments`   | Issue 评论列表（`page`、`limit`，默认 30）                                                                                                         | 否     |
+| GET  | `/milestones`       | Milestone 列表（`state`）                                                                                                                          | 否     |
+| POST | `/milestone/create` | 新建 Milestone                                                                                                                                     | 是     |
+| POST | `/milestone/update` | 编辑 Milestone（`patch`）                                                                                                                          | 是     |
+| POST | `/milestone/delete` | 删除 Milestone                                                                                                                                     | 是     |
+| GET  | `/pulls`            | PR 列表（`state`、`page`、`limit`）                                                                                                                | 否     |
+| GET  | `/pull`             | PR 详情（`number`）                                                                                                                                | 否     |
+| POST | `/pull/create`      | 新建 PR（`title`、`head`、`base`、`body?`、`draft?`）                                                                                              | 是     |
+| GET  | `/pull/diff`        | PR diff（`patch`；Gitee 另含 `truncated`）                                                                                                         | 否     |
+| POST | `/pull/comment`     | 发表 PR 对话评论                                                                                                                                   | 是     |
+| GET  | `/pull/comments`    | PR 对话评论列表（`page`、`limit`，默认 30）                                                                                                        | 否     |
+| POST | `/pull/review`      | 评审：GitHub `verdict` 为 `approve` / `request_changes` / `comment`（可带 `body`）；Gitee `verdict` 只能为 `force`                                 | 是     |
+| POST | `/pull/merge`       | 合并：必须带 `expectedHeadSha`；`method` 为 `merge` / `squash` / `rebase`；`deleteBranch` 布尔                                                     | 是     |
+| POST | `/pull/close`       | 关闭 PR；带 `reopen: true` 则重新打开                                                                                                              | 是     |
 
 所有写路由都先检查 `writeEnabled === true`，再检查 `allowRepos`（非空时 `project` 必须在列表里）；不满足返回 `forbidden`（HTTP 403），不发起上游写请求。合并前会重新读取 PR 并校验 head SHA：缺失或已移动返回 `conflict`（HTTP 409），不尝试合并；Gitee 取不到 head SHA 时同样放弃合并（fail closed）。GitHub 把 `sha` 一并提交合并请求做服务端校验；Gitee 合并接口没有该参数，比对后到请求前仍有很窄的竞争窗口。`/pull/merge` 的 `closeRelatedIssue` 仅传给 Gitee（`close_related_issue`），GitHub 忽略。
 

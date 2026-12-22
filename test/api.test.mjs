@@ -1,3 +1,6 @@
+import os from 'node:os'
+import path from 'node:path'
+process.env.PROJECT_HUB_STATE_DIR = path.join(os.tmpdir(), 'dsh-project-hub-test-' + process.pid)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGithubAdapter, CAPABILITIES as GITHUB_CAPS } from '../lib/platforms/github.js'
@@ -588,9 +591,10 @@ test('installRoutes registers all routes through the DSH connection and disposes
     }
   }
   const disposers = installRoutes(ctx, {}, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
-  assert.equal(registered.length, 21)
-  assert.equal(disposers.length, 21)
+  assert.equal(registered.length, 22)
+  assert.equal(disposers.length, 22)
   assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/status'))
+  assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/audit'))
   assert.ok(effects.some((e) => /dsh-project-hub:/.test(e.label)))
   for (const d of disposers) if (typeof d === 'function') d()
   assert.equal(registered.length, 0)
@@ -772,4 +776,154 @@ test('pull/create rejects whitespace-only title, head or base before upstream', 
     assert.equal((await res.json()).error.code, 'invalid')
   }
   assert.equal(calls, 0)
+})
+
+test('dryRun returns a plan without any upstream write and is audited', async () => {
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const fs = await import('node:fs/promises')
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-hub-audit-'))
+  let upstream = 0
+  const fetchImpl = async () => {
+    upstream++
+    return new Response('{}', { status: 200 })
+  }
+  const { routes } = createRoutes({
+    ctx: {},
+    config: { writeEnabled: true, allowRepos: ['alice/demo'], stateDir: dir },
+    loadAccounts: async () => [{ platform: 'github', token: 't' }],
+    fetchImpl
+  })
+  const route = routes.find((r) => r.path.endsWith('/issue/create'))
+  const res = await route.fetch(
+    new Request('http://x/api/dsh-project-hub/issue/create', {
+      method: 'POST',
+      body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'Dry run issue', dryRun: true })
+    })
+  )
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.value.dryRun, true)
+  assert.equal(body.value.executed, false)
+  assert.equal(body.value.plan.action, 'issue.create')
+  assert.equal(body.value.plan.title, 'Dry run issue')
+  assert.equal(upstream, 0, 'dry-run must not call upstream')
+  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-project-hub/audit'))).json()
+  assert.equal(audit.value.entries.at(-1).outcome, 'dry_run')
+  assert.equal(audit.value.entries.at(-1).action, 'issue.create')
+  await fs.rm(dir, { recursive: true, force: true })
+})
+
+test('same idempotencyKey replays the first write result without a second upstream call; audit has entries', async () => {
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const fs = await import('node:fs/promises')
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-hub-idem-'))
+  let creates = 0
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method ?? 'GET') === 'POST' && String(url).endsWith('/issues')) {
+      creates++
+      return new Response(JSON.stringify({ number: 42, title: 'I', state: 'open', labels: [] }), { status: 201 })
+    }
+    return new Response('{}', { status: 200 })
+  }
+  const { routes } = createRoutes({
+    ctx: {},
+    config: { writeEnabled: true, allowRepos: ['alice/demo'], stateDir: dir },
+    loadAccounts: async () => [{ platform: 'github', token: 't' }],
+    fetchImpl
+  })
+  const route = routes.find((r) => r.path.endsWith('/issue/create'))
+  const post = () =>
+    route.fetch(
+      new Request('http://x/api/dsh-project-hub/issue/create', {
+        method: 'POST',
+        body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'Once', idempotencyKey: 'k-1' })
+      })
+    )
+  const first = await (await post()).json()
+  const second = await (await post()).json()
+  assert.equal(creates, 1, 'second call must replay the first result, not POST again')
+  assert.equal(first.value.number, 42)
+  assert.equal(second.value.number, 42)
+  assert.equal(second.value.replayed, true)
+  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-project-hub/audit'))).json()
+  assert.ok(audit.value.entries.some((e) => e.action === 'issue.create' && e.outcome === 'ok'))
+  await fs.rm(dir, { recursive: true, force: true })
+})
+
+test('failed write is audited as error and is not cached for idempotency', async () => {
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const fs = await import('node:fs/promises')
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-hub-err-'))
+  let calls = 0
+  const fetchImpl = async () => {
+    calls++
+    return new Response(JSON.stringify({ message: 'boom' }), { status: 500 })
+  }
+  const { routes } = createRoutes({ ctx: {}, config: { writeEnabled: true, stateDir: dir }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+  const route = routes.find((r) => r.path.endsWith('/issue/create'))
+  const body = { platform: 'github', project: 'alice/demo', title: 'Boom', idempotencyKey: 'k-err' }
+  const r1 = await route.fetch(new Request('http://x/api/dsh-project-hub/issue/create', { method: 'POST', body: JSON.stringify(body) }))
+  assert.equal(r1.status, 502)
+  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-project-hub/audit'))).json()
+  assert.equal(audit.value.entries.at(-1).outcome, 'error')
+  assert.equal(audit.value.entries.at(-1).code, 'unavailable')
+  // a failed call must not poison the key: retry is allowed to call upstream again
+  await route.fetch(new Request('http://x/api/dsh-project-hub/issue/create', { method: 'POST', body: JSON.stringify(body) }))
+  assert.equal(calls, 2)
+  await fs.rm(dir, { recursive: true, force: true })
+})
+
+test('allowHosts blocks an apiBase not in the allowlist before any upstream call and reports it in /status problems', async () => {
+  let upstream = 0
+  const fetchImpl = async () => {
+    upstream++
+    return new Response('{}', { status: 200 })
+  }
+  const { routes } = createRoutes({
+    ctx: {},
+    config: { allowHosts: ['ghe.example.com'] },
+    loadAccounts: async () => [{ platform: 'github', token: 't', apiBase: 'https://evil.example.com/api' }],
+    fetchImpl
+  })
+  const projects = routes.find((r) => r.path.endsWith('/projects'))
+  const res = await projects.fetch(new Request('http://x/api/dsh-project-hub/projects'))
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.value.items.length, 0)
+  assert.ok(body.value.failures.some((f) => f.code === 'forbidden' && /allowHosts/.test(f.message)))
+  assert.equal(upstream, 0)
+  const status = await (await routes.find((r) => r.path.endsWith('/status')).fetch(new Request('http://x/api/dsh-project-hub/status'))).json()
+  assert.ok(status.value.problems.some((p) => p.code === 'forbidden'))
+  assert.deepEqual(status.value.policy.allowHosts, ['ghe.example.com'])
+  assert.equal(status.value.policy.dryRun, false)
+})
+
+test('projects route forwards page/q to adapters and returns a nextPage cursor', async () => {
+  const seen = []
+  const fetchImpl = async (url) => {
+    seen.push(String(url))
+    // github: full page => next page; gitee: short page => no next page
+    if (String(url).includes('api.github.com/user/repos')) {
+      return new Response(JSON.stringify(Array.from({ length: 50 }, (_, i) => ({ id: i, full_name: 'a/r' + i, default_branch: 'main' }))), { status: 200 })
+    }
+    return new Response(JSON.stringify([{ id: 1, full_name: 'g/r', default_branch: 'main' }]), { status: 200 })
+  }
+  const { routes } = createRoutes({
+    ctx: {},
+    config: { stateDir: (await import('node:os')).tmpdir() + '/dsh-hub-projtest-' + process.pid },
+    loadAccounts: async () => [
+      { platform: 'github', token: 't' },
+      { platform: 'gitee', token: 'g' }
+    ],
+    fetchImpl
+  })
+  const projects = routes.find((r) => r.path.endsWith('/projects'))
+  const res = await projects.fetch(new Request('http://x/api/dsh-project-hub/projects?page=2&limit=50&q=r'))
+  const body = await res.json()
+  assert.equal(body.value.page.number, 2)
+  assert.equal(body.value.page.nextPage, 3)
+  assert.ok(seen.some((u) => u.includes('page=2') && u.includes('per_page=50')))
 })

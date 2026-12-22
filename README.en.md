@@ -27,6 +27,8 @@ Override the row in the `desktop` profile's `cordis.patch.yml` (its top level is
   config:
     writeEnabled: false # must be exactly true to allow any write; default false
     allowRepos: [] # e.g. ["owner/repo"]; empty means all visible repositories
+    dryRun: false # true: every write returns a plan only; per-request dryRun:true also works
+    allowHosts: [] # optional extra apiBase hostnames besides api.github.com / gitee.com
     github:
       tokenRef: PROJECT_HUB_GITHUB_TOKEN
       # apiBase: https://api.github.com
@@ -38,6 +40,9 @@ Override the row in the `desktop` profile's `cordis.patch.yml` (its top level is
 - This overrides the row's `config` by `id`; to avoid omissions, include every field you need in that `config` block. After editing, **restart DSH** — a live process does not hot-reload Host config.
 - `writeEnabled` (default `false`): writes are allowed only when the value is `true`. When it is `false`, the panel hides create/edit/delete/comment/review/merge/close/reopen controls and the Host write routes return `forbidden`.
 - `allowRepos` (default `[]`): write allowlist of `owner/repo` entries. An empty array allows writes to any visible repository; when non-empty, only the listed repositories may be written to. It **only restricts writes** and does not restrict which repositories you can read. Repositories outside the allowlist remain readable in the panel, but write controls are hidden and a read-only note is shown.
+- `dryRun` (default `false`): when true every write only validates and returns `{dryRun:true, executed:false, plan}` without any upstream write; a single POST may also carry `dryRun:true`.
+- `allowHosts` (default `[]`): extra allowed apiBase hostnames. The built-in API hosts (`api.github.com`, `gitee.com`) are always allowed; a custom `github.apiBase` / `gitee.apiBase` host must be listed here or the platform is skipped and reported as `forbidden` in `/status` problems / `/projects` failures.
+- **Write governance**: write routes append to a local audit log (`%LOCALAPPDATA%\\dsh-project-hub\\audit.jsonl`, override dir with `PROJECT_HUB_STATE_DIR`), fields `{at,action,platform,project,number,outcome,code?,summary?,ms?,idempotencyKey?}`; read it via `GET /api/dsh-project-hub/audit?limit=200`. A POST write may carry `idempotencyKey`: a key already completed successfully within 24h returns the previous result with `replayed:true` instead of creating a duplicate issue/comment. Dry-run previews are audited (`outcome:dry_run`); failed writes do not poison a key (retry allowed).
 - `github.tokenRef` / `gitee.tokenRef`: DSH credentials entry names; defaults are `PROJECT_HUB_GITHUB_TOKEN` and `PROJECT_HUB_GITEE_TOKEN`.
 - `github.apiBase` / `gitee.apiBase` (optional): override the API base URL; defaults are `https://api.github.com` and `https://gitee.com/api/v5`.
 - `github.enabled: false` / `gitee.enabled: false` (optional) skips a platform.
@@ -73,29 +78,30 @@ Paging: issue and PR lists show 25 per page with Previous / Next (the current pa
 
 Panel-backed Host routes live under the `/api/dsh-project-hub` prefix on DSH's owner-authenticated channel (you need the DSH login; no separate plugin token). Responses are `{ "ok": true, "value": ... }` or `{ "ok": false, "error": { "code", "message" } }`, with `cache-control: no-store`.
 
-| Method | Path                | Purpose                                                                                                                                                          | Write? |
-| ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| GET    | `/status`           | Account connection state, `policy` (`writeEnabled`, `allowRepos`) and the `capabilities` matrix                                                                  | No     |
-| GET    | `/projects`         | Visible repositories (optional `platform`, `limit`); one platform failing does not hide the other; result includes `failures[]` (platform/code/redacted message) | No     |
-| GET    | `/issues`           | Issue list: `platform`, `project`, `state`, `labels`, `milestone`, `assignee`, `q`, `page`, `limit`                                                              | No     |
-| GET    | `/issue`            | Issue detail (`number`)                                                                                                                                          | No     |
-| POST   | `/issue/create`     | Create an issue                                                                                                                                                  | Yes    |
-| POST   | `/issue/update`     | Edit an issue (`patch`)                                                                                                                                          | Yes    |
-| POST   | `/issue/comment`    | Post an issue comment                                                                                                                                            | Yes    |
-| GET    | `/issue/comments`   | Issue comment list (`page`, `limit`, default 30)                                                                                                                 | No     |
-| GET    | `/milestones`       | Milestone list (`state`)                                                                                                                                         | No     |
-| POST   | `/milestone/create` | Create a milestone                                                                                                                                               | Yes    |
-| POST   | `/milestone/update` | Edit a milestone (`patch`)                                                                                                                                       | Yes    |
-| POST   | `/milestone/delete` | Delete a milestone                                                                                                                                               | Yes    |
-| GET    | `/pulls`            | PR list (`state`, `page`, `limit`)                                                                                                                               | No     |
-| GET    | `/pull`             | PR detail (`number`)                                                                                                                                             | No     |
-| POST   | `/pull/create`      | Create a PR (`title`, `head`, `base`, `body?`, `draft?`)                                                                                                         | Yes    |
-| GET    | `/pull/diff`        | PR diff (`patch`; Gitee also returns `truncated`)                                                                                                                | No     |
-| POST   | `/pull/comment`     | Post a PR conversation comment                                                                                                                                   | Yes    |
-| GET    | `/pull/comments`    | PR conversation comment list (`page`, `limit`, default 30)                                                                                                       | No     |
-| POST   | `/pull/review`      | Review: on GitHub `verdict` is `approve` / `request_changes` / `comment` (optional `body`); on Gitee `verdict` must be `force`                                   | Yes    |
-| POST   | `/pull/merge`       | Merge: `expectedHeadSha` is required; `method` is `merge` / `squash` / `rebase`; `deleteBranch` boolean                                                          | Yes    |
-| POST   | `/pull/close`       | Close a PR; with `reopen: true`, reopen it                                                                                                                       | Yes    |
+| Method | Path                | Purpose                                                                                                                                                                                        | Write? |
+| ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| GET    | `/status`           | Account connection state, `policy` (`writeEnabled`, `allowRepos`) and the `capabilities` matrix                                                                                                | No     |
+| GET    | `/audit`            | Recent audit log entries (`limit` default 200, max 1000); read-only                                                                                                                            | No     |
+| GET    | `/projects`         | Visible repositories (optional `platform`, `limit`, `page`, `q`; limit 1-100, default 60); returns `page.nextPage`; one platform failing does not hide the other; result includes `failures[]` | No     |
+| GET    | `/issues`           | Issue list: `platform`, `project`, `state`, `labels`, `milestone`, `assignee`, `q`, `page`, `limit`                                                                                            | No     |
+| GET    | `/issue`            | Issue detail (`number`)                                                                                                                                                                        | No     |
+| POST   | `/issue/create`     | Create an issue                                                                                                                                                                                | Yes    |
+| POST   | `/issue/update`     | Edit an issue (`patch`)                                                                                                                                                                        | Yes    |
+| POST   | `/issue/comment`    | Post an issue comment                                                                                                                                                                          | Yes    |
+| GET    | `/issue/comments`   | Issue comment list (`page`, `limit`, default 30)                                                                                                                                               | No     |
+| GET    | `/milestones`       | Milestone list (`state`)                                                                                                                                                                       | No     |
+| POST   | `/milestone/create` | Create a milestone                                                                                                                                                                             | Yes    |
+| POST   | `/milestone/update` | Edit a milestone (`patch`)                                                                                                                                                                     | Yes    |
+| POST   | `/milestone/delete` | Delete a milestone                                                                                                                                                                             | Yes    |
+| GET    | `/pulls`            | PR list (`state`, `page`, `limit`)                                                                                                                                                             | No     |
+| GET    | `/pull`             | PR detail (`number`)                                                                                                                                                                           | No     |
+| POST   | `/pull/create`      | Create a PR (`title`, `head`, `base`, `body?`, `draft?`)                                                                                                                                       | Yes    |
+| GET    | `/pull/diff`        | PR diff (`patch`; Gitee also returns `truncated`)                                                                                                                                              | No     |
+| POST   | `/pull/comment`     | Post a PR conversation comment                                                                                                                                                                 | Yes    |
+| GET    | `/pull/comments`    | PR conversation comment list (`page`, `limit`, default 30)                                                                                                                                     | No     |
+| POST   | `/pull/review`      | Review: on GitHub `verdict` is `approve` / `request_changes` / `comment` (optional `body`); on Gitee `verdict` must be `force`                                                                 | Yes    |
+| POST   | `/pull/merge`       | Merge: `expectedHeadSha` is required; `method` is `merge` / `squash` / `rebase`; `deleteBranch` boolean                                                                                        | Yes    |
+| POST   | `/pull/close`       | Close a PR; with `reopen: true`, reopen it                                                                                                                                                     | Yes    |
 
 Every write route first checks `writeEnabled === true`, then `allowRepos` (when non-empty the `project` must be listed); otherwise it returns `forbidden` (HTTP 403) without calling the upstream write API. Before merging, the adapter re-reads the PR and validates the head SHA: if it is missing or has moved, it returns `conflict` (HTTP 409) and does not attempt the merge. When Gitee does not report a head SHA, the merge is also abandoned (fail closed). GitHub also sends `sha` in the merge request for a server-side check; Gitee's merge API has no such parameter, so a narrow race window remains between the read-time comparison and the request. On `/pull/merge`, `closeRelatedIssue` is forwarded to Gitee only (`close_related_issue`); GitHub ignores it.
 

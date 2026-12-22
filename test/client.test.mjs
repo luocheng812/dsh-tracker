@@ -1,7 +1,7 @@
 /** Real React UI tests: the generated client.js is mounted in jsdom against a mocked Host API. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mountClient, routeTable } from './helpers/client-harness.mjs'
+import { jsonResponse, mountClient, routeTable } from './helpers/client-harness.mjs'
 
 const GH = { platform: 'github', host: 'github.com', id: '1', path: 'alice/demo', webUrl: 'https://github.com/alice/demo', defaultBranch: 'main', private: false }
 const CAPS = {
@@ -425,6 +425,51 @@ test('partial repository-list failure keeps working repos and shows a note', asy
     assert.match(ui.text(), /alice\/demo/)
     assert.match(ui.text(), /部分平台加载仓库失败/)
     assert.match(ui.text(), /Gitee: token expired/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('project list offers Load more when the Host reports a next page and appends the result', async () => {
+  const base = baseRoutes(false)
+  base.projects = { items: [GH], failures: [], page: { number: 1, nextPage: 2 } }
+  const handlers = {
+    ...base,
+    'projects?page=2': {
+      items: [{ ...GH, id: '2', path: 'alice/second' }],
+      failures: [],
+      page: { number: 2, nextPage: null }
+    }
+  }
+  const ui = await mountClient()
+  try {
+    ui.setHandler(async (url, init) => {
+      const u = new URL(url, 'http://localhost/')
+      const name = u.pathname.replace(/^.*\/api\/dsh-project-hub\//, '')
+      const isPage2 = name === 'projects' && u.searchParams.get('page') === '2'
+      const result = (isPage2 ? handlers['projects?page=2'] : undefined) ?? handlers[name]
+      if (typeof result === 'function') return jsonResponse({ ok: true, value: await result(Object.fromEntries(u.searchParams), init.body) })
+      if (result === undefined) return jsonResponse({ ok: false, error: { code: 'not_found', message: 'no handler ' + name } }, 404)
+      if (result instanceof Response) return result
+      return jsonResponse({ ok: true, value: result })
+    })
+    await ui.clickButton('刷新')
+    await ui.flush()
+    assert.match(ui.text(), /alice\/demo/)
+    assert.ok(ui.button('加载更多仓库'))
+    await ui.clickButton('加载更多仓库')
+    assert.match(ui.text(), /alice\/second/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('UI shows dry-run chip when writeEnabled + dryRun policy is on', async () => {
+  const base = baseRoutes(true)
+  base.status = { ...status(true), policy: { writeEnabled: true, allowRepos: [], dryRun: true } }
+  const { ui } = await openRepo(true, base)
+  try {
+    assert.match(ui.text(), /dry-run/)
   } finally {
     await ui.unmount()
   }

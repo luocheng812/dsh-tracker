@@ -103,6 +103,7 @@
     'projects.search': '筛选仓库…',
     'projects.empty': '没有可见的仓库',
     'projects.partial': '部分平台加载仓库失败：',
+    'projects.more': '加载更多仓库',
     'projects.private': '私有',
     'accounts': '账号',
     'accounts.none': '未配置任何平台令牌',
@@ -110,6 +111,7 @@
     'accounts.fail': '不可用',
     'policy.readonly': '只读模式（写操作已关闭）',
     'policy.writable': '写操作已开启',
+    'policy.dryrun': 'dry-run（只预览不写入）',
     'tabs.issues': 'Issue',
     'tabs.milestones': 'Milestone',
     'tabs.pulls': 'Pull Request',
@@ -121,6 +123,7 @@
     'issues.labels': '标签（逗号分隔）',
     'issues.assignee': '负责人',
     'issues.milestone': 'Milestone 序号',
+    'issues.milestone.label': 'Milestone:',
     'issues.create': '创建',
     'issues.cancel': '取消',
     'issues.comment': '评论',
@@ -135,6 +138,7 @@
     'milestones.description': '描述',
     'milestones.create': '创建',
     'milestones.open': '开放',
+    'milestones.state': '状态',
     'milestones.all': '全部',
     'milestones.empty': '没有 Milestone',
     'milestones.due.short': '截止',
@@ -215,6 +219,7 @@
     'projects.search': 'Filter repositories…',
     'projects.empty': 'No visible repositories',
     'projects.partial': 'Some platform repository lists failed to load:',
+    'projects.more': 'Load more repositories',
     'projects.private': 'private',
     'accounts': 'Accounts',
     'accounts.none': 'No platform token configured',
@@ -222,6 +227,7 @@
     'accounts.fail': 'Unavailable',
     'policy.readonly': 'Read-only (writes disabled)',
     'policy.writable': 'Writes enabled',
+    'policy.dryrun': 'dry-run (preview only)',
     'tabs.issues': 'Issues',
     'tabs.milestones': 'Milestones',
     'tabs.pulls': 'Pull requests',
@@ -233,6 +239,7 @@
     'issues.labels': 'Labels (comma separated)',
     'issues.assignee': 'Assignee',
     'issues.milestone': 'Milestone number',
+    'issues.milestone.label': 'Milestone:',
     'issues.create': 'Create',
     'issues.cancel': 'Cancel',
     'issues.comment': 'Comment',
@@ -247,6 +254,7 @@
     'milestones.description': 'Description',
     'milestones.create': 'Create',
     'milestones.open': 'Open',
+    'milestones.state': 'State',
     'milestones.all': 'All',
     'milestones.empty': 'No milestones',
     'milestones.due.short': 'due',
@@ -634,7 +642,7 @@
         issue ? h('div', { className: 'dph-kv' },
           issue.author ? h('span', null, issue.author.login) : null,
           issue.createdAt ? h('span', null, shortTime(issue.createdAt)) : null,
-          issue.milestone ? h('span', null, 'Milestone: ' + issue.milestone.title) : null,
+          issue.milestone ? h('span', null, t('issues.milestone.label') + ' ' + issue.milestone.title) : null,
           typeof issue.commentCount === 'number' ? h('span', null, t('comments') + ': ' + issue.commentCount) : null,
           (issue.labels || []).map(function (l, i) { return h('span', { key: i, className: 'dph-chip' }, l.name) }),
           issue.webUrl ? h('a', { href: issue.webUrl, target: '_blank', rel: 'noreferrer' }, '↗') : null) : null,
@@ -786,7 +794,7 @@
         h('div', { className: 'dph-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dph-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
         h('div', { className: 'dph-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dph-input', type: 'date', value: editDraft.due, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
         h('div', { className: 'dph-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dph-textarea', value: editDraft.description, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, 'open / closed'), h('select', { className: 'dph-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
+        h('div', { className: 'dph-field' }, h('label', null, t('milestones.state')), h('select', { className: 'dph-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
           h('option', { value: 'open' }, t('milestones.open')), h('option', { value: 'closed' }, t('issues.closed')))),
         h('div', { className: 'dph-row-actions' },
           h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: saveEdit }, t('save')),
@@ -1057,18 +1065,38 @@
     var projectsNoteHook = React.useState(null)
     var projectsNote = projectsNoteHook[0]
     var setProjectsNote = projectsNoteHook[1]
+    var projectPageHook = React.useState(1)
+    var projectPage = projectPageHook[0]
+    var setProjectPage = projectPageHook[1]
+    var projectMoreHook = React.useState(false)
+    var projectMore = projectMoreHook[0]
+    var setProjectMore = projectMoreHook[1]
     var load = React.useCallback(function () {
       setBusy(true)
       setError(null)
       Promise.all([api('status'), api('projects')]).then(function (results) {
         setStatus(results[0])
         setProjects(results[1].items)
+        setProjectPage(1)
+        setProjectMore(!!(results[1].page && results[1].page.nextPage))
         var fails = results[1].failures || []
         setProjectsNote(fails.length ? t('projects.partial') + ' ' + fails.map(function (f) { return (f.platform === 'github' ? 'GitHub' : 'Gitee') + ': ' + f.message }).join('; ') : null)
         setBusy(false)
       }).catch(function (err) { setError(err); setBusy(false) })
     }, [])
     React.useEffect(function () { load() }, [load])
+
+    function loadMore() {
+      if (busy) return
+      var next = projectPage + 1
+      setBusy(true)
+      api('projects?page=' + next).then(function (result) {
+        setProjects(function (prev) { return (prev || []).concat(result.items || []) })
+        setProjectPage(next)
+        setProjectMore(!!(result.page && result.page.nextPage))
+        setBusy(false)
+      }).catch(function (err) { setError(err); setBusy(false) })
+    }
 
     var filtered = (projects || []).filter(function (p) {
       if (platformFilter !== 'all' && p.platform !== platformFilter) return false
@@ -1093,7 +1121,8 @@
             a.authenticated ? (a.login ? ' · ' + a.login : ' ' + t('accounts.ok')) : ' ' + t('accounts.fail'))
         }) : null,
         status && status.accounts.length === 0 ? h('span', { className: 'dph-chip bad' }, h('span', { className: 'dot' }), t('accounts.none')) : null,
-        h('span', { className: 'dph-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly'))),
+        h('span', { className: 'dph-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly')),
+        policy.writeEnabled && policy.dryRun ? h('span', { className: 'dph-chip warn' }, t('policy.dryrun')) : null),
       h(ErrorBanner, { error: error }),
       h('div', { className: 'dph-grid' },
         h('div', { className: 'dph-card' },
@@ -1107,7 +1136,8 @@
               return h('button', { key: projectKey(p), type: 'button', className: 'dph-repo' + (active ? ' active' : ''), onClick: function () { setSelected(p); setError(null) } },
                 h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
                 h('div', { className: 'meta' }, h('span', { className: 'dph-badge ' + p.platform }, p.platform === 'github' ? 'GitHub' : 'Gitee'), ' ' + (p.defaultBranch || '')))
-            }))),
+            }),
+            projectMore ? h('button', { type: 'button', className: 'dph-btn', onClick: loadMore, disabled: busy, style: { marginTop: '8px' } }, t('projects.more')) : null)),
         h('div', { className: 'dph-card' },
           selected ? h('div', null,
             h('div', { className: 'dph-detail-head' },

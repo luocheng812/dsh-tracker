@@ -250,7 +250,7 @@
         issue ? h('div', { className: 'dph-kv' },
           issue.author ? h('span', null, issue.author.login) : null,
           issue.createdAt ? h('span', null, shortTime(issue.createdAt)) : null,
-          issue.milestone ? h('span', null, 'Milestone: ' + issue.milestone.title) : null,
+          issue.milestone ? h('span', null, t('issues.milestone.label') + ' ' + issue.milestone.title) : null,
           typeof issue.commentCount === 'number' ? h('span', null, t('comments') + ': ' + issue.commentCount) : null,
           (issue.labels || []).map(function (l, i) { return h('span', { key: i, className: 'dph-chip' }, l.name) }),
           issue.webUrl ? h('a', { href: issue.webUrl, target: '_blank', rel: 'noreferrer' }, '↗') : null) : null,
@@ -402,7 +402,7 @@
         h('div', { className: 'dph-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dph-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
         h('div', { className: 'dph-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dph-input', type: 'date', value: editDraft.due, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
         h('div', { className: 'dph-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dph-textarea', value: editDraft.description, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, 'open / closed'), h('select', { className: 'dph-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
+        h('div', { className: 'dph-field' }, h('label', null, t('milestones.state')), h('select', { className: 'dph-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
           h('option', { value: 'open' }, t('milestones.open')), h('option', { value: 'closed' }, t('issues.closed')))),
         h('div', { className: 'dph-row-actions' },
           h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: saveEdit }, t('save')),
@@ -673,18 +673,38 @@
     var projectsNoteHook = React.useState(null)
     var projectsNote = projectsNoteHook[0]
     var setProjectsNote = projectsNoteHook[1]
+    var projectPageHook = React.useState(1)
+    var projectPage = projectPageHook[0]
+    var setProjectPage = projectPageHook[1]
+    var projectMoreHook = React.useState(false)
+    var projectMore = projectMoreHook[0]
+    var setProjectMore = projectMoreHook[1]
     var load = React.useCallback(function () {
       setBusy(true)
       setError(null)
       Promise.all([api('status'), api('projects')]).then(function (results) {
         setStatus(results[0])
         setProjects(results[1].items)
+        setProjectPage(1)
+        setProjectMore(!!(results[1].page && results[1].page.nextPage))
         var fails = results[1].failures || []
         setProjectsNote(fails.length ? t('projects.partial') + ' ' + fails.map(function (f) { return (f.platform === 'github' ? 'GitHub' : 'Gitee') + ': ' + f.message }).join('; ') : null)
         setBusy(false)
       }).catch(function (err) { setError(err); setBusy(false) })
     }, [])
     React.useEffect(function () { load() }, [load])
+
+    function loadMore() {
+      if (busy) return
+      var next = projectPage + 1
+      setBusy(true)
+      api('projects?page=' + next).then(function (result) {
+        setProjects(function (prev) { return (prev || []).concat(result.items || []) })
+        setProjectPage(next)
+        setProjectMore(!!(result.page && result.page.nextPage))
+        setBusy(false)
+      }).catch(function (err) { setError(err); setBusy(false) })
+    }
 
     var filtered = (projects || []).filter(function (p) {
       if (platformFilter !== 'all' && p.platform !== platformFilter) return false
@@ -709,7 +729,8 @@
             a.authenticated ? (a.login ? ' · ' + a.login : ' ' + t('accounts.ok')) : ' ' + t('accounts.fail'))
         }) : null,
         status && status.accounts.length === 0 ? h('span', { className: 'dph-chip bad' }, h('span', { className: 'dot' }), t('accounts.none')) : null,
-        h('span', { className: 'dph-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly'))),
+        h('span', { className: 'dph-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly')),
+        policy.writeEnabled && policy.dryRun ? h('span', { className: 'dph-chip warn' }, t('policy.dryrun')) : null),
       h(ErrorBanner, { error: error }),
       h('div', { className: 'dph-grid' },
         h('div', { className: 'dph-card' },
@@ -723,7 +744,8 @@
               return h('button', { key: projectKey(p), type: 'button', className: 'dph-repo' + (active ? ' active' : ''), onClick: function () { setSelected(p); setError(null) } },
                 h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
                 h('div', { className: 'meta' }, h('span', { className: 'dph-badge ' + p.platform }, p.platform === 'github' ? 'GitHub' : 'Gitee'), ' ' + (p.defaultBranch || '')))
-            }))),
+            }),
+            projectMore ? h('button', { type: 'button', className: 'dph-btn', onClick: loadMore, disabled: busy, style: { marginTop: '8px' } }, t('projects.more')) : null)),
         h('div', { className: 'dph-card' },
           selected ? h('div', null,
             h('div', { className: 'dph-detail-head' },
