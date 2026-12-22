@@ -1,65 +1,144 @@
 # 项目枢纽（dsh-project-hub）
 
-在 DeepSeek Harness 里统一管理 **GitHub 与 Gitee** 仓库的 Issue、Milestone 与 Pull Request。
+在 DeepSeek Harness（DSH）里统一浏览和管理 **GitHub 与 Gitee** 仓库的 Issue、Milestone 与 Pull Request。
 
-> 状态：0.1.0（M0 平台适配 + M1 项目面板）。只读浏览默认开启；写操作（建/改 Issue、Milestone 增删改、PR 评论/评审/合并/关闭）必须显式打开 `writeEnabled`。
+当前版本 **0.2.0**。安装后从 DSH 侧栏点击「项目枢纽」（英文界面为 Project hub）打开主页面。
+
+> 写操作默认关闭。默认只读；要写入，必须在 profile 的 `cordis.patch.yml` 里显式设置 `writeEnabled: true`，并遵守 `allowRepos`。只读模式下界面隐藏所有写控件，Host 端写路由也一律返回 `forbidden`。
 
 ## 安装
 
-本地目录方式（开发 / 试用）：把本目录作为插件安装到 desktop profile，重启 DSH 生效。
+这是一个 DSH bundle（`package.json` 声明 `dsh.bundle.patch`，`cordis.patch.yml` 插入 Host 插件行，`client.js` 提供侧栏入口与主页面）。
+
+1. 把本目录放在一个长期保留的位置（DSH 桌面版会把本地目录以 `link:` 记入 `desktop` profile 的依赖，删掉或移动目录等于卸载）。
+2. 在 DSH 的插件管理（Plugin Manager）里以**本地目录**方式添加本目录，安装到 `desktop` profile（也可以用 `plugin_manager` 的 `install_bundle`，target 指向本目录的绝对路径）。
+3. 重启 DSH 使 Host 与 Client 生效。
+4. 打开 DSH 侧栏的「项目枢纽」，确认顶部出现账号状态与只读/可写状态。
+
+本仓库自带的 `cordis.patch.yml` 只有插入行（`id: dsh-project-hub`、`name: dsh-project-hub`，不含 `config`）。要改配置，请在**用户 profile** 的 `cordis.patch.yml` 里用同 `id` 覆盖，见下节。
 
 ## 配置
 
-在 `cordis.patch.yml`（或插件设置）里配置：
+在 `desktop` profile 的 `cordis.patch.yml`（顶层是一个 patch 数组）里覆盖本插件行：
 
 ```yaml
-- insert:
-    - id: dsh-project-hub
-      name: dsh-project-hub
-      config:
-        writeEnabled: false
-        allowRepos: []
-        github:
-          tokenRef: PROJECT_HUB_GITHUB_TOKEN
-        gitee:
-          tokenRef: PROJECT_HUB_GITEE_TOKEN
-          # apiBase: https://gitee.com/api/v5
+- id: dsh-project-hub
+  name: dsh-project-hub
+  config:
+    writeEnabled: false # 必须显式设为 true 才允许任何写操作；默认 false
+    allowRepos: [] # 例如 ["owner/repo"]；为空表示不限制可写仓库
+    github:
+      tokenRef: PROJECT_HUB_GITHUB_TOKEN
+      # apiBase: https://api.github.com
+    gitee:
+      tokenRef: PROJECT_HUB_GITEE_TOKEN
+      # apiBase: https://gitee.com/api/v5
 ```
 
-- 令牌只从 DSH 凭据库（按 `tokenRef` 读取）、进程环境变量（`GITHUB_TOKEN` / `GITEE_TOKEN`）或 GitHub 的 `gh auth login` keyring（GitHub 专用回退，经 `gh auth token` 读取）取得，不写入日志、不回显在界面或错误消息里。
-- 如果只配了 DSH `/api` 的登录态而没有 GitHub 令牌，仍可通过宿主已登录的 `gh` 使用 GitHub；Gitee 必须提供令牌或设置 `GITEE_TOKEN`。
-- `writeEnabled` 默认 `false`；`allowRepos` 为空表示允许所有可见仓库，非空时只允许列出的 `owner/repo`。
+- 这是按 `id` 覆盖该插件行的 `config`；为免遗漏，请把要用的字段都写进这个 `config` 块。改完需**重启 DSH**，live 进程不会热更新 Host 配置。
+- `writeEnabled`（默认 `false`）：只有值为 `true` 才允许写。为 `false` 时，面板隐藏新建/编辑/删除/评论/评审/合并/关闭/重新打开等写控件，Host 写路由返回 `forbidden`。
+- `allowRepos`（默认 `[]`）：写操作的仓库白名单，元素为 `owner/repo`。为空数组表示不限制可写仓库；非空时只有列出的仓库可写。它**只限制写**，不限制读取可见仓库。面板对不在白名单里的仓库仍可浏览，但会隐藏写控件并显示「只读此仓库」提示。
+- `github.tokenRef` / `gitee.tokenRef`：DSH 凭据库中的条目名，默认分别为 `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`。
+- `github.apiBase` / `gitee.apiBase`（可选）：覆盖 API 基地址，默认 `https://api.github.com` 与 `https://gitee.com/api/v5`。
+- 也可用 `github.enabled: false` / `gitee.enabled: false` 跳过某个平台（可选）。
+- **不再接受配置文件里的明文令牌字段**（旧写法 `github.token` / `gitee.token` 会被忽略、不读取）。令牌只按下面顺序取得：
+  1. DSH 凭据库（按 `tokenRef` 解析）；
+  2. 环境变量 `GITHUB_TOKEN` / `GITEE_TOKEN`（DSH Host 进程的环境）；
+  3. 仅 GitHub：如果仍没有 GitHub 令牌，回退到本机 `gh auth login` 的 keyring（执行 `gh auth token` 读取）。Gitee 没有 gh 回退，令牌需自备。
+- 令牌不会出现在界面或错误消息里；URL 里的 `access_token`、`Bearer` 等敏感片段会被脱敏。Gitee API v5 的访问令牌按其要求在查询串中传递，错误文本会先清洗。
 
-## 当前能力
+## 能力
 
-| 能力                                           | GitHub                 | Gitee                                                |
-| ---------------------------------------------- | ---------------------- | ---------------------------------------------------- |
-| 仓库列表 / 账号状态                            | ✅                     | ✅                                                   |
-| Issue 列表（按状态/标签/里程碑/负责人/关键字） | ✅                     | ✅                                                   |
-| Issue 详情 / 新建 / 修改 / 评论                | ✅                     | ✅（新建路径 `/repos/{owner}/issues`，repo 在 body） |
-| Milestone 列表 / 新建 / 修改 / 删除            | ✅                     | ✅（`due_on` 必填）                                  |
-| PR 列表 / 详情 / diff                          | ✅                     | ✅                                                   |
-| 评论                                           | ✅                     | ✅                                                   |
-| 评审                                           | 批准 / 请求修改 / 评论 | 仅「强制审查通过」（force）                          |
-| 合并 / 关闭 / 重新打开                         | ✅                     | ✅                                                   |
+### 面板 UI
 
-## 已知限制
+| 能力                     | 面板行为（GitHub / Gitee）                                                                                                      | GitHub                                                   | Gitee                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 仓库与状态               | 左侧仓库列表（平台筛选、名称过滤）；顶部显示 GitHub/Gitee 连接状态与只读/可写状态                                               | ✅                                                       | ✅                                                                           |
+| Issue 列表 / 搜索        | 开放 / 全部筛选；关键字搜索（回车或点「搜索」）                                                                                 | ✅ Search API，限定 `repo:` 与 `is:issue`，可搜标题/正文 | ✅ issues 接口 `q` 参数                                                      |
+| Issue 详情 / 新建 / 编辑 | 详情显示正文、标签、Milestone、评论数；「新建 Issue」「编辑」「保存修改」（可改标题、正文、状态、标签、负责人、Milestone 序号） | ✅                                                       | ✅（新建走 `/repos/{owner}/issues`，repo 在 body）                           |
+| Issue 评论               | 评论列表（每批 30 条，「加载更多评论」）与「发表评论」                                                                          | ✅                                                       | ✅                                                                           |
+| Milestone                | 列表含进度条；「新建 Milestone」、编辑、删除；Gitee 的截止日期为必填                                                            | ✅                                                       | ✅                                                                           |
+| PR 列表 / 详情 / diff    | 开放 / 已关闭 / 全部；每页 25 条，上一页 / 下一页；详情显示分支、正文与「变更」diff                                             | ✅                                                       | ✅（diff 由 files API 重建，见限制）                                         |
+| PR 新建                  | 「新建 Pull Request」：标题、源分支、目标分支、正文、草稿                                                                       | ✅                                                       | ✅                                                                           |
+| PR 评论                  | 对话评论列表（每批 30 条）与「发表评论」                                                                                        | ✅                                                       | ✅                                                                           |
+| PR 评审                  | GitHub：「批准」「请求修改」「评审意见」（可附评审说明）；Gitee：仅「强制审查通过」（force）                                    | approve / request_changes / comment                      | 仅 force                                                                     |
+| PR 合并                  | 仅 open 的 PR 可合并；带当前 head SHA 防并发漂移；合并方式 merge / squash / rebase；可勾选「合并后删除源分支」                  | ✅ 删除源分支失败会返回 warning                          | ✅ 随合并请求提交 `prune_source_branch`（`branchDeleted: null`，未单独确认） |
+| PR 关闭 / 重新打开       | open 可「关闭」；closed 可「重新打开」；merged 不能评审/合并/关闭/重开                                                          | ✅                                                       | ✅                                                                           |
+| PR 状态 gate             | open → 可评审 / 合并 / 关闭；closed → 只能重新打开；merged → 只能评论（并显示「已合并」提示）                                   | ✅                                                       | ✅                                                                           |
+| 只读模式                 | `writeEnabled` 非 `true` 时隐藏全部写控件，并显示只读提示（如「写操作已关闭：在插件配置中设置 writeEnabled: true 后生效」）     | ✅                                                       | ✅                                                                           |
 
-- 工蜂、GitLab 适配器尚未实现（M0 范围外）。
-- 写入默认关闭；服务端拒绝并返回 `forbidden`。
-- Gitee 没有 GitHub 式 review verdict；面板只提供 force。
-- 真实环境冒烟：GitHub 只读已验证；Gitee 需要有效令牌后验证。
-- Word/PDF 等文件不在此插件范围。
+分页：Issue 与 PR 列表每页 25 条，用「上一页」「下一页」翻页（当前页显示为「第 N 页」/ Page N）。评论每批 30 条并按「加载更多评论」追加。Milestone 列表不分页。
+
+### HTTP 路由（供 API）
+
+面板使用的 Host 路由都在 `/api/dsh-project-hub` 前缀下，注册在 DSH 的 owner 登录态通道上（需要 DSH 登录，不另设令牌）。响应统一为 `{ "ok": true, "value": ... }` 或 `{ "ok": false, "error": { "code", "message" } }`，带 `cache-control: no-store`。
+
+| 方法 | 路径                | 用途                                                                                                               | 写操作 |
+| ---- | ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------ |
+| GET  | `/status`           | 账号连接状态、策略 `policy`（`writeEnabled`、`allowRepos`）与 `capabilities` 能力矩阵                              | 否     |
+| GET  | `/projects`         | 可见仓库列表（可选 `platform`、`limit`）                                                                           | 否     |
+| GET  | `/issues`           | Issue 列表：`platform`、`project`、`state`、`labels`、`milestone`、`assignee`、`q`、`page`、`limit`                | 否     |
+| GET  | `/issue`            | Issue 详情（`number`）                                                                                             | 否     |
+| POST | `/issue/create`     | 新建 Issue                                                                                                         | 是     |
+| POST | `/issue/update`     | 编辑 Issue（`patch`）                                                                                              | 是     |
+| POST | `/issue/comment`    | 发表 Issue 评论                                                                                                    | 是     |
+| GET  | `/issue/comments`   | Issue 评论列表（`page`、`limit`，默认 30）                                                                         | 否     |
+| GET  | `/milestones`       | Milestone 列表（`state`）                                                                                          | 否     |
+| POST | `/milestone/create` | 新建 Milestone                                                                                                     | 是     |
+| POST | `/milestone/update` | 编辑 Milestone（`patch`）                                                                                          | 是     |
+| POST | `/milestone/delete` | 删除 Milestone                                                                                                     | 是     |
+| GET  | `/pulls`            | PR 列表（`state`、`page`、`limit`）                                                                                | 否     |
+| GET  | `/pull`             | PR 详情（`number`）                                                                                                | 否     |
+| POST | `/pull/create`      | 新建 PR（`title`、`head`、`base`、`body?`、`draft?`）                                                              | 是     |
+| GET  | `/pull/diff`        | PR diff（`patch`；Gitee 另含 `truncated`）                                                                         | 否     |
+| POST | `/pull/comment`     | 发表 PR 对话评论                                                                                                   | 是     |
+| GET  | `/pull/comments`    | PR 对话评论列表（`page`、`limit`，默认 30）                                                                        | 否     |
+| POST | `/pull/review`      | 评审：GitHub `verdict` 为 `approve` / `request_changes` / `comment`（可带 `body`）；Gitee `verdict` 只能为 `force` | 是     |
+| POST | `/pull/merge`       | 合并：必须带 `expectedHeadSha`；`method` 为 `merge` / `squash` / `rebase`；`deleteBranch` 布尔                     | 是     |
+| POST | `/pull/close`       | 关闭 PR；带 `reopen: true` 则重新打开                                                                              | 是     |
+
+所有写路由都先检查 `writeEnabled === true`，再检查 `allowRepos`（非空时 `project` 必须在列表里）；不满足返回 `forbidden`（HTTP 403），不发起上游写请求。合并前会重新读取 PR 并校验 head SHA：缺失或已移动返回 `conflict`（HTTP 409），不尝试合并；Gitee 取不到 head SHA 时同样放弃合并（fail closed）。GitHub 把 `sha` 一并提交合并请求做服务端校验；Gitee 合并接口没有该参数，比对后到请求前仍有很窄的竞争窗口。`/pull/merge` 的 `closeRelatedIssue` 仅传给 Gitee（`close_related_issue`），GitHub 忽略。
+
+## 已知限制与验证范围
+
+- **平台**：只实现 GitHub 与 Gitee；GitLab 与工蜂（Gongfeng）适配器未实现。
+- **CI/check 状态**：未实现（能力矩阵 `checks: false`）。
+- **行内 PR review 评论**：不支持；只支持 PR 对话评论（评论列表 + 发表评论）和整体评审结论（GitHub approve / request_changes / comment；Gitee 仅 force）。
+- **Gitee diff**：由认证的 `/repos/{owner}/{repo}/pulls/{n}/files` 接口一次取回（`per_page=100`）并按条目 `patch` 重建统一 diff（含 `diff --git`、`---`/`+++`、hunk；Gitee 的 `patch.diff` 本身从 `@@` 开始，文件头是本地补的）。当前 Gitee 公开文档没有列出该接口的 `page` 参数，实测 `per_page`/`page` 不生效；本实现因此只取一次，返回满 100 条时标记 `truncated: true` 并显示「Gitee 的 files 接口最多返回 100 个文件，当前 diff 可能不完整」——**这是保守上限，不是对平台实际上限的保证**（若平台返回更多仍可能不完整）。二进制或过大文件没有文本 patch，只显示「Binary or too-large change: diff content omitted by Gitee」/「No textual diff returned by Gitee」等标记行。Gitee 没有把 head SHA 作为合并前置条件传入合并请求的参数，`expectedHeadSha` 只是合并前的读时比对（存在理论上的 TOCTOU 窗口）；GitHub 会把 SHA 一并提交给服务端校验。
+- **合并后删除源分支**：GitHub 在合并成功后**单独** DELETE 源分支；删除失败不会把合并报成失败，而是在返回值里加 `warning` 与 `branchDeleted: false`（成功为 `branchDeleted: true`，未勾选则 `branchDeleted: false`），面板以提示条显示。若 PR 来自 fork，要删除的 head 仓库不在 `allowRepos` 白名单内时**不会删除**，同样返回 `warning` + `branchDeleted: false`（合并本身仍按已授权的 project 进行）。Gitee 把 `prune_source_branch` 随合并请求提交，返回 `branchDeleted: null`（表示未单独确认删除结果），目前没有 warning。
+- **Gitee 搜索**：用 issues 接口的 `q` 参数，不像 GitHub 有独立的 Search API 语义。
+- **Gitee Milestone**：新建和编辑都要求截止日期（表单会做必填校验）。
+- **验证范围**：GitHub 只读路径已做真实环境冒烟（`scripts/smoke-github.mjs`、`scripts/smoke-routes.mjs`），覆盖仓库、Issue/Milestone/PR 列表，以及 0.2.0 新增的 Issue 搜索、Issue/PR 评论列表、PR diff 与 `/status` 能力矩阵；0.1.0 阶段做过界面截图确认。0.2.0 的界面交互由 jsdom + React 挂载 `client.js` 的测试覆盖，但未在重启后的真实 DSH 面板中重新截图确认。**所有写操作**（新建/编辑/评论/评审/合并/关闭/重开，包括新建 PR）**未在真实环境验证**，只有基于 mock fetch 的适配器/路由单测与 jsdom UI 测试。
+- **Gitee 真实环境**：没有可用 Gitee 令牌，因此 Gitee 的认证读与全部写操作**未在真实环境验证**，只有 mock 单测；`scripts/smoke-gitee-public.mjs` 只是面向公共仓库的访客只读脚本。Gitee 令牌需用户自备。
+- **M2 自动化未实现**：没有事件轮询（`events.poll: false`）、没有自动提 Issue / 自动修复 / 自动 PR，也没有自动合并；目前所有写操作都由面板按钮或 API 调用显式触发。
+- **配置生效**：改 Host 配置（profile 的 `cordis.patch.yml`）后需重启 DSH；live 进程不热更新。
+
+## 安全边界
+
+- 所有路由只接受 DSH owner 登录态（注册在 `connection.fetch` 的受认证通道上）。
+- 令牌只来自 DSH 凭据库（`tokenRef`）、进程环境变量，或 GitHub 专用的 `gh auth token` 回退；不写入日志或界面文本，错误信息经脱敏。
+- 写操作不重试（避免重复评论/重复建单）；GET 在可重试的网络/限流错误上最多重试 2 次，单次请求超时 20 秒。
+- 客户端只请求本插件自己的 `/api/dsh-project-hub/*` 路由；不读取其他插件 DOM，不注入外部脚本，不写 `localStorage`。
 
 ## 开发
 
+需要 Node.js ≥ 22。
+
 ```sh
 npm install
-npm run build     # src/*.js → client.js
-npm test          # node --test
-npm run lint
-npm run format:check
-npm run check
+npm run build        # src/*.js（按文件名排序拼接）→ client.js
+npm run build:check  # 校验 client.js 与 src 的拼接结果一致（不漂移）
+npm test             # node --test：适配器/routes mock 单测 + jsdom UI 测试
+npm run lint         # eslint . --max-warnings=0
+npm run format:check # prettier --check .
+npm run check        # build:check → format:check → lint → test
+npm run verify       # scripts/verify-package.mjs：必需文件/包元数据静态检查
 ```
 
+`src/*.js` 是拼接前的浏览器脚本片段（例如 `03-page.js` 是函数体片段，不能单独当模块解析），按文件名排序拼成 `client.js`；它们不单独参与 lint/prettier。`client.js` 是**生成物**并纳入版本管理：改动请改 `src/` 再 `npm run build`，不要手改 `client.js`；`client.js` 会经过 `npm run lint` 检查，但被 prettier 忽略（生成物不格式化）。`npm run check` 已包含 `build:check`，能发现 `src/` 与 `client.js` 不同步。
+
 架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+---
+
+English version: [README.en.md](README.en.md)

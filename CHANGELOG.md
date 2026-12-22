@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0 (2026-12-22)
+
+- Read-only UI: every write control is hidden when `writeEnabled` is false (Host still returns `forbidden`).
+- Issue editing, comment lists for issues and pull requests, and load-more comment paging in the panel.
+- Milestone editing; pull request creation; list paging (25 per page, previous/next) for issues and pull requests.
+- Pull request actions are state-gated on both client and adapter (open -> review/merge/close, closed -> reopen, merged -> comment only).
+- Safer merge: `expectedHeadSha` is required and checked against the live PR head (GitHub and Gitee, fail-closed when the head SHA is missing); merge method is validated.
+- GitHub source-branch deletion (optional) now targets the real PR head ref and reports deletion failures as a `warning` instead of swallowing them.
+- GitHub free-text issue search now uses the Search API; the plain issues endpoint no longer sends the unsupported `q` parameter.
+- GitHub pull diff now uses the shared HTTP wrapper (timeout, error classification, redaction, GET retry).
+- Gitee diff is rebuilt from the files API with rename/new/deleted/binary markers and a `truncated` flag at 100 files.
+- Capability matrix is derived from adapter declarations; removed phantom capabilities (`force_review`, `test_pass`) and unimplemented fake flags (`autoMerge`, `viaAutomation`).
+- Plaintext `github.token` / `gitee.token` plugin config fields are no longer read; tokens come only from DSH credentials, environment, or the GitHub CLI keyring.
+- Added jsdom + React UI tests mounting the generated client, plus API tests for search, comments, diff, merge safety, state gates and capability truthfulness (68 tests).
+- Second-pass hardening: issue paging no longer stops early when GitHub returns a full page of pull requests mixed into the issues endpoint; upstream `rate_limited` maps to HTTP 429; project paths with extra or dot segments are rejected; cross-site browser writes (`Sec-Fetch-Site: cross-site`) are refused with 403 before any upstream call; Gitee issue listing now sends its documented `sort=updated` value instead of `updated_at`.
+- Added plugin detail documents, an illustrative preview, an English README, and a build-drift check (`npm run build:check`).
+
 ## 0.1.0 (2026-12-22)
 
 - Initial GitHub + Gitee adapters (issues, milestones, pull requests).

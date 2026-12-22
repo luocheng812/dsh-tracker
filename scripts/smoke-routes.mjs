@@ -24,3 +24,39 @@ const ijson = await (await issues.fetch(new Request('http://x/api/dsh-project-hu
 console.log('issues ok:', ijson.ok, ijson.value.items.length)
 const bad = await issues.fetch(new Request('http://x/api/dsh-project-hub/issues?platform=gitee&project=a/b'))
 console.log('unconfigured gitee status:', bad.status, (await bad.json()).error.code)
+const proj = pjson.value.items.find((p) => p.path === 'luocheng812/quantra') || pjson.value.items[0]
+if (proj) {
+  const issueRes = await issues.fetch(new Request('http://x/api/dsh-project-hub/issues?platform=github&project=' + proj.path + '&state=all&limit=3'))
+  const issueJson = await issueRes.json()
+  console.log('quantra issues:', issueRes.status, issueJson.value.items.length, issueJson.value.items[0] ? '#' + issueJson.value.items[0].number : '')
+  const n = issueJson.value.items[0]?.number
+  if (n) {
+    const comments = await (
+      await routes
+        .find((r) => r.path.endsWith('/issue/comments'))
+        .fetch(new Request('http://x/api/dsh-project-hub/issue/comments?platform=github&project=' + proj.path + '&number=' + n + '&limit=3'))
+    ).json()
+    console.log('issue/comments via route:', comments.ok, comments.value.items.length)
+  }
+  const search = await (await issues.fetch(new Request('http://x/api/dsh-project-hub/issues?platform=github&project=' + proj.path + '&state=all&q=quantra&limit=3'))).json()
+  console.log('issues?q=quantra via route:', search.ok, search.value.items.length, 'total', search.value.page.total)
+  const pullList = await (
+    await routes.find((r) => r.path.endsWith('/pulls')).fetch(new Request('http://x/api/dsh-project-hub/pulls?platform=github&project=' + proj.path + '&state=all&limit=3'))
+  ).json()
+  console.log('pulls via route:', pullList.ok, pullList.value.items.length)
+  const pullNumber = pullList.value.items[0]?.number
+  if (pullNumber) {
+    const pc = await (
+      await routes
+        .find((r) => r.path.endsWith('/pull/comments'))
+        .fetch(new Request('http://x/api/dsh-project-hub/pull/comments?platform=github&project=' + proj.path + '&number=' + pullNumber + '&limit=3'))
+    ).json()
+    console.log('pull/comments via route:', pc.ok, pc.value.items.length)
+    const diff = await (
+      await routes
+        .find((r) => r.path.endsWith('/pull/diff'))
+        .fetch(new Request('http://x/api/dsh-project-hub/pull/diff?platform=github&project=' + proj.path + '&number=' + pullNumber))
+    ).json()
+    console.log('pull/diff via route:', diff.ok, 'patch bytes', diff.value?.patch?.length ?? 0)
+  }
+}

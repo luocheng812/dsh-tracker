@@ -1,0 +1,144 @@
+# Project hub (dsh-project-hub)
+
+Browse and manage issues, milestones and pull requests for **GitHub and Gitee** repositories from one DeepSeek Harness (DSH) panel.
+
+Current version: **0.2.0**. After installation, open it from the DSH sidebar entry **Project hub** (Chinese UI: 「项目枢纽」).
+
+> Writes are off by default. The plugin is read-only until you explicitly set `writeEnabled: true` in the profile's `cordis.patch.yml` (subject to `allowRepos`). In read-only mode the panel hides every write control and the Host's write routes answer `forbidden`.
+
+## Install
+
+This is a DSH bundle: `package.json` declares `dsh.bundle.patch`, `cordis.patch.yml` inserts the Host plugin row, and `client.js` supplies the sidebar entry and main page.
+
+1. Keep this directory at a stable location (the desktop app records local directories as a `link:` dependency in the `desktop` profile; moving or deleting the directory uninstalls it).
+2. In DSH's Plugin Manager, add this directory as a **local directory** bundle to the `desktop` profile (or use `plugin_manager` `install_bundle` with the absolute directory as `target`).
+3. Restart DSH so the Host and Client load.
+4. Open **Project hub** in the DSH sidebar and check the account status and the read-only / writable indicator at the top.
+
+The plugin's bundled `cordis.patch.yml` only contains an insert row (`id: dsh-project-hub`, `name: dsh-project-hub`, no `config`). To configure it, override the row by `id` in your **profile's** `cordis.patch.yml` — see below.
+
+## Configuration
+
+Override the row in the `desktop` profile's `cordis.patch.yml` (its top level is an array of patch entries):
+
+```yaml
+- id: dsh-project-hub
+  name: dsh-project-hub
+  config:
+    writeEnabled: false # must be exactly true to allow any write; default false
+    allowRepos: [] # e.g. ["owner/repo"]; empty means all visible repositories
+    github:
+      tokenRef: PROJECT_HUB_GITHUB_TOKEN
+      # apiBase: https://api.github.com
+    gitee:
+      tokenRef: PROJECT_HUB_GITEE_TOKEN
+      # apiBase: https://gitee.com/api/v5
+```
+
+- This overrides the row's `config` by `id`; to avoid omissions, include every field you need in that `config` block. After editing, **restart DSH** — a live process does not hot-reload Host config.
+- `writeEnabled` (default `false`): writes are allowed only when the value is `true`. When it is `false`, the panel hides create/edit/delete/comment/review/merge/close/reopen controls and the Host write routes return `forbidden`.
+- `allowRepos` (default `[]`): write allowlist of `owner/repo` entries. An empty array allows writes to any visible repository; when non-empty, only the listed repositories may be written to. It **only restricts writes** and does not restrict which repositories you can read. Repositories outside the allowlist remain readable in the panel, but write controls are hidden and a read-only note is shown.
+- `github.tokenRef` / `gitee.tokenRef`: DSH credentials entry names; defaults are `PROJECT_HUB_GITHUB_TOKEN` and `PROJECT_HUB_GITEE_TOKEN`.
+- `github.apiBase` / `gitee.apiBase` (optional): override the API base URL; defaults are `https://api.github.com` and `https://gitee.com/api/v5`.
+- `github.enabled: false` / `gitee.enabled: false` (optional) skips a platform.
+- **Plaintext token fields in plugin config are no longer accepted** (the old `github.token` / `gitee.token` fields are ignored and never read). Tokens are resolved in this order:
+  1. DSH credentials (resolved from `tokenRef`);
+  2. the `GITHUB_TOKEN` / `GITEE_TOKEN` environment variables of the DSH Host process;
+  3. GitHub only: if no GitHub token was found, fall back to the local `gh auth login` keyring (read via `gh auth token`). Gitee has no `gh` fallback; you must supply a Gitee token yourself.
+- Tokens never appear in the UI or error messages; credential-looking URL fragments such as `access_token` and `Bearer` values are redacted. Gitee API v5 takes its access token as a query parameter, so error text is scrubbed first.
+
+## Capabilities
+
+### Panel UI
+
+| Capability                   | Panel behaviour (GitHub / Gitee)                                                                                                                                    | GitHub                                                                    | Gitee                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Repositories and status      | Left repository list (platform filter, name filter); top bar shows GitHub/Gitee connection state and read-only / writable state                                     | ✅                                                                        | ✅                                                                                                                 |
+| Issue list / search          | Open / All filter; keyword search (Enter, or the Search button)                                                                                                     | ✅ Search API scoped with `repo:` and `is:issue`, searches title and body | ✅ issues endpoint `q` parameter                                                                                   |
+| Issue detail / create / edit | Detail shows body, labels, milestone, comment count; New issue, Edit, Save changes (title, body, state, labels, assignee, milestone number)                         | ✅                                                                        | ✅ (create goes to `/repos/{owner}/issues` with repo in the body)                                                  |
+| Issue comments               | Comment list (30 per batch, Load more comments) and Post comment                                                                                                    | ✅                                                                        | ✅                                                                                                                 |
+| Milestones                   | List with progress bar; New milestone, edit, delete; Gitee requires a due date                                                                                      | ✅                                                                        | ✅                                                                                                                 |
+| PR list / detail / diff      | Open / Closed / All; 25 per page with Previous / Next; detail shows branches, body and the Changes diff                                                             | ✅                                                                        | ✅ (diff rebuilt from the files API; see limitations)                                                              |
+| New pull request             | New pull request: title, head branch, base branch, body, draft                                                                                                      | ✅                                                                        | ✅                                                                                                                 |
+| PR comments                  | Conversation comment list (30 per batch) and Post comment                                                                                                           | ✅                                                                        | ✅                                                                                                                 |
+| PR review                    | GitHub: Approve, Request changes, Review comment (with optional review comment body); Gitee: Force-approve review only                                              | approve / request_changes / comment                                       | force only                                                                                                         |
+| PR merge                     | Only open PRs can be merged; sends the current head SHA to guard concurrency; merge / squash / rebase; optional Delete source branch after merge checkbox           | ✅ a failed source-branch deletion returns a warning                      | ✅ `prune_source_branch` is sent with the merge request (`branchDeleted: null`, deletion not separately confirmed) |
+| PR close / reopen            | Open can be closed; closed can be reopened; merged cannot be reviewed, merged or closed                                                                             | ✅                                                                        | ✅                                                                                                                 |
+| PR state gates               | open → review / merge / close; closed → reopen only; merged → comments only (plus a Merged notice)                                                                  | ✅                                                                        | ✅                                                                                                                 |
+| Read-only mode               | When `writeEnabled` is not `true`, all write controls are hidden and a read-only note is shown (e.g. "Writes are off: set writeEnabled: true in the plugin config") | ✅                                                                        | ✅                                                                                                                 |
+
+Paging: issue and PR lists show 25 per page with Previous / Next (the current page is shown as Page N / 第 N 页). Comments load 30 per batch and append with Load more comments. The milestone list is not paged.
+
+### HTTP routes (for API use)
+
+Panel-backed Host routes live under the `/api/dsh-project-hub` prefix on DSH's owner-authenticated channel (you need the DSH login; no separate plugin token). Responses are `{ "ok": true, "value": ... }` or `{ "ok": false, "error": { "code", "message" } }`, with `cache-control: no-store`.
+
+| Method | Path                | Purpose                                                                                                                        | Write? |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| GET    | `/status`           | Account connection state, `policy` (`writeEnabled`, `allowRepos`) and the `capabilities` matrix                                | No     |
+| GET    | `/projects`         | Visible repositories (optional `platform`, `limit`)                                                                            | No     |
+| GET    | `/issues`           | Issue list: `platform`, `project`, `state`, `labels`, `milestone`, `assignee`, `q`, `page`, `limit`                            | No     |
+| GET    | `/issue`            | Issue detail (`number`)                                                                                                        | No     |
+| POST   | `/issue/create`     | Create an issue                                                                                                                | Yes    |
+| POST   | `/issue/update`     | Edit an issue (`patch`)                                                                                                        | Yes    |
+| POST   | `/issue/comment`    | Post an issue comment                                                                                                          | Yes    |
+| GET    | `/issue/comments`   | Issue comment list (`page`, `limit`, default 30)                                                                               | No     |
+| GET    | `/milestones`       | Milestone list (`state`)                                                                                                       | No     |
+| POST   | `/milestone/create` | Create a milestone                                                                                                             | Yes    |
+| POST   | `/milestone/update` | Edit a milestone (`patch`)                                                                                                     | Yes    |
+| POST   | `/milestone/delete` | Delete a milestone                                                                                                             | Yes    |
+| GET    | `/pulls`            | PR list (`state`, `page`, `limit`)                                                                                             | No     |
+| GET    | `/pull`             | PR detail (`number`)                                                                                                           | No     |
+| POST   | `/pull/create`      | Create a PR (`title`, `head`, `base`, `body?`, `draft?`)                                                                       | Yes    |
+| GET    | `/pull/diff`        | PR diff (`patch`; Gitee also returns `truncated`)                                                                              | No     |
+| POST   | `/pull/comment`     | Post a PR conversation comment                                                                                                 | Yes    |
+| GET    | `/pull/comments`    | PR conversation comment list (`page`, `limit`, default 30)                                                                     | No     |
+| POST   | `/pull/review`      | Review: on GitHub `verdict` is `approve` / `request_changes` / `comment` (optional `body`); on Gitee `verdict` must be `force` | Yes    |
+| POST   | `/pull/merge`       | Merge: `expectedHeadSha` is required; `method` is `merge` / `squash` / `rebase`; `deleteBranch` boolean                        | Yes    |
+| POST   | `/pull/close`       | Close a PR; with `reopen: true`, reopen it                                                                                     | Yes    |
+
+Every write route first checks `writeEnabled === true`, then `allowRepos` (when non-empty the `project` must be listed); otherwise it returns `forbidden` (HTTP 403) without calling the upstream write API. Before merging, the adapter re-reads the PR and validates the head SHA: if it is missing or has moved, it returns `conflict` (HTTP 409) and does not attempt the merge. When Gitee does not report a head SHA, the merge is also abandoned (fail closed). GitHub also sends `sha` in the merge request for a server-side check; Gitee's merge API has no such parameter, so a narrow race window remains between the read-time comparison and the request. On `/pull/merge`, `closeRelatedIssue` is forwarded to Gitee only (`close_related_issue`); GitHub ignores it.
+
+## Known limitations and verification scope
+
+- **Platforms**: only GitHub and Gitee are implemented; GitLab and Gongfeng (工蜂) adapters do not exist.
+- **CI/check status**: not implemented (capability matrix `checks: false`).
+- **Inline PR review comments**: not supported. Only PR conversation comments (list + post) and an overall review verdict are available (GitHub approve / request_changes / comment; Gitee force only).
+- **Gitee diff**: fetched once from the authenticated `/repos/{owner}/{repo}/pulls/{n}/files` endpoint (`per_page=100`) and rebuilt into a unified diff from each entry's `patch` (including `diff --git`, `---`/`+++` and hunks; Gitee's `patch.diff` starts at `@@`, so the file headers are added locally). Gitee's public docs do not list a `page` parameter for this endpoint and in practice `per_page`/`page` had no effect; this implementation therefore fetches once and flags `truncated: true` when 100 entries come back, showing "Gitee returns at most 100 files from this endpoint; the diff may be incomplete" — **a conservative threshold, not a guarantee of the platform's real limit** (if the platform returns more, the diff may still be incomplete). Binary or oversized files have no textual patch and show marker lines such as "Binary or too-large change: diff content omitted by Gitee" / "No textual diff returned by Gitee". Gitee's merge request body has no parameter for the expected head SHA, so `expectedHeadSha` there is only a read-time comparison before merge (a theoretical TOCTOU window); GitHub validates the SHA server-side in the merge request.
+- **Deleting the source branch after merge**: GitHub issues a **separate** DELETE for the source branch after a successful merge. A failed deletion does not fail the merge: the result gains `warning` and `branchDeleted: false` (success is `branchDeleted: true`; not requested is `branchDeleted: false`), shown as a note in the panel. For a fork PR, if the head repository is outside the `allowRepos` write allowlist the branch is **not deleted** and the result again carries `warning` + `branchDeleted: false` (the merge itself still runs for the authorised project). Gitee sends `prune_source_branch` with the merge request and returns `branchDeleted: null` (deletion is not separately confirmed); there is currently no warning for Gitee.
+- **Gitee search**: uses the issues endpoint's `q` parameter, not a GitHub-style Search API.
+- **Gitee milestones**: a due date is required when creating and editing (the form enforces it).
+- **Verification scope**: GitHub read-only paths have been smoke-checked against the live service (see `scripts/smoke-github.mjs`, `scripts/smoke-routes.mjs`): repositories, issue/milestone/PR lists, plus the 0.2.0 additions — issue search, issue/PR comment lists, PR diff and the `/status` capability matrix. UI screenshots confirmed the 0.1.0 panel. The 0.2.0 UI interactions are covered by jsdom + React tests that mount `client.js`, but have not been re-screenshotted in the real DSH panel after a restart. **All write operations** (create/edit/comment/review/merge/close/reopen, including creating PRs) remain **unverified against real services** — only mock-fetch adapter/route unit tests and jsdom UI tests.
+- **Gitee live environment**: no usable Gitee token was available, so Gitee authenticated reads and all write operations are **unverified against the real service** (mock unit tests only). `scripts/smoke-gitee-public.mjs` is only a guest read-only script against public repositories. You must supply a Gitee token yourself.
+- **M2 automation is not implemented**: there is no event polling (`events.poll: false`), no automatic issue creation, auto-fix or auto-PR, and no auto-merge. Today every write is triggered explicitly by a panel button or an API call.
+- **Config changes**: after changing Host config in the profile's `cordis.patch.yml`, restart DSH; a live process does not hot-reload it.
+
+## Security boundaries
+
+- All routes accept only the DSH owner login (registered on the authenticated `connection.fetch` channel).
+- Tokens come only from DSH credentials (`tokenRef`), process environment variables, or the GitHub-only `gh auth token` fallback. They are never written to logs or UI text, and error messages are redacted.
+- Writes are never retried (to avoid duplicate comments or issues). GET requests retry at most twice on retryable network/rate-limit failures; each request has a 20 s timeout.
+- The client only calls this plugin's own `/api/dsh-project-hub/*` routes. It does not read other plugins' DOM, inject external scripts, or write `localStorage`.
+
+## Development
+
+Requires Node.js ≥ 22.
+
+```sh
+npm install
+npm run build        # src/*.js (concatenated in filename order) → client.js
+npm run build:check  # verify client.js matches the concatenation of src (no drift)
+npm test             # node --test: adapter/route mock tests + jsdom UI tests
+npm run lint         # eslint . --max-warnings=0
+npm run format:check # prettier --check .
+npm run check        # build:check → format:check → lint → test
+npm run verify       # scripts/verify-package.mjs: required files / package metadata check
+```
+
+`src/*.js` are browser script fragments concatenated before generation (for example `03-page.js` is a function-body fragment and is not a parseable module on its own), joined in filename order into `client.js`; they are not linted or formatted separately. `client.js` is a **generated artifact** kept in version control: change `src/` and run `npm run build` rather than editing `client.js` by hand. `client.js` is checked by `npm run lint`, while prettier ignores it (generated output is not formatted). `npm run check` includes `build:check`, so it catches `src/` and `client.js` drifting apart.
+
+Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+中文版：[README.md](README.md)

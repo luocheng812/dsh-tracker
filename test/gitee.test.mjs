@@ -126,7 +126,9 @@ test('createMilestone requires due date and sends due_on', async () => {
 })
 
 test('submitReview only supports force verdict', async () => {
-  const { fetchImpl, calls } = mockFetch(() => ({ status: 201, body: {} }))
+  const { fetchImpl, calls } = mockFetch((url) =>
+    String(url).includes('/review') ? { status: 201, body: {} } : { body: { number: 1, state: 'open', merged_at: null, head: { sha: 's' } } }
+  )
   const adapter = createGiteeAdapter({ token: 'test-token', fetchImpl })
   await assert.rejects(
     () => adapter.submitReview(ref, 1, 'approve'),
@@ -134,8 +136,9 @@ test('submitReview only supports force verdict', async () => {
   )
   const result = await adapter.submitReview(ref, 1, 'force', { force: true })
   assert.equal(result.state, 'FORCED')
-  assert.match(calls[0].url, /\/pulls\/1\/review\?/)
-  assert.match(calls[0].url, /force=true/)
+  const review = calls.find((c) => c.url.includes('/review'))
+  assert.match(review.url, /\/pulls\/1\/review\?/)
+  assert.match(review.url, /force=true/)
 })
 
 test('mergePull checks expected head and never retries writes', async () => {
@@ -143,7 +146,7 @@ test('mergePull checks expected head and never retries writes', async () => {
   const fetchImpl = async (url, init) => {
     calls++
     if (String(url).includes('/merge')) throw Object.assign(new Error('boom'), { status: 500 })
-    if (String(url).match(/\/pulls\/5(\?|$)/)) return new Response(JSON.stringify({ number: 5, head: { sha: 'new', ref: 'x' } }), { status: 200 })
+    if (String(url).match(/\/pulls\/5(\?|$)/)) return new Response(JSON.stringify({ number: 5, state: 'open', head: { sha: 'new', ref: 'x' } }), { status: 200 })
     throw new Error('unexpected ' + url)
   }
   const adapter = createGiteeAdapter({ token: 't', fetchImpl })

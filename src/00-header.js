@@ -25,6 +25,15 @@
     return dict[key] || ZH[key] || key
   }
 
+  function isEnglish() {
+    try {
+      var l = document.documentElement.lang || navigator.language || 'zh'
+      return /^en/i.test(l)
+    } catch (err) { return false }
+  }
+
+  function pageLabel(n) { return isEnglish() ? 'Page ' + n : '第 ' + n + ' 页' }
+
   function projectKey(p) { return p.platform + '|' + p.path }
 
 
@@ -35,8 +44,8 @@
     var now = Date.now()
     var diff = now - d.getTime()
     var day = 86400000
-    if (diff >= 0 && diff < day) return Math.max(1, Math.round(diff / 3600000)) + ' 小时前'
-    if (diff >= day && diff < day * 60) return Math.round(diff / day) + ' 天前'
+    if (diff >= 0 && diff < day) return Math.max(1, Math.round(diff / 3600000)) + (isEnglish() ? 'h ago' : ' 小时前')
+    if (diff >= day && diff < day * 60) return Math.round(diff / day) + (isEnglish() ? 'd ago' : ' 天前')
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
   }
 
@@ -52,7 +61,7 @@
         cache: 'no-store'
       })
     } catch (err) {
-      var nerr = new Error('网络错误：无法连接 DSH Host')
+      var nerr = new Error(t('network.error'))
       nerr.code = 'network'
       throw nerr
     }
@@ -79,3 +88,4 @@
 
   function fieldValue(event) { return event && event.target ? event.target.value : '' }
 
+  function fieldChecked(event) { return !!(event && event.target && event.target.checked) }

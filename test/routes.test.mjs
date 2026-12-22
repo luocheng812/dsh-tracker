@@ -43,7 +43,9 @@ test('status lists connected accounts and policy', async () => {
   assert.equal(json.ok, true)
   assert.equal(json.value.accounts[0].login, 'alice')
   assert.equal(json.value.policy.writeEnabled, false)
-  assert.equal(JSON.stringify(json).includes('"t"'), false)
+  assert.equal(JSON.stringify(json).includes('"token"'), false, 'status must not expose token fields')
+  assert.ok(!JSON.stringify(json).includes('"t"'))
+  assert.equal(json.value.accounts[0].token, undefined)
 })
 
 test('writes are rejected while writeEnabled is false', async () => {
@@ -113,14 +115,35 @@ test('resolveToken reads credentials.resolve and falls back to env', async () =>
 })
 
 test('resolveAccounts only includes platforms with tokens', async () => {
-  const ctx = { get: () => null }
-  const accounts = await resolveAccounts(ctx, { github: { token: 'a' }, gitee: { enabled: false } })
+  process.env.DSH_PROJECT_HUB_TEST_ROUTE_TOKEN = 'a'
+  const ctx = {
+    get: (name) => (name === 'credentials' ? { resolve: async (ref) => (ref === 'CUSTOM_GITHUB_REF' ? { value: process.env.DSH_PROJECT_HUB_TEST_ROUTE_TOKEN } : undefined) } : null)
+  }
+  const accounts = await resolveAccounts(ctx, { github: { tokenRef: 'CUSTOM_GITHUB_REF' }, gitee: { enabled: false } })
+  delete process.env.DSH_PROJECT_HUB_TEST_ROUTE_TOKEN
   assert.equal(accounts.length, 1)
   assert.equal(accounts[0].platform, 'github')
 })
+
+test('plaintext token fields in plugin config are ignored', async () => {
+  const ctx = { get: () => null }
+  const accounts = await resolveAccounts(ctx, { github: { token: 'must-not-be-read', enabled: true }, gitee: { token: 'also-ignored', enabled: true } })
+  assert.equal(
+    accounts.some((a) => a.platform === 'github' && a.token === 'must-not-be-read'),
+    false
+  )
+  assert.equal(
+    accounts.some((a) => a.platform === 'gitee' && a.token === 'also-ignored'),
+    false
+  )
+})
 import { resolveAccountsWithCli, readGhToken } from '../lib/config.js'
 
-test('resolveAccountsWithCli falls back to gh token when configured', async () => {
+test('resolveAccountsWithCli falls back to gh token when configured', async (t) => {
+  if (!readGhToken()) {
+    t.skip('no GitHub CLI login available on this machine')
+    return
+  }
   const ctx = { get: () => null }
   const accounts = await resolveAccountsWithCli(ctx, { github: { enabled: true } })
   assert.ok(

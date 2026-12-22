@@ -10,5 +10,15 @@ const parts = fs
   .filter((f) => f.endsWith('.js'))
   .sort()
 const out = parts.map((f) => fs.readFileSync(path.join(srcDir, f), 'utf8').replace(/[\r\n]+$/, '')).join('\n\n') + '\n\n'
-fs.writeFileSync(path.join(root, 'client.js'), out, 'utf8')
-console.log('built client.js from', parts.length, 'parts:', Buffer.byteLength(out, 'utf8'), 'bytes')
+const target = path.join(root, 'client.js')
+if (process.argv.includes('--check')) {
+  const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : ''
+  if (current !== out) {
+    console.error('client.js is out of date. Run: npm run build')
+    process.exit(1)
+  }
+  console.log('client.js is up to date:', Buffer.byteLength(out, 'utf8'), 'bytes')
+} else {
+  fs.writeFileSync(target, out, 'utf8')
+  console.log('built client.js from', parts.length, 'parts:', Buffer.byteLength(out, 'utf8'), 'bytes')
+}

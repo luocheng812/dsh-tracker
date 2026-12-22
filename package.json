@@ -1,6 +1,6 @@
 {
   "name": "dsh-project-hub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "项目枢纽（Project hub）：一个 DSH 插件，在 GitHub 与 Gitee 上统一管理仓库的 Issue、Milestone 与 PR/MR。",
@@ -22,7 +22,8 @@
     "README.md",
     "docs",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "README.en.md"
   ],
   "dsh": {
     "bundle": {
@@ -43,8 +44,9 @@
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run format:check && npm run lint && npm test",
-    "verify": "node scripts/verify-package.mjs"
+    "check": "npm run build:check && npm run format:check && npm run lint && npm test",
+    "verify": "node scripts/verify-package.mjs",
+    "build:check": "node scripts/build-client.mjs --check"
   },
   "keywords": [
     "dsh",
@@ -64,6 +66,9 @@
     "@eslint/js": "^9.39.0",
     "eslint": "^9.39.0",
     "globals": "^16.5.0",
-    "prettier": "^3.10.0"
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

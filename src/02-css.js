@@ -59,4 +59,9 @@
 .dph-form { border: 1px dashed var(--dph-line); border-radius: 11px; padding: 12px; margin-bottom: 10px; background: var(--dph-surface); }
 .dph-row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
 .dph-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dph-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; }
+.dph-pageinfo { color: var(--dph-text-2); font-size: 12px; }
+.dph-comment { border: 1px solid var(--dph-line); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; background: var(--dph-surface); }
+.dph-comment .dph-prose { border: 0; padding: 0; background: transparent; max-height: 40vh; }
+.dph-comment .dph-kv { margin: 0 0 4px; }
 `

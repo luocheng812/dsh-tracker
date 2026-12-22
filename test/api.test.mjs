@@ -1,0 +1,555 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGithubAdapter, CAPABILITIES as GITHUB_CAPS } from '../lib/platforms/github.js'
+import { createGiteeAdapter, CAPABILITIES as GITEE_CAPS, giteeFileDiff, mapIssue as mapGiteeIssue } from '../lib/platforms/gitee.js'
+import { CAPABILITY_MATRIX } from '../lib/platforms/registry.js'
+import { createRoutes } from '../lib/routes.js'
+import { pageOf } from '../lib/platforms/shared.js'
+import { splitProject } from '../lib/routes.js'
+
+const ghRef = { platform: 'github', host: 'github.com', path: 'alice/demo', id: 'alice/demo' }
+const geRef = { platform: 'gitee', host: 'gitee.com', path: 'alice/demo', id: 'alice/demo' }
+
+function mockFetch(handler) {
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    const rec = {
+      url: String(url),
+      method: init.method ?? 'GET',
+      headers: init.headers ?? {},
+      body: init.body && typeof init.body === 'string' ? JSON.parse(init.body) : init.body
+    }
+    calls.push(rec)
+    const result = await handler(rec, calls.length)
+    const isText = result.text !== undefined
+    return new Response(isText ? result.text : JSON.stringify(result.body ?? {}), {
+      status: result.status ?? 200,
+      headers: { 'content-type': isText ? 'text/plain' : 'application/json' }
+    })
+  }
+  return { fetchImpl, calls }
+}
+
+test('GitHub free-text issue search uses Search API with repo/is:issue and total-based paging', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    body: { total_count: 61, items: [{ number: 5, title: 'release bug', body: '', state: 'open', labels: [], user: { login: 'a' } }] }
+  }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listIssues(ghRef, { state: 'open', q: 'release bug', labels: 'bug', page: 2, limit: 25 })
+  assert.equal(page.items.length, 1)
+  assert.equal(page.page.nextPage, 3)
+  assert.equal(page.page.total, 61)
+  const u = new URL(calls[0].url)
+  assert.equal(u.pathname, '/search/issues')
+  assert.match(u.searchParams.get('q'), /repo:alice\/demo/)
+  assert.match(u.searchParams.get('q'), /is:issue/)
+  assert.match(u.searchParams.get('q'), /is:open/)
+  assert.match(u.searchParams.get('q'), /label:"bug"/)
+  assert.equal(u.searchParams.get('page'), '2')
+})
+
+test('GitHub plain issue list does not send unsupported q and filters pull requests', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    body: [
+      { number: 1, title: 'issue', state: 'open' },
+      { number: 2, title: 'pr', state: 'open', pull_request: {} }
+    ]
+  }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listIssues(ghRef, { state: 'open', limit: 25, page: 1 })
+  assert.equal(page.items.length, 1)
+  const u = new URL(calls[0].url)
+  assert.equal(u.pathname, '/repos/alice/demo/issues')
+  assert.equal(u.searchParams.has('q'), false)
+  assert.equal(page.page.nextPage, null)
+})
+
+test('GitHub comment listing maps author, body and timestamps', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    body: [
+      {
+        id: 9,
+        body: 'hello',
+        user: { login: 'bob' },
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-02T00:00:00Z',
+        html_url: 'https://github.com/x/y/issues/1#issuecomment-9'
+      }
+    ]
+  }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listIssueComments(ghRef, 1, { page: 2, limit: 30 })
+  assert.equal(page.items[0].author.login, 'bob')
+  assert.equal(page.items[0].body, 'hello')
+  assert.equal(page.items[0].createdAt, '2026-01-01T00:00:00.000Z')
+  assert.match(calls[0].url, /\/repos\/alice\/demo\/issues\/1\/comments\?per_page=30&page=2/)
+  const pr = await adapter.listPullComments(ghRef, 7)
+  assert.ok(pr.items.length === 1)
+})
+
+test('GitHub createPull posts title/head/base/body/draft and validates required fields', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    status: 201,
+    body: { number: 12, title: 'New', state: 'open', draft: true, head: { ref: 'feat', sha: 's' }, base: { ref: 'main', sha: 'b' } }
+  }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const created = await adapter.createPull(ghRef, { title: 'New', head: 'feat', base: 'main', body: 'Body', draft: true })
+  assert.equal(created.number, 12)
+  assert.equal(created.isDraft, true)
+  assert.equal(calls[0].method, 'POST')
+  assert.equal(calls[0].url, 'https://api.github.com/repos/alice/demo/pulls')
+  assert.deepEqual(calls[0].body, { title: 'New', head: 'feat', base: 'main', body: 'Body', draft: true })
+  await assert.rejects(
+    () => adapter.createPull(ghRef, { title: 'x', head: 'a' }),
+    (e) => e.code === 'invalid'
+  )
+})
+
+test('GitHub diff goes through the shared HTTP wrapper with headers, retry and error classification', async () => {
+  let diffCalls = 0
+  const { fetchImpl, calls } = mockFetch((rec) => {
+    if (rec.headers.Accept === 'application/vnd.github.v3.diff') {
+      diffCalls++
+      if (diffCalls === 1) return { status: 500, body: { message: 'boom' } }
+      return { text: 'diff --git a/a b/a\n+x' }
+    }
+    return { body: { number: 4, state: 'open', head: { ref: 'fix', sha: 'h' }, base: { ref: 'main', sha: 'b' } } }
+  })
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const diff = await adapter.getPullDiff(ghRef, 4)
+  assert.equal(diff.patch, 'diff --git a/a b/a\n+x')
+  assert.equal(diff.headSha, 'h')
+  assert.equal(diffCalls, 2, 'GET diff should be retried after a transient 500')
+  const diffCall = calls.find((c) => c.headers.Accept === 'application/vnd.github.v3.diff')
+  assert.equal(diffCall.headers.Authorization, 'Bearer t')
+  assert.equal(diffCall.headers['X-GitHub-Api-Version'], '2022-11-28')
+})
+
+test('GitHub diff failure is classified and retried, then reports unavailable', async () => {
+  let diffCalls = 0
+  const { fetchImpl } = mockFetch((rec) => {
+    if (rec.headers.Accept === 'application/vnd.github.v3.diff') {
+      diffCalls++
+      return { status: 502, text: 'bad gateway' }
+    }
+    return { body: { number: 4, state: 'open', head: { sha: 'h' }, base: { sha: 'b' } } }
+  })
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  await assert.rejects(
+    () => adapter.getPullDiff(ghRef, 4),
+    (e) => e.code === 'unavailable' && e.httpStatus === 502
+  )
+  assert.equal(diffCalls, 3)
+})
+
+test('GitHub merge enforces expectedHeadSha and head match before merging', async () => {
+  let calls = 0
+  const adapter = createGithubAdapter({
+    token: 't',
+    fetchImpl: async (url) => {
+      calls++
+      return new Response(JSON.stringify({ number: 3, state: 'open', head: { ref: 'fix/a', sha: 'newsha' }, base: { ref: 'main', sha: 'b' } }), { status: 200 })
+    }
+  })
+  await assert.rejects(
+    () => adapter.mergePull(ghRef, 3, {}),
+    (e) => e.code === 'invalid'
+  )
+  await assert.rejects(
+    () => adapter.mergePull(ghRef, 3, { expectedHeadSha: 'oldsha' }),
+    (e) => e.code === 'conflict'
+  )
+  assert.equal(calls, 1, 'must not call the merge endpoint after a mismatch')
+  await assert.rejects(
+    () => adapter.mergePull(ghRef, 3, { expectedHeadSha: 'newsha', method: 'fast-forward' }),
+    (e) => e.code === 'invalid'
+  )
+})
+
+test('GitHub merge with deleteBranch deletes the real head ref and reports failures as warnings', async () => {
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    const method = init.method ?? 'GET'
+    calls.push(method + ' ' + String(url).replace('https://api.github.com', ''))
+    if (String(url).includes('/merge')) return new Response(JSON.stringify({ merged: true, sha: 'abc', message: 'merged' }), { status: 200 })
+    if (method === 'DELETE') return new Response(JSON.stringify({ message: 'Reference does not exist' }), { status: 422 })
+    return new Response(JSON.stringify({ number: 3, state: 'open', head: { ref: 'feat/x', sha: 's', repo: { full_name: 'alice/demo' } }, base: { ref: 'main', sha: 'b' } }), {
+      status: 200
+    })
+  }
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const result = await adapter.mergePull(ghRef, 3, { expectedHeadSha: 's', deleteBranch: true })
+  assert.equal(result.merged, true)
+  assert.equal(result.branchDeleted, false)
+  assert.match(result.warning, /feat\/x/)
+  assert.ok(calls.includes('DELETE /repos/alice/demo/git/refs/heads/feat/x'))
+})
+
+test('GitHub state gates reject reviews, merges, closes and reopens of the wrong state', async () => {
+  const closed = { number: 3, state: 'closed', head: { ref: 'x', sha: 's' }, base: { ref: 'main', sha: 'b' } }
+  const merged = { number: 3, state: 'closed', merged: true, merged_at: '2026-01-01T00:00:00Z', head: { ref: 'x', sha: 's' }, base: { ref: 'main', sha: 'b' } }
+  async function adapterFor(pull) {
+    let wrote = false
+    const adapter = createGithubAdapter({
+      token: 't',
+      fetchImpl: async (url, init = {}) => {
+        if ((init.method ?? 'GET') !== 'GET') wrote = true
+        return new Response(JSON.stringify(pull), { status: 200 })
+      }
+    })
+    return { adapter, wrote: () => wrote }
+  }
+  let x = await adapterFor(closed)
+  await assert.rejects(
+    () => x.adapter.submitReview(ghRef, 3, 'approve'),
+    (e) => e.code === 'conflict'
+  )
+  await assert.rejects(
+    () => x.adapter.mergePull(ghRef, 3, { expectedHeadSha: 's' }),
+    (e) => e.code === 'conflict'
+  )
+  await assert.rejects(
+    () => x.adapter.closePull(ghRef, 3),
+    (e) => e.code === 'conflict'
+  )
+  assert.equal(x.wrote(), false)
+  x = await adapterFor(merged)
+  await assert.rejects(
+    () => x.adapter.reopenPull(ghRef, 3),
+    (e) => e.code === 'conflict'
+  )
+  assert.equal(x.wrote(), false)
+})
+
+test('Gitee createPull targets /pulls and sends title/head/base/body/draft', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    status: 201,
+    body: { id: 1, number: 4, title: 'New', state: 'open', draft: true, head: { ref: 'feat', sha: 's' }, base: { ref: 'main', sha: 'b' } }
+  }))
+  const adapter = createGiteeAdapter({ token: 't', fetchImpl })
+  const created = await adapter.createPull(geRef, { title: 'New', head: 'feat', base: 'main', body: 'Body', draft: true })
+  assert.equal(created.number, 4)
+  assert.equal(calls[0].method, 'POST')
+  assert.match(calls[0].url, /\/repos\/alice\/demo\/pulls\?access_token=/)
+  assert.deepEqual(calls[0].body, { title: 'New', head: 'feat', base: 'main', body: 'Body', draft: true })
+})
+
+test('Gitee comment listings map both issue and pull conversation comments', async () => {
+  const { fetchImpl, calls } = mockFetch((rec) => ({
+    body: [{ id: 3, body: 'Gitee comment', user: { login: 'li' }, created_at: '2026-01-02T03:04:05+08:00', updated_at: '2026-01-02T03:04:05+08:00', html_url: '' }]
+  }))
+  const adapter = createGiteeAdapter({ token: 't', fetchImpl })
+  const ic = await adapter.listIssueComments(geRef, 'IL00OX', { page: 1, limit: 30 })
+  assert.equal(ic.items[0].author.login, 'li')
+  assert.equal(ic.items[0].body, 'Gitee comment')
+  assert.match(calls[0].url, /\/repos\/alice\/demo\/issues\/IL00OX\/comments\?/)
+  const pc = await adapter.listPullComments(geRef, 4, { page: 2, limit: 30 })
+  assert.equal(pc.items.length, 1)
+  assert.match(calls[1].url, /\/repos\/alice\/demo\/pulls\/4\/comments\?/)
+  assert.match(calls[1].url, /page=2/)
+})
+
+test('Gitee merge fails closed when the platform omits the head sha', async () => {
+  let mergeCalled = false
+  const adapter = createGiteeAdapter({
+    token: 't',
+    fetchImpl: async (url, init = {}) => {
+      if (String(url).includes('/merge')) mergeCalled = true
+      return new Response(JSON.stringify({ number: 5, state: 'open', merged_at: null, head: {}, base: { ref: 'main' } }), { status: 200 })
+    }
+  })
+  await assert.rejects(
+    () => adapter.mergePull(geRef, 5, { expectedHeadSha: 's' }),
+    (e) => e.code === 'conflict'
+  )
+  assert.equal(mergeCalled, false)
+})
+
+test('Gitee merge requires expectedHeadSha, validates method and sends prune/close flags', async () => {
+  const { fetchImpl, calls } = mockFetch((rec) => {
+    if (rec.url.includes('/merge')) return { body: { sha: 'mergeSha', message: 'ok' } }
+    return { body: { number: 5, state: 'open', merged_at: null, head: { ref: 'fix', sha: 'cur' }, base: { ref: 'main' } } }
+  })
+  const adapter = createGiteeAdapter({ token: 't', fetchImpl })
+  await assert.rejects(
+    () => adapter.mergePull(geRef, 5, { expectedHeadSha: 'cur', method: 'octopus' }),
+    (e) => e.code === 'invalid'
+  )
+  const result = await adapter.mergePull(geRef, 5, { expectedHeadSha: 'cur', deleteBranch: true, closeRelatedIssue: true })
+  assert.equal(result.merged, true)
+  const merge = calls.find((c) => c.url.includes('/merge'))
+  assert.equal(merge.method, 'PUT')
+  assert.deepEqual(merge.body, { merge_method: 'merge', prune_source_branch: true, close_related_issue: true })
+})
+
+test('Gitee diff reconstruction preserves rename, add, delete, binary and truncation markers', async () => {
+  const patch = giteeFileDiff({ filename: 'dir', old_path: 'old/name.js', new_path: 'new/name.js', renamed_file: true, patch: { diff: '@@ -1 +1 @@\n-old\n+new' } })
+  assert.match(patch, /^diff --git a\/old\/name\.js b\/new\/name\.js\nrename from old\/name\.js\nrename to new\/name\.js\n--- a\/old\/name\.js\n\+\+\+ b\/new\/name\.js\n@@/)
+  assert.match(giteeFileDiff({ filename: 'a.js', new_file: true, patch: { diff: '@@ -0,0 +1 @@\n+hi' } }), /new file mode 100644\n--- \/dev\/null\n\+\+\+ b\/a\.js/)
+  assert.match(giteeFileDiff({ filename: 'b.js', deleted_file: true, patch: { diff: '@@ -1 +0,0 @@\n-bye' } }), /deleted file mode 100644\n--- a\/b\.js\n\+\+\+ \/dev\/null/)
+  assert.match(giteeFileDiff({ filename: 'img.png', patch: { too_large: true } }), /Binary or too-large change/)
+  assert.match(giteeFileDiff({ filename: 'x.js', patch: { diff: '' } }), /No textual diff returned/)
+
+  const files = Array.from({ length: 100 }, (_, i) => ({ filename: 'f' + i + '.txt', patch: { diff: '@@ -0,0 +1 @@\n+' + i } }))
+  const { fetchImpl } = mockFetch((rec) => {
+    if (rec.url.includes('/files')) return { body: files }
+    if (rec.url.match(/\/pulls\/6(\?|$)/)) return { body: { number: 6, state: 'open', head: { sha: 'h' }, base: { sha: 'b' } } }
+    return { body: {} }
+  })
+  const adapter = createGiteeAdapter({ token: 't', fetchImpl })
+  const diff = await adapter.getPullDiff(geRef, 6)
+  assert.equal(diff.truncated, true)
+  assert.equal((diff.patch.match(/^diff --git /gm) || []).length, 100)
+  assert.match(diff.patch, /^diff --git a\/f0\.txt b\/f0\.txt/)
+})
+
+test('capability matrix is derived from adapter declarations and lists no unimplemented methods', () => {
+  const api = {
+    github: createGithubAdapter({ token: 't', fetchImpl: async () => new Response('{}') }),
+    gitee: createGiteeAdapter({ token: 't', fetchImpl: async () => new Response('{}') })
+  }
+  const methodFor = {
+    issues: { list: 'listIssues', detail: 'getIssue', create: 'createIssue', update: 'updateIssue', comment: 'commentOnIssue', comments: 'listIssueComments' },
+    milestones: { list: 'listMilestones', create: 'createMilestone', update: 'updateMilestone', delete: 'deleteMilestone' },
+    pulls: {
+      list: 'listPulls',
+      detail: 'getPull',
+      diff: 'getPullDiff',
+      create: 'createPull',
+      comment: 'commentOnPull',
+      comments: 'listPullComments',
+      review: 'submitReview',
+      merge: 'mergePull',
+      close: 'closePull',
+      reopen: 'reopenPull'
+    }
+  }
+  for (const platform of ['github', 'gitee']) {
+    const caps = platform === 'github' ? GITHUB_CAPS : GITEE_CAPS
+    assert.deepEqual(CAPABILITY_MATRIX[platform].reviewVerdicts, caps.reviewVerdicts)
+    for (const [group, names] of Object.entries(methodFor)) {
+      const expected = Object.keys(names).filter((n) => caps[group][n])
+      assert.deepEqual([...CAPABILITY_MATRIX[platform][group]].sort(), expected.sort())
+      for (const name of CAPABILITY_MATRIX[platform][group]) assert.equal(typeof api[platform][names[name]], 'function', platform + '.' + group + '.' + name)
+    }
+  }
+  assert.ok(CAPABILITY_MATRIX.github.pulls.includes('create'))
+  assert.ok(CAPABILITY_MATRIX.gitee.pulls.includes('create'))
+  assert.equal(CAPABILITY_MATRIX.gitee.pulls.includes('force_review'), false)
+  assert.equal(CAPABILITY_MATRIX.gitee.pulls.includes('test_pass'), false)
+})
+
+test('pageOf honours an explicit total for the next-page cursor', () => {
+  assert.equal(pageOf([1, 2], { page: 1, limit: 2, total: 2 }).page.nextPage, null)
+  assert.equal(pageOf([1, 2], { page: 1, limit: 2, total: 3 }).page.nextPage, 2)
+  assert.equal(pageOf([1, 2], { page: 1, limit: 2 }).page.nextPage, 2)
+  assert.equal(pageOf([1], { page: 1, limit: 2 }).page.nextPage, null)
+})
+
+function routesWith(fetchImpl, config = {}) {
+  const { routes } = createRoutes({
+    ctx: { get: () => null },
+    config,
+    loadAccounts: async () => [
+      { platform: 'github', token: 't' },
+      { platform: 'gitee', token: 'g' }
+    ],
+    fetchImpl
+  })
+  return (name) => routes.find((r) => r.path.endsWith('/' + name))
+}
+
+test('routes expose status capabilities, comment listings and pull create', async () => {
+  const { fetchImpl } = mockFetch((rec) => {
+    if (rec.url.endsWith('/user')) return { body: { login: 'u' } }
+    if (rec.url.includes('/comments')) return { body: [] }
+    if (rec.url.endsWith('/pulls') && rec.method === 'POST')
+      return { status: 201, body: { number: 9, state: 'open', head: { ref: 'h', sha: 's' }, base: { ref: 'b', sha: 'b' }, title: 'T' } }
+    if (rec.url.includes('/issues/1')) return { body: { number: 1, title: 'I', state: 'open', labels: [] } }
+    return { body: [] }
+  })
+  const route = routesWith(fetchImpl, { writeEnabled: false })
+  const status = await (await route('status').fetch(new Request('http://x/api/dsh-project-hub/status'))).json()
+  assert.equal(status.value.policy.autoMerge, undefined)
+  assert.ok(status.value.capabilities.github.pulls.includes('create'))
+  assert.equal(status.value.capabilities.gitee.pulls.includes('reviews'), false)
+  assert.equal(status.value.capabilities.gitee.pulls.includes('review'), true)
+  assert.equal(status.value.capabilities.github.pulls.includes('create'), true)
+  assert.equal(status.value.capabilities.gitee.reviewVerdicts[0], 'force')
+  const comments = await route('issue/comments').fetch(new Request('http://x/api/dsh-project-hub/issue/comments?platform=github&project=alice/demo&number=1'))
+  assert.equal(comments.status, 200)
+  assert.equal((await comments.json()).value.items.length, 0)
+  const blocked = await route('pull/create').fetch(
+    new Request('http://x/api/dsh-project-hub/pull/create', {
+      method: 'POST',
+      body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T', head: 'h', base: 'main' })
+    })
+  )
+  assert.equal(blocked.status, 403)
+  const routeW = routesWith(fetchImpl, { writeEnabled: true, allowRepos: ['alice/demo'] })
+  const created = await routeW('pull/create').fetch(
+    new Request('http://x/api/dsh-project-hub/pull/create', {
+      method: 'POST',
+      body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T', head: 'h', base: 'main' })
+    })
+  )
+  assert.equal(created.status, 200)
+  assert.equal((await created.json()).value.number, 9)
+  const missing = await routeW('pull/create').fetch(
+    new Request('http://x/api/dsh-project-hub/pull/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
+  )
+  assert.equal(missing.status, 400)
+})
+
+test('routes merge rejects missing expectedHeadSha and still enforces write gating', async () => {
+  const route = routesWith(async () => new Response('{}', { status: 200 }), { writeEnabled: false })
+  const res = await route('pull/merge').fetch(
+    new Request('http://x/api/dsh-project-hub/pull/merge', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 1, expectedHeadSha: 's' }) })
+  )
+  assert.equal(res.status, 403)
+  const routeW = routesWith(async () => new Response(JSON.stringify({ number: 1, state: 'open', head: { sha: 's' }, base: { sha: 'b' }, merged: false }), { status: 200 }), {
+    writeEnabled: true
+  })
+  const res2 = await routeW('pull/merge').fetch(
+    new Request('http://x/api/dsh-project-hub/pull/merge', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 1 }) })
+  )
+  assert.equal(res2.status, 400)
+  const body = await res2.json()
+  assert.equal(body.error.code, 'invalid')
+})
+
+test('createRoutes accepts gitee issue string numbers for comment listing', async () => {
+  const seen = []
+  const route = routesWith(async (url) => {
+    seen.push(String(url))
+    return new Response(JSON.stringify([]), { status: 200 })
+  }, {})
+  const res = await route('issue/comments').fetch(new Request('http://x/api/dsh-project-hub/issue/comments?platform=gitee&project=alice/demo&number=IL00OX'))
+  assert.equal(res.status, 200)
+  assert.ok(seen.some((u) => u.includes('/issues/IL00OX/comments')))
+})
+
+test('GitHub issue paging advances even when the raw page is full of PRs', async () => {
+  const raw = Array.from({ length: 3 }, (_, i) => ({ number: 100 + i, title: 'PR ' + i, state: 'open', pull_request: { url: 'x' } }))
+  const { fetchImpl, calls } = mockFetch(() => ({ body: raw }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listIssues(ghRef, { state: 'open', limit: 3, page: 1 })
+  assert.equal(page.items.length, 0)
+  assert.equal(page.page.nextPage, 2, 'a full raw page of filtered PRs must still offer the next page')
+  assert.equal(new URL(calls[0].url).searchParams.get('per_page'), '3')
+})
+
+test('splitProject rejects extra segments and dot segments', () => {
+  assert.throws(() => splitProject('github', 'a/b/c'))
+  assert.throws(() => splitProject('github', 'a/..'))
+  assert.throws(() => splitProject('github', '/b'))
+  assert.throws(() => splitProject('github', 'a/'))
+})
+
+test('rate-limited upstream failures surface as HTTP 429', async () => {
+  const route = routesWith(async () => new Response(JSON.stringify({ message: 'slow down' }), { status: 429 }), {})
+  const res = await route('issues').fetch(new Request('http://x/api/dsh-project-hub/issues?platform=github&project=alice/demo'))
+  assert.equal(res.status, 429)
+  const body = await res.json()
+  assert.equal(body.error.code, 'rate_limited')
+})
+
+test('cross-site write requests are rejected before any upstream call', async () => {
+  let upstream = 0
+  const route = routesWith(
+    async () => {
+      upstream++
+      return new Response(JSON.stringify({ number: 1, state: 'open', labels: [], milestone: null }), { status: 201 })
+    },
+    { writeEnabled: true }
+  )
+  const make = (site) =>
+    new Request('http://x/api/dsh-project-hub/issue/create', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(site ? { 'sec-fetch-site': site } : {}) },
+      body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' })
+    })
+  const blocked = await route('issue/create').fetch(make('cross-site'))
+  assert.equal(blocked.status, 403)
+  assert.equal((await blocked.json()).error.code, 'forbidden')
+  assert.equal(upstream, 0)
+  const allowed = await route('issue/create').fetch(make('same-origin'))
+  assert.equal(allowed.status, 200)
+  assert.equal(upstream, 1)
+  const legacy = await route('issue/create').fetch(make(null))
+  assert.equal(legacy.status, 200)
+  assert.equal(upstream, 2)
+})
+
+test('Gitee issue listing sends the documented sort=updated value', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ body: [] }))
+  const adapter = createGiteeAdapter({ token: 't', fetchImpl })
+  await adapter.listIssues({ platform: 'gitee', path: 'oschina/mcp-gitee' }, { state: 'open', page: 2, limit: 25 })
+  const url = new URL(calls[0].url)
+  assert.equal(url.searchParams.get('sort'), 'updated')
+  assert.equal(url.searchParams.get('page'), '2')
+  assert.equal(url.searchParams.get('per_page'), '25')
+})
+
+test('GitHub fork source branch deletion is refused when the head repo is outside allowRepos', async () => {
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    const method = init.method ?? 'GET'
+    calls.push(method + ' ' + String(url).replace('https://api.github.com', ''))
+    if (String(url).includes('/merge')) return new Response(JSON.stringify({ merged: true, sha: 'abc', message: 'merged' }), { status: 200 })
+    return new Response(JSON.stringify({ number: 3, state: 'open', head: { ref: 'feat/x', sha: 's', repo: { full_name: 'bob/demo' } }, base: { ref: 'main', sha: 'b' } }), {
+      status: 200
+    })
+  }
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const result = await adapter.mergePull(ghRef, 3, { expectedHeadSha: 's', deleteBranch: true, canDeleteRepo: (repo) => repo === 'alice/demo' })
+  assert.equal(result.merged, true)
+  assert.equal(result.branchDeleted, false)
+  assert.match(result.warning, /bob\/demo is outside allowRepos/)
+  assert.ok(!calls.some((c) => c.startsWith('DELETE ')), 'must not DELETE a ref outside the write allowlist')
+})
+
+test('GitHub milestone edit can clear a due date with explicit null', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ body: { number: 2, title: 'M', state: 'open', due_on: null } }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const ms = await adapter.updateMilestone(ghRef, 2, { dueOn: null })
+  assert.equal(calls[0].method, 'PATCH')
+  assert.deepEqual(calls[0].body, { due_on: null })
+  assert.equal(ms.dueOn, null)
+})
+
+test('Gitee progressing issues keep their raw state for round-tripping', () => {
+  assert.equal(mapGiteeIssue({ number: 1, state: 'progressing' }, { owner: 'a', repo: 'b', host: 'gitee.com' }).rawState, 'progressing')
+  assert.equal(mapGiteeIssue({ number: 1, state: 'open' }, { owner: 'a', repo: 'b', host: 'gitee.com' }).state, 'open')
+})
+
+test('allowRepos limits fork-branch deletion at the route layer', async () => {
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    const method = init.method ?? 'GET'
+    calls.push(method + ' ' + String(url).replace('https://api.github.com', ''))
+    if (String(url).includes('/merge')) return new Response(JSON.stringify({ merged: true, sha: 'abc', message: 'merged' }), { status: 200 })
+    return new Response(JSON.stringify({ number: 3, state: 'open', head: { ref: 'feat/x', sha: 's', repo: { full_name: 'bob/demo' } }, base: { ref: 'main', sha: 'b' } }), {
+      status: 200
+    })
+  }
+  const { routes } = createRoutes({
+    ctx: {},
+    config: { writeEnabled: true, allowRepos: ['alice/demo'] },
+    loadAccounts: async () => [{ platform: 'github', token: 't' }],
+    fetchImpl
+  })
+  const merge = routes.find((r) => r.path.endsWith('/pull/merge'))
+  const res = await merge.fetch(
+    new Request('http://x/api/dsh-project-hub/pull/merge', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 3, expectedHeadSha: 's', deleteBranch: true })
+    })
+  )
+  assert.equal(res.status, 200)
+  const json = await res.json()
+  assert.equal(json.value.branchDeleted, false)
+  assert.match(json.value.warning, /allowRepos/)
+  assert.ok(!calls.some((c) => c.startsWith('DELETE ')))
+})

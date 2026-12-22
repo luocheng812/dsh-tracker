@@ -1,0 +1,418 @@
+/** Real React UI tests: the generated client.js is mounted in jsdom against a mocked Host API. */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mountClient, routeTable } from './helpers/client-harness.mjs'
+
+const GH = { platform: 'github', host: 'github.com', id: '1', path: 'alice/demo', webUrl: 'https://github.com/alice/demo', defaultBranch: 'main', private: false }
+const CAPS = {
+  github: {
+    issues: ['list', 'detail', 'create', 'update', 'comment', 'comments'],
+    milestones: ['list', 'create', 'update', 'delete'],
+    pulls: ['list', 'detail', 'diff', 'create', 'comment', 'comments', 'review', 'merge', 'close', 'reopen'],
+    reviewVerdicts: ['approve', 'request_changes', 'comment']
+  }
+}
+const now = '2026-12-20T10:00:00Z'
+function issue(over = {}) {
+  return {
+    id: '1',
+    number: 1,
+    title: 'Hello issue',
+    body: 'Issue body',
+    state: 'open',
+    labels: [{ name: 'bug' }],
+    milestone: null,
+    author: { login: 'alice' },
+    updatedAt: now,
+    commentCount: 1,
+    ...over
+  }
+}
+function pull(over = {}) {
+  return {
+    id: '7',
+    number: 7,
+    title: 'Fix crash',
+    body: 'PR body',
+    state: 'open',
+    isDraft: false,
+    head: { ref: 'fix/crash', sha: 'headsha1' },
+    base: { ref: 'main', sha: 'basesha1' },
+    author: { login: 'alice' },
+    updatedAt: now,
+    ...over
+  }
+}
+function status(writeEnabled = false) {
+  return {
+    accounts: [{ platform: 'github', host: 'github.com', authenticated: true, login: 'alice' }],
+    problems: [],
+    policy: { writeEnabled, allowRepos: [] },
+    capabilities: CAPS
+  }
+}
+function baseRoutes(writeEnabled = false) {
+  return {
+    status: status(writeEnabled),
+    projects: { items: [GH] },
+    issues: { items: [issue()], page: { nextPage: null, total: null } },
+    issue: issue(),
+    'issue/comments': {
+      items: [{ id: 'c1', body: 'First comment', author: { login: 'bob' }, createdAt: now, webUrl: 'https://example/c1', path: null }],
+      page: { nextPage: null, total: null }
+    },
+    'issue/create': issue({ number: 2, title: 'Created issue' }),
+    'issue/update': issue({ title: 'Edited issue', state: 'closed' }),
+    'issue/comment': { id: 'c2', htmlUrl: '', createdAt: now },
+    milestones: {
+      items: [{ id: '3', number: 3, title: 'v1', state: 'open', description: 'Milestone desc', dueOn: '2026-12-31T00:00:00Z', openIssues: 2, closedIssues: 1, webUrl: '' }]
+    },
+    'milestone/update': { id: '3', number: 3, title: 'v1 edited', state: 'closed' },
+    'milestone/create': { id: '4', number: 4, title: 'v2' },
+    'milestone/delete': { deleted: true },
+    pulls: { items: [pull()], page: { nextPage: null, total: null } },
+    pull: pull(),
+    'pull/diff': { baseSha: 'basesha1', headSha: 'headsha1', patch: 'diff --git a/x b/x\n+hello' },
+    'pull/comments': { items: [{ id: 'p1', body: 'PR conversation', author: { login: 'carol' }, createdAt: now, webUrl: '', path: null }], page: { nextPage: null, total: null } },
+    'pull/comment': { id: 'p2', htmlUrl: '', createdAt: now },
+    'pull/review': { id: 'r1', state: 'APPROVED' },
+    'pull/merge': { merged: true, sha: 'mergesha', message: 'merged' },
+    'pull/close': pull({ state: 'closed' }),
+    'pull/create': pull({ number: 8, title: 'New PR' })
+  }
+}
+async function openRepo(writeEnabled = false, extra = {}, { queries } = {}) {
+  const calls = []
+  const routes = { ...baseRoutes(writeEnabled), ...extra }
+  const handler = routeTable(
+    new Proxy(routes, {
+      get(target, prop) {
+        const value = target[prop]
+        if (typeof value === 'function')
+          return (q, b) => {
+            calls.push({ route: String(prop), query: q, body: b })
+            return value(q, b)
+          }
+        if (value === undefined) return undefined
+        return (q, b) => {
+          calls.push({ route: String(prop), query: q, body: b })
+          return value
+        }
+      }
+    })
+  )
+  const ui = await mountClient()
+  ui.setHandler(handler)
+  await ui.clickButton('刷新')
+  await ui.flush()
+  await ui.clickButton('alice/demo')
+  await ui.flush()
+  return { ui, calls }
+}
+
+test('read-only mode hides every write control for issues and shows the read-only note', async () => {
+  const { ui, calls } = await openRepo(false)
+  try {
+    const labels = ui.buttons().map((b) => b.textContent.trim())
+    assert.equal(labels.includes('新建 Issue'), false)
+    assert.match(ui.text(), /只读模式/)
+    await ui.clickButton('Hello issue')
+    await ui.flush()
+    assert.match(ui.text(), /Issue body/)
+    assert.match(ui.text(), /First comment/)
+    assert.equal(
+      ui.buttons().some((b) => b.textContent.trim() === '编辑'),
+      false
+    )
+    assert.equal(ui.container.querySelectorAll('textarea').length, 0)
+    assert.match(ui.text(), /写操作已关闭/)
+    assert.equal(
+      calls.some((c) => (c.route || '').includes('comment') && c.body),
+      false
+    )
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('write mode: create issue and edit it from the detail view', async () => {
+  const { ui, calls } = await openRepo(true)
+  try {
+    await ui.clickButton('新建 Issue')
+    const inputs = ui.container.querySelectorAll('.dph-form .dph-input')
+    const textarea = ui.container.querySelector('.dph-form .dph-textarea')
+    await ui.setValue(inputs[0], 'A new issue')
+    await ui.setValue(textarea, 'Details')
+    await ui.setValue(inputs[1], 'bug, p1')
+    await ui.setValue(inputs[2], 'alice')
+    await ui.setValue(inputs[3], '3')
+    await ui.clickButton('创建')
+    const create = calls.find((c) => c.route === 'issue/create')
+    assert.ok(create, 'POST issue/create was not called')
+    assert.deepEqual(create.body, { platform: 'github', project: 'alice/demo', title: 'A new issue', body: 'Details', labels: ['bug', 'p1'], assignee: 'alice', milestone: 3 })
+    await ui.clickButton('Hello issue')
+    await ui.flush()
+    await ui.clickButton('编辑')
+    assert.match(ui.text(), /编辑 Issue/)
+    const editForm = [...ui.container.querySelectorAll('.dph-form')].pop()
+    const editInputs = editForm.querySelectorAll('.dph-input')
+    await ui.setValue(editInputs[0], 'Edited issue')
+    await ui.setSelect(editForm.querySelector('select'), 'closed')
+    await ui.clickButton('保存修改')
+    const update = calls.find((c) => c.route === 'issue/update')
+    assert.ok(update, 'POST issue/update was not called')
+    assert.equal(update.body.number, 1)
+    assert.equal(update.body.patch.title, 'Edited issue')
+    assert.equal(update.body.patch.state, 'closed')
+    assert.deepEqual(update.body.patch.labels, ['bug'])
+    assert.equal(update.body.patch.assignee, '')
+    assert.equal(update.body.patch.milestone, null)
+    await ui.flush()
+    assert.match(ui.text(), /Edited issue/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('issue comments render, page with a load-more button, and posting reloads them', async () => {
+  let pageCalls = 0
+  const comments = {
+    'issue/comments': (q) => {
+      pageCalls++
+      if (q.page === '1')
+        return { items: [{ id: 'c1', body: 'Page one comment', author: { login: 'bob' }, createdAt: now, webUrl: '', path: null }], page: { nextPage: 2, total: null } }
+      return { items: [{ id: 'c2', body: 'Page two comment', author: { login: 'eve' }, createdAt: now, webUrl: '', path: null }], page: { nextPage: null, total: null } }
+    }
+  }
+  const { ui, calls } = await openRepo(true, comments)
+  try {
+    await ui.clickButton('Hello issue')
+    await ui.flush()
+    assert.match(ui.text(), /Page one comment/)
+    await ui.clickButton('加载更多评论')
+    await ui.flush()
+    assert.match(ui.text(), /Page one comment/)
+    assert.match(ui.text(), /Page two comment/)
+    assert.ok(pageCalls >= 2)
+    const textarea = [...ui.container.querySelectorAll('textarea')].pop()
+    await ui.setValue(textarea, 'My new comment')
+    await ui.clickButton('发表评论')
+    const posted = calls.find((c) => c.route === 'issue/comment')
+    assert.ok(posted)
+    assert.equal(posted.body.body, 'My new comment')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('milestone edit sends PATCH-equivalent payload including due date and state', async () => {
+  const { ui, calls } = await openRepo(true)
+  try {
+    await ui.clickButton('Milestone')
+    await ui.flush()
+    assert.match(ui.text(), /Milestone desc/)
+    await ui.clickButton('编辑')
+    const form = ui.container.querySelector('.dph-form')
+    assert.match(form.textContent, /编辑 Milestone/)
+    const inputs = form.querySelectorAll('.dph-input')
+    await ui.setValue(inputs[0], 'v1 edited')
+    await ui.setValue(inputs[1], '2026-11-30')
+    await ui.setSelect(form.querySelector('select'), 'closed')
+    await ui.clickButton('保存修改')
+    const update = calls.find((c) => c.route === 'milestone/update')
+    assert.ok(update)
+    assert.equal(update.body.number, 3)
+    assert.deepEqual(update.body.patch, { title: 'v1 edited', dueOn: '2026-11-30', description: 'Milestone desc', state: 'closed' })
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('pull request detail gates actions by state and sends merge safety fields', async () => {
+  const { ui, calls } = await openRepo(true)
+  try {
+    await ui.clickButton('Pull Request')
+    await ui.flush()
+    await ui.clickButton('Fix crash')
+    await ui.flush()
+    assert.match(ui.text(), /diff --git/)
+    assert.match(ui.text(), /PR conversation/)
+    assert.ok(ui.button('批准'))
+    assert.ok(ui.button('请求修改'))
+    assert.ok(ui.button('合并'))
+    assert.ok(ui.button('关闭'))
+    assert.equal(ui.button('重新打开'), undefined)
+    const checkbox = [...ui.container.querySelectorAll('input[type=checkbox]')].find((c) => c.closest('.dph-row-actions'))
+    await ui.click(checkbox)
+    await ui.clickButton('合并')
+    const merge = calls.find((c) => c.route === 'pull/merge')
+    assert.ok(merge, 'pull/merge was not called')
+    assert.equal(merge.body.expectedHeadSha, 'headsha1')
+    assert.equal(merge.body.deleteBranch, true)
+    assert.equal(merge.body.method, 'merge')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('closed pull requests can only be reopened; merged pull requests have no write actions', async () => {
+  const { ui, calls } = await openRepo(true, {
+    pulls: { items: [pull({ state: 'closed', id: '9', number: 9, title: 'Closed PR' })], page: { nextPage: null, total: null } },
+    pull: pull({ state: 'closed', id: '9', number: 9, title: 'Closed PR' })
+  })
+  try {
+    await ui.clickButton('Pull Request')
+    await ui.flush()
+    await ui.clickButton('Closed PR')
+    await ui.flush()
+    assert.ok(ui.button('重新打开'))
+    assert.equal(ui.button('合并'), undefined)
+    assert.equal(ui.button('批准'), undefined)
+    assert.equal(ui.button('关闭'), undefined)
+    await ui.clickButton('重新打开')
+    const close = calls.find((c) => c.route === 'pull/close')
+    assert.ok(close)
+    assert.equal(close.body.reopen, true)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('merged pull request renders only read-only context', async () => {
+  const merged = pull({ state: 'merged', id: '10', number: 10, title: 'Merged PR' })
+  const { ui } = await openRepo(true, { pulls: { items: [merged], page: { nextPage: null, total: null } }, pull: merged })
+  try {
+    await ui.clickButton('Pull Request')
+    await ui.flush()
+    await ui.clickButton('Merged PR')
+    await ui.flush()
+    assert.equal(ui.button('合并'), undefined)
+    assert.equal(ui.button('批准'), undefined)
+    assert.equal(ui.button('关闭'), undefined)
+    assert.equal(ui.button('重新打开'), undefined)
+    assert.match(ui.text(), /已合并/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('pull request create form sends head/base/title/body/draft', async () => {
+  const { ui, calls } = await openRepo(true)
+  try {
+    await ui.clickButton('Pull Request')
+    await ui.flush()
+    await ui.clickButton('新建 Pull Request')
+    const form = ui.container.querySelector('.dph-form')
+    const inputs = form.querySelectorAll('.dph-input')
+    await ui.setValue(inputs[0], 'New PR')
+    await ui.setValue(inputs[1], 'feat/x')
+    await ui.setValue(inputs[2], 'main')
+    await ui.setValue(form.querySelector('textarea'), 'PR body text')
+    await ui.click(form.querySelector('input[type=checkbox]'))
+    await ui.clickButton('创建')
+    const create = calls.find((c) => c.route === 'pull/create')
+    assert.ok(create, 'POST pull/create was not called')
+    assert.deepEqual(create.body, { platform: 'github', project: 'alice/demo', title: 'New PR', head: 'feat/x', base: 'main', body: 'PR body text', draft: true })
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('issue list pager requests the next page and disables previous on page one', async () => {
+  const pages = {
+    issues: (q) => ({
+      items: [issue({ number: Number(q.page), id: String(q.page), title: 'Page ' + q.page + ' issue' })],
+      page: { nextPage: Number(q.page) === 1 ? 2 : null, total: null }
+    })
+  }
+  const { ui, calls } = await openRepo(false, pages)
+  try {
+    assert.ok(ui.container.querySelector('.dph-pager'))
+    const prev = ui.buttons().find((b) => b.textContent.includes('上一页'))
+    assert.equal(prev.disabled, true)
+    await ui.clickButton('下一页')
+    await ui.flush()
+    const pageCalls = calls.filter((c) => c.route === 'issues')
+    assert.equal(Number(pageCalls.at(-1).query.page), 2)
+    assert.match(ui.text(), /Page 2 issue/)
+    const prev2 = ui.buttons().find((b) => b.textContent.includes('上一页'))
+    assert.equal(prev2.disabled, false)
+    assert.equal(ui.buttons().find((b) => b.textContent.includes('下一页')).disabled, true)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('English locale renders the localized UI and shows capability-gated create buttons', async () => {
+  const { ui } = await openRepo(false)
+  await ui.unmount()
+  const routes = baseRoutes(true)
+  const ui2 = await mountClient({ lang: 'en' })
+  try {
+    ui2.setHandler(routeTable(routes))
+    await ui2.clickButton('Refresh')
+    await ui2.flush()
+    await ui2.clickButton('alice/demo')
+    await ui2.flush()
+    assert.match(ui2.text(), /Read-only|Writes enabled/)
+    assert.ok(ui2.button('New issue'))
+    assert.ok(ui2.button('Issues'))
+  } finally {
+    await ui2.unmount()
+  }
+})
+
+test('editing a GitHub issue preserves every assignee', async () => {
+  const base = baseRoutes(true)
+  base.issue = issue({ assignees: [{ login: 'alice' }, { login: 'bob' }] })
+  base.issues = { items: [base.issue], page: { nextPage: null, total: null } }
+  const { ui, calls } = await openRepo(true, base)
+  try {
+    await ui.clickButton('Hello issue')
+    await ui.flush()
+    await ui.clickButton('编辑')
+    const form = [...ui.container.querySelectorAll('.dph-form')].pop()
+    const inputs = form.querySelectorAll('.dph-input')
+    assert.equal(inputs[2].value, 'alice, bob')
+    await ui.setValue(inputs[0], 'Renamed')
+    await ui.clickButton('保存修改')
+    const update = calls.find((c) => c.route === 'issue/update')
+    assert.equal(update.body.patch.assignee, 'alice, bob')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('clearing a GitHub milestone due date sends dueOn: null', async () => {
+  const { ui, calls } = await openRepo(true)
+  try {
+    await ui.clickButton('Milestone')
+    await ui.flush()
+    await ui.clickButton('编辑')
+    const form = ui.container.querySelector('.dph-form')
+    await ui.setValue(form.querySelectorAll('.dph-input')[1], '')
+    await ui.clickButton('保存修改')
+    const update = calls.find((c) => c.route === 'milestone/update')
+    assert.ok(update)
+    assert.equal(update.body.patch.dueOn, null)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('allowRepos mismatch hides write controls for a repo outside the write scope', async () => {
+  const base = baseRoutes(true)
+  base.status = { ...status(true), policy: { writeEnabled: true, allowRepos: ['other/repo'] } }
+  const { ui, calls } = await openRepo(true, base)
+  try {
+    assert.match(ui.text(), /不在 allowRepos 写白名单/)
+    assert.equal(
+      ui.buttons().some((b) => /新建 Issue|新建 Pull|编辑|删除|合并/.test(b.textContent)),
+      false
+    )
+    assert.equal(ui.container.querySelectorAll('textarea').length, 0)
+    assert.equal(calls.filter((c) => c.body).length, 0)
+  } finally {
+    await ui.unmount()
+  }
+})

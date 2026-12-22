@@ -76,11 +76,16 @@ test('listMilestones and createMilestone map fields', async () => {
 })
 
 test('submitReview maps verdict to GitHub review event', async () => {
-  const { fetchImpl, calls } = mockFetch(() => ({ status: 200, body: { id: 1, state: 'APPROVED', html_url: 'u' } }))
+  const { fetchImpl, calls } = mockFetch((url) =>
+    String(url).includes('/reviews')
+      ? { status: 200, body: { id: 1, state: 'APPROVED', html_url: 'u' } }
+      : { body: { number: 7, state: 'open', head: { ref: 'x', sha: 's' }, base: { ref: 'main', sha: 'b' } } }
+  )
   const adapter = createGithubAdapter({ token: 't', fetchImpl })
   const result = await adapter.submitReview(ref, 7, 'approve', 'LGTM')
   assert.equal(result.state, 'APPROVED')
-  assert.deepEqual(calls[0].body, { event: 'APPROVE', body: 'LGTM' })
+  assert.equal(calls.at(-1).method, 'POST')
+  assert.deepEqual(calls.at(-1).body, { event: 'APPROVE', body: 'LGTM' })
   await assert.rejects(
     () => adapter.submitReview(ref, 7, 'nope'),
     (error) => error.code === 'invalid'
@@ -88,11 +93,17 @@ test('submitReview maps verdict to GitHub review event', async () => {
 })
 
 test('mergePull passes merge method and expected head sha', async () => {
-  const { fetchImpl, calls } = mockFetch(() => ({ body: { merged: true, sha: 'abc', message: 'merged', head: { ref: 'x' } } }))
+  const { fetchImpl, calls } = mockFetch((url) =>
+    String(url).endsWith('/merge')
+      ? { body: { merged: true, sha: 'abc', message: 'merged' } }
+      : { body: { number: 3, state: 'open', head: { ref: 'fix/a', sha: 'headsha' }, base: { ref: 'main', sha: 'b' } } }
+  )
   const adapter = createGithubAdapter({ token: 't', fetchImpl })
   const result = await adapter.mergePull(ref, 3, { method: 'squash', expectedHeadSha: 'headsha' })
   assert.equal(result.merged, true)
-  assert.deepEqual(calls[0].body, { merge_method: 'squash', sha: 'headsha' })
+  const merge = calls.find((c) => c.url.endsWith('/merge'))
+  assert.equal(merge.method, 'PUT')
+  assert.deepEqual(merge.body, { merge_method: 'squash', sha: 'headsha' })
 })
 
 test('GET retries transient failure but POST does not', async () => {
