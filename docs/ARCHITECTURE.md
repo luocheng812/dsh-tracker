@@ -1,15 +1,16 @@
-# 架构（dsh-project-hub 0.2.0）
+# 架构（dsh-project-hub 0.3.0）
 
 ## 分层
 
-| 层        | 位置                                             | 职责                                                                                                                                          |
-| --------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host 入口 | `index.js`                                       | `apply(ctx, config)`，只装配 `installRoutes`                                                                                                  |
-| HTTP 路由 | `lib/routes.js`                                  | 注册 `/api/dsh-project-hub/*` 的 owner-authenticated exact Fetch 路由；统一 JSON、错误码、写开关与 `allowRepos`；`/status` 暴露策略与能力矩阵 |
-| 平台适配  | `lib/platforms/{github,gitee}.js`                | 把平台响应归一为统一 Issue / Milestone / PullRequest / Comment；写操作不重试；令牌脱敏；声明 `CAPABILITIES`                                   |
-| 公共层    | `lib/platforms/{http,shared,errors,registry}.js` | fetch 封装（超时/错误分类/GET 重试/`rawText`）、URL/时间/用户/分页工具、错误类型、适配器注册表与由声明派生的能力矩阵                          |
-| 配置      | `lib/config.js`                                  | 从 DSH credentials 或环境变量解析令牌（不接受 config 明文 token）；默认只读                                                                   |
-| Client    | `src/*.js` → `client.js`                         | 单 bundle 无构建依赖；侧栏入口 + main 整页；三视图（Issue / Milestone / PR）；React + jsdom UI 测试直接挂载 `client.js`                       |
+| 层         | 位置                                             | 职责                                                                                                                                                                                                                                 |
+| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Host 入口  | `index.js`                                       | `apply(ctx, config)`：装配 `installRoutes`，并在可选的 `ctx.inject(['tools'], ...)` 中注册只读 `project_hub` 工具（没有 tools 服务时不报错）                                                                                         |
+| HTTP 路由  | `lib/routes.js`                                  | 注册 `/api/dsh-project-hub/*` 的 owner-authenticated exact Fetch 路由；统一 JSON、错误码、写开关与 `allowRepos`；`/status` 暴露策略与能力矩阵                                                                                        |
+| 平台适配   | `lib/platforms/{github,gitee}.js`                | 把平台响应归一为统一 Issue / Milestone / PullRequest / Comment；写操作不重试；令牌脱敏；声明 `CAPABILITIES`                                                                                                                          |
+| 公共层     | `lib/platforms/{http,shared,errors,registry}.js` | fetch 封装（超时/错误分类/GET 重试/`rawText`）、URL/时间/用户/分页工具、错误类型、适配器注册表与由声明派生的能力矩阵                                                                                                                 |
+| 配置       | `lib/config.js`                                  | 从 DSH credentials 或环境变量解析令牌（不接受 config 明文 token）；默认只读                                                                                                                                                          |
+| Client     | `src/*.js` → `client.js`                         | 单 bundle 无构建依赖（`src/00–05` 拼接）；侧栏入口 + main 整页 + DSH 官方 Settings 的「项目看板」设置页（`settings.section` / `settings.section.icon`）；三视图（Issue / Milestone / PR）；React + jsdom UI 测试直接挂载 `client.js` |
+| 设置与工具 | `lib/settings.js`、`lib/tools.js`、`lib/hub.js`  | `/settings` 的读写与校验（令牌只经 DSH credentials 的 describe/set/unset，配置只经 configEditor.edit）；`project_hub` 只读工具；`hub.js` 给 routes 与工具共用 policy/allowHosts/registry 构造                                        |
 
 ## 数据流
 
@@ -42,3 +43,12 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 - `writeEnabled=false` 时所有写路由返回 `forbidden`，只读模式下客户端隐藏全部写控件（即使协议被手工调用也会被 Host 拒绝）。
 - 客户端不读取其他插件 DOM，不注入外部脚本，不写 localStorage。
 - 没有自动化执行链路（M2）：不存在事件轮询、自动建 Issue、自动修复、自动 PR 或自动合并；`autoMerge` / `viaAutomation` 这个未实现的伪开关已删除。
+
+## 0.3.0 新增（设置页与 agent 工具）
+
+- **Settings 页**：client 在 `factory.apply` 里注册 `settings.section`（组件 `HubSettingsSection`）与 `settings.section.icon`（`EntryIcon`），id `dsh-project-hub`、order 60、locale `dshProjectHub`。设置页根节点是 `.dph-root.dph-set-root` 并内嵌 `<style>{CSS}</style>`，样式全部走 DSH 主题 token。
+- **Host /settings 路由**（同一路径，`methods: ['GET','POST']`）：GET 返回 `{values, tokens: {github, gitee}, writable: {config, tokens}, defaults}`——`tokens.*` 只含 `tokenRef/configured/source/masked/writable/envName`，无 token 值；POST 校验 `writeEnabled/dryRun/allowRepos/allowHosts/github/gitee/tokens/clearTokens`，令牌经 `ctx.get('credentials').set/unset`，策略经 `ctx.configEditor.edit(ctx.fiber.entry, change)` 写回 profile patch，写后 Loader 重载本插件。无 configEditor / credentials 时 GET 返回 `writable:false`，POST 返回 400 `unsupported`。沿用 `Sec-Fetch-Site` CSRF 防护与审计（`settings.update`，仅记字段名）。
+- **工具**：`lib/tools.js` 导出 `PROJECT_HUB_TOOL`（静态 schema）、`createProjectHubTool(ctx, config)`（绑定真实 ctx 的 execute）与 `runProjectHub(args, exec, deps)`（纯函数可测）。action = status | projects | issues | issue | pulls | pull | milestones。只调用 adapter 的 GET/list 方法；`buildRegistry`（`lib/hub.js`）保证与 UI 相同的 allowHosts 过滤。错误在 execute 内转成 `错误 (code): message` 文本。
+- **改名**：「项目枢纽 / Project hub」→「项目看板 / Project board」；package 名、id、路由、slot id、NS 不变。
+- **UI**：主页面与设置页视觉重做（新 token 化 CSS、卡片/行层次、状态图标、focus-visible、spinner 降级）；截图在 `docs/screenshots/`，渲染脚本 `scripts/preview-ui.mjs`（JSDOM 真实 client + mock API → headless Chrome 截图）。
+- **测试**：`test/settings.test.mjs`（后端 8）、`test/tools.test.mjs`（10）、`test/settings-ui.test.mjs`（6）；路由数 22→23。

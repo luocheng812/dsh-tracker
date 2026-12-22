@@ -1,9 +1,9 @@
 {
   "name": "dsh-project-hub",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "项目枢纽（Project hub）：一个 DSH 插件，在 GitHub 与 Gitee 上统一管理仓库的 Issue、Milestone 与 PR/MR。",
+  "description": "项目看板（Project board）：在 DSH 里统一管理 GitHub 与 Gitee 仓库的 Issue、Milestone 与 PR/MR；带设置页、令牌托管与模型可调用的 project_hub 只读工具。",
   "icon": "icon.svg",
   "exports": {
     ".": "./index.js",

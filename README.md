@@ -1,8 +1,8 @@
-# 项目枢纽（dsh-project-hub）
+# 项目看板（dsh-project-hub）
 
 在 DeepSeek Harness（DSH）里统一浏览和管理 **GitHub 与 Gitee** 仓库的 Issue、Milestone 与 Pull Request。
 
-当前版本 **0.2.0**。安装后从 DSH 侧栏点击「项目枢纽」（英文界面为 Project hub）打开主页面。
+当前版本 **0.3.0**。安装后从 DSH 侧栏点击「项目看板」（英文界面为 Project board）打开主页面。
 
 > 写操作默认关闭。默认只读；要写入，必须在 profile 的 `cordis.patch.yml` 里显式设置 `writeEnabled: true`，并遵守 `allowRepos`。只读模式下界面隐藏所有写控件，Host 端写路由也一律返回 `forbidden`。
 
@@ -13,9 +13,61 @@
 1. 把本目录放在一个长期保留的位置（DSH 桌面版会把本地目录以 `link:` 记入 `desktop` profile 的依赖，删掉或移动目录等于卸载）。
 2. 在 DSH 的插件管理（Plugin Manager）里以**本地目录**方式添加本目录，安装到 `desktop` profile（也可以用 `plugin_manager` 的 `install_bundle`，target 指向本目录的绝对路径）。
 3. 重启 DSH 使 Host 与 Client 生效。
-4. 打开 DSH 侧栏的「项目枢纽」，确认顶部出现账号状态与只读/可写状态。
+4. 打开 DSH 侧栏的「项目看板」，确认顶部出现账号状态与只读/可写状态。
+5. 打开 **DSH 设置 →「项目看板」**，填入 GitHub / Gitee 令牌并设置可写策略（详见下节「设置页面」）。
 
 本仓库自带的 `cordis.patch.yml` 只有插入行（`id: dsh-project-hub`、`name: dsh-project-hub`，不含 `config`）。要改配置，请在**用户 profile** 的 `cordis.patch.yml` 里用同 `id` 覆盖，见下节。
+
+## 设置页面（DSH 官方设置内）
+
+DSH 设置（Ctrl+, 或侧栏设置入口）的左侧导航里新增一项 **「项目看板」**（英文界面 Project board）。这个页面就是给本插件用的配置入口：
+
+- **账号令牌**：GitHub / Gitee 各一个密码输入框，粘贴后点「保存令牌」写入 **DSH 凭据库**（默认引用名 `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`）。页面只显示「已配置 / 未配置」、来源（DSH 凭据库 / 环境变量）和凭据库给出的掩码预览（如 `ghp_…abcd`），**永不回显完整令牌**；保存后输入框清空。可以「清除令牌」（清除后环境变量回退可能仍然生效）。
+- **可写策略**：
+  - `writeEnabled`：允许写操作（默认关闭）
+  - `dryRun`：dry-run，只预览不写入
+  - `allowRepos`：可写仓库白名单，每行 `owner/repo`；留空 = 不限制
+  - `allowHosts`：额外 API 主机白名单，每行一个主机名
+- **高级**（折叠区）：`github.enabled` / `gitee.enabled`、`github.tokenRef` / `gitee.tokenRef`、`github.apiBase` / `gitee.apiBase`、`github.ghCommand`。
+- **保存行为**：策略字段通过 DSH 官方的 `configEditor.edit()` 写回 profile 配置（**不直接改 YAML**）；保存后 Loader 会热重载本插件，新的 host 路由实例会以新 policy 生效。只改令牌时只写凭据库、不触发配置重载。每次保存都在审计日志里留一条 `settings.update`（只记字段名，不记令牌值）。
+- **仍然可以在 profile 的 `cordis.patch.yml` 里手写配置**（见下节）；两种方式等效，设置页只是更容易的入口。设置页**不提供** `stateDir` 的编辑（它属于 host 侧路径），请用 `PROJECT_HUB_STATE_DIR` 环境变量或配置块设置。
+
+### 设置页读写的字段一览
+
+| 字段                                 | 默认                                                   | 含义                             | 设置页可改                               |
+| ------------------------------------ | ------------------------------------------------------ | -------------------------------- | ---------------------------------------- |
+| `writeEnabled`                       | `false`                                                | 是否允许写操作                   | ✅                                       |
+| `dryRun`                             | `false`                                                | 写操作只返回计划、不写入         | ✅                                       |
+| `allowRepos`                         | `[]`                                                   | 可写仓库白名单（`owner/repo`）   | ✅                                       |
+| `allowHosts`                         | `[]`                                                   | 额外允许的 apiBase 主机名        | ✅                                       |
+| `github.enabled` / `gitee.enabled`   | `true`                                                 | 是否启用某平台                   | ✅                                       |
+| `github.tokenRef` / `gitee.tokenRef` | `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN` | DSH 凭据库引用名                 | ✅                                       |
+| `github.apiBase` / `gitee.apiBase`   | 官方 API                                               | 自定义 API 基地址                | ✅                                       |
+| `github.ghCommand`                   | 自动探测                                               | `gh auth token` 回退用可执行文件 | ✅                                       |
+| `stateDir`                           | `%LOCALAPPDATA%\\dsh-project-hub`                      | 审计/幂等缓存目录                | ❌（用 `PROJECT_HUB_STATE_DIR` 或 yaml） |
+| `PROJECT_HUB_STATE_DIR`              | 未设置                                                 | 环境变量覆盖 `stateDir`          | ❌                                       |
+| `GITHUB_TOKEN` / `GITEE_TOKEN`       | 未设置                                                 | 凭据库之后的环境变量回退         | ❌（环境变量）                           |
+
+> 令牌不接受明文写进配置文件：旧的 `github.token` / `gitee.token` 字段会被忽略。设置页只能把令牌存入 DSH 凭据库，或从同一存储里清除。
+
+## 给模型的只读工具 `project_hub`
+
+插件现在会向 DSH 的 agent 工具注册表注册一个**只读**工具 `project_hub`（需要当前组合提供 `tools` 服务；没有时插件照常工作，只是没有该工具）。模型可以直接调用它来回答「有哪些 issue / 哪些 PR 要处理」。
+
+| `action`     | 必填                  | 作用                                                                                                      |
+| ------------ | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `status`     | —                     | 有哪些账号已连接 / 未连接，当前写策略                                                                     |
+| `projects`   | —                     | 可见仓库列表（可选 `platform`、`q`、`page`、`limit`）                                                     |
+| `issues`     | `platform`, `project` | Issue 列表（可选 `state`=`open`/`closed`/`all`、`q`、`labels`、`assignee`、`milestone`、`page`、`limit`） |
+| `issue`      | 上述 + `number`       | 单个 Issue 详情（正文、标签、负责人、Milestone、评论）                                                    |
+| `pulls`      | `platform`, `project` | Pull Request / MR 列表（可选 `state`、`page`、`limit`）                                                   |
+| `pull`       | 上述 + `number`       | 单个 PR 详情（分支、head SHA、增删行统计、正文、评论）                                                    |
+| `milestones` | `platform`, `project` | Milestone 列表（可选 `state`）                                                                            |
+
+- 例：`project_hub({ action: 'issues', platform: 'github', project: 'owner/repo', state: 'open' })`、`project_hub({ action: 'pulls', platform: 'gitee', project: 'owner/repo' })`。
+- 输出是可读的 Markdown 文本（列表带编号、状态、标题、标签、作者、更新时间、链接；分页时提示「还有下一页：传 page=N」），出错时返回一行 `错误 (code): message` 而不是把异常抛给模型层。
+- 完全**只读**：只调用 adapter 的 list/get 方法，不会新建/修改任何东西；也遵守 `allowHosts`（被拒绝的账号不会进入 registry）。
+- 工具用的账号与 UI 完全同源：DSH 凭据库 → 环境变量 →（仅 GitHub）gh CLI。无需另配 key。
 
 ## 配置
 
@@ -37,8 +89,8 @@
       # apiBase: https://gitee.com/api/v5
 ```
 
-- 这是按 `id` 覆盖该插件行的 `config`；为免遗漏，请把要用的字段都写进这个 `config` 块。改完需**重启 DSH**，live 进程不会热更新 Host 配置。
-- `writeEnabled`（默认 `false`）：只有值为 `true` 才允许写。为 `false` 时，面板隐藏新建/编辑/删除/评论/评审/合并/关闭/重新打开等写控件，Host 写路由返回 `forbidden`。
+- 这是按 `id` 覆盖该插件行的 `config`；为免遗漏，请把要用的字段都写进这个 `config` 块。也可以直接用 DSH 设置 →「项目看板」页面来改（推荐，保存后热重载本插件）。手改 YAML 后请重启 DSH（或经 plugin_manager 重载）让新配置生效。
+- `writeEnabled`（默认 `false`）：只有值为 `true` 才允许写。为 `false` 时，面板隐藏新建/编辑/删除/评论/评审/合并/关闭/重新打开等写控件，Host 写路由返回 `forbidden`。可在 DSH 设置 →「项目看板」里打开。
 - `allowRepos`（默认 `[]`）：写操作的仓库白名单，元素为 `owner/repo`。为空数组表示不限制可写仓库；非空时只有列出的仓库可写。它**只限制写**，不限制读取可见仓库。面板对不在白名单里的仓库仍可浏览，但会隐藏写控件并显示「只读此仓库」提示。
 - `dryRun`（默认 `false`）：为 `true` 时所有写操作只做校验并返回 `{dryRun:true, executed:false, plan}`，不发起任何上游写请求；单个 POST 请求也可以带 `dryRun:true` 做预览。
 - `allowHosts`（默认 `[]`）：额外允许的 apiBase 主机名白名单。内置 API 主机（`api.github.com`、`gitee.com`）始终允许；若在 `github.apiBase` / `gitee.apiBase` 配了其它主机，必须把它加进 `allowHosts`，否则该平台不会加载并在 `/status` 的 `problems` / `/projects` 的 `failures` 里报 `forbidden`。

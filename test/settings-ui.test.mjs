@@ -1,0 +1,165 @@
+/** Settings page UI + registration in DSH's official settings slots. */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { jsonResponse, mountClient, routeTable } from './helpers/client-harness.mjs'
+
+function settingsPayload(over = {}) {
+  return {
+    values: {
+      writeEnabled: false,
+      allowRepos: [],
+      dryRun: false,
+      allowHosts: [],
+      github: { enabled: true, tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', apiBase: '' },
+      gitee: { enabled: true, tokenRef: 'PROJECT_HUB_GITEE_TOKEN', apiBase: '' },
+      ...over
+    },
+    tokens: {
+      github: { tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', configured: true, source: 'file', masked: 'ghp_…abcd', writable: true, envName: 'GITHUB_TOKEN' },
+      gitee: { tokenRef: 'PROJECT_HUB_GITEE_TOKEN', configured: false, source: null, masked: null, writable: true, envName: 'GITEE_TOKEN' }
+    },
+    writable: { config: true, tokens: true },
+    defaults: { tokenRefs: {}, envNames: {}, apiBase: { github: 'https://api.github.com', gitee: 'https://gitee.com/api/v5' } },
+    readonly: { stateDir: '' }
+  }
+}
+
+async function openSettings(extra = {}, { lang = 'zh' } = {}) {
+  const calls = []
+  const routes = {
+    'GET settings': () => settingsPayload(),
+    'POST settings': (q, body) => {
+      calls.push(body)
+      return { saved: true, changed: Object.keys(body.tokens || body.clearTokens ? { tokens: 1 } : body) }
+    },
+    ...extra
+  }
+  const handler = async (url, init) => {
+    if (String(url).includes('/api/dsh-project-hub/settings') && (init.method ?? 'GET') === 'POST') {
+      const body = init.body ? JSON.parse(init.body) : {}
+      calls.push(body)
+      const fn = routes['POST settings']
+      return jsonResponse({ ok: true, value: typeof fn === 'function' ? await fn({}, body) : fn })
+    }
+    return routeTable(routes)(url, init)
+  }
+  const ui = await mountClient({ lang })
+  ui.setHandler(handler)
+  const Settings = ui.registrations['settings.section']
+  assert.ok(Settings, 'settings.section must be registered')
+  await ui.render(Settings, { id: 'dsh-project-hub' })
+  return { ui, calls, Settings }
+}
+
+test('client registers settings.section + settings.section.icon alongside the hub page', async () => {
+  const ui = await mountClient()
+  try {
+    assert.ok(ui.registrations['sidebar.panellist'])
+    assert.ok(ui.registrations.main)
+    assert.ok(ui.registrations['settings.section'])
+    assert.ok(ui.registrations['settings.section.icon'])
+    assert.ok(ui.fetchCalls.some((c) => c.url.includes('api/dsh-project-hub/status')))
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('settings page renders token status without echoing the stored token, and the policy switches', async () => {
+  const { ui } = await openSettings()
+  try {
+    const text = ui.text()
+    assert.match(text, /项目看板设置/)
+    assert.match(text, /账号令牌/)
+    assert.match(text, /已配置/)
+    assert.match(text, /未配置/)
+    assert.match(text, /ghp_…abcd/)
+    assert.equal(text.includes('ghp_secret_value'), false)
+    assert.match(text, /允许写操作/)
+    assert.match(text, /dry-run/)
+    assert.match(text, /PROJECT_HUB_GITHUB_TOKEN/)
+    const checkboxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
+    assert.ok(checkboxes.length >= 2)
+    assert.equal(checkboxes[0].checked, false)
+    assert.ok(ui.container.querySelectorAll('input[type=password]').length >= 2)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('settings page saves policy: toggles writeEnabled and parses allowRepos/allowHosts lines', async () => {
+  const { ui, calls } = await openSettings()
+  try {
+    const boxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
+    await ui.click(boxes[0])
+    const textareas = [...ui.container.querySelectorAll('textarea')]
+    assert.ok(textareas.length >= 2)
+    await ui.setValue(textareas[0], 'alice/demo\n bob/thing ')
+    await ui.setValue(textareas[1], 'API.Example.com')
+    await ui.clickButton('保存设置')
+    await ui.flush()
+    assert.equal(calls.length, 1)
+    const body = calls[0]
+    assert.equal(body.writeEnabled, true)
+    assert.equal(body.dryRun, false)
+    assert.deepEqual(body.allowRepos, ['alice/demo', 'bob/thing'])
+    assert.deepEqual(body.allowHosts, ['api.example.com'])
+    assert.equal(body.github.enabled, true)
+    assert.match(ui.text(), /设置已保存/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('settings page saves a token via POST without displaying it afterwards', async () => {
+  const { ui, calls } = await openSettings()
+  try {
+    const inputs = [...ui.container.querySelectorAll('input[type=password]')]
+    await ui.setValue(inputs[0], 'ghp_verysecret_new_token')
+    const saveButtons = ui.buttons().filter((b) => b.textContent.trim() === '保存令牌')
+    assert.equal(saveButtons.length, 2)
+    await ui.click(saveButtons[0])
+    await ui.flush()
+    assert.equal(calls.length, 1)
+    assert.deepEqual(calls[0], { tokens: { github: 'ghp_verysecret_new_token' } })
+    assert.equal(ui.text().includes('ghp_verysecret_new_token'), false)
+    assert.match(ui.text(), /令牌已保存/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('settings page clears a configured token and shows the read-only note when config is not writable', async () => {
+  const payload = settingsPayload()
+  payload.writable = { config: false, tokens: true }
+  const { ui, calls } = await openSettings({ 'GET settings': () => payload })
+  try {
+    assert.match(ui.text(), /当前无法在此页面保存配置/)
+    const clear = ui.buttons().find((b) => b.textContent.trim() === '清除令牌')
+    assert.ok(clear)
+    await ui.click(clear)
+    await ui.flush()
+    assert.equal(calls.length, 1)
+    assert.deepEqual(calls[0], { clearTokens: ['github'] })
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('settings page surfaces a save error message', async () => {
+  const ui = await mountClient()
+  try {
+    ui.setHandler(async (url, init) => {
+      if (String(url).includes('/settings') && (init.method ?? 'GET') === 'POST') return jsonResponse({ ok: false, error: { code: 'conflict', message: 'editor rejected' } }, 409)
+      return routeTable({ 'GET settings': () => settingsPayload() })(url, init)
+    })
+    await ui.render(ui.registrations['settings.section'], { id: 'dsh-project-hub' })
+    const boxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
+    await ui.click(boxes[0])
+    await ui.clickButton('保存设置')
+    await ui.flush()
+    assert.match(ui.text(), /保存失败/)
+    assert.match(ui.text(), /editor rejected/)
+  } finally {
+    await ui.unmount()
+  }
+})

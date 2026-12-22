@@ -1,0 +1,224 @@
+  /* ---- DSH Settings page: tokens (via credentials service) + governance policy (via configEditor) ---- */
+
+  var REPO_PART_RE = /^[\p{L}\p{N}_.-]{1,100}$/u
+  var HOST_RE = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i
+  var PLATFORM_LABEL = { github: 'GitHub', gitee: 'Gitee' }
+
+  function settingsList(text) {
+    return String(text || '')
+      .split(/[\n,]+/)
+      .map(function (line) { return line.trim() })
+      .filter(function (line) { return line.length > 0 })
+  }
+
+  function settingsFormOf(data) {
+    var values = data.values || {}
+    var github = values.github || {}
+    var gitee = values.gitee || {}
+    return {
+      writeEnabled: values.writeEnabled === true,
+      dryRun: values.dryRun === true,
+      allowRepos: (values.allowRepos || []).join('\n'),
+      allowHosts: (values.allowHosts || []).join('\n'),
+      github: { enabled: github.enabled !== false, tokenRef: github.tokenRef || '', apiBase: github.apiBase || '', ghCommand: github.ghCommand || '' },
+      gitee: { enabled: gitee.enabled !== false, tokenRef: gitee.tokenRef || '', apiBase: gitee.apiBase || '' }
+    }
+  }
+
+  function sourceLabel(source) {
+    var key = 'settings.token.source.' + String(source || 'unknown')
+    var label = t(key)
+    return label === key ? t('settings.token.source.unknown') : label
+  }
+
+  function HubSettingsSection(props) {
+    var dataHook = React.useState(null)
+    var data = dataHook[0]
+    var setData = dataHook[1]
+    var formHook = React.useState(null)
+    var form = formHook[0]
+    var setForm = formHook[1]
+    var loadingHook = React.useState(true)
+    var loading = loadingHook[0]
+    var setLoading = loadingHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var savingHook = React.useState('')
+    var saving = savingHook[0]
+    var setSaving = savingHook[1]
+    var messageHook = React.useState(null)
+    var message = messageHook[0]
+    var setMessage = messageHook[1]
+    var tokenHook = React.useState({ github: '', gitee: '' })
+    var tokenDraft = tokenHook[0]
+    var setTokenDraft = tokenHook[1]
+    var advancedHook = React.useState(false)
+    var advanced = advancedHook[0]
+    var setAdvanced = advancedHook[1]
+
+    var load = React.useCallback(function () {
+      setLoading(true)
+      setError(null)
+      api('settings')
+        .then(function (value) { setData(value); setForm(settingsFormOf(value)); setLoading(false) })
+        .catch(function (err) { setError(err); setLoading(false) })
+    }, [])
+    React.useEffect(function () { load() }, [load])
+
+    function patchForm(updater) { setForm(function (prev) { return Object.assign({}, prev, updater(prev)) }) }
+    function patchPlatform(platform, patch) { patchForm(function (prev) { var next = Object.assign({}, prev[platform], patch); var out = {}; out[platform] = next; return out }) }
+
+    function savePolicy() {
+      if (!form || !data) return
+      var repos = settingsList(form.allowRepos)
+      for (var i = 0; i < repos.length; i++) {
+        var parts = repos[i].split('/')
+        if (parts.length !== 2 || !parts.every(function (s) { return REPO_PART_RE.test(s) && s !== '.' && s !== '..' })) { setMessage({ kind: 'err', text: t('settings.validation.repos') }); return }
+      }
+      var hosts = settingsList(form.allowHosts).map(function (h) { return h.toLowerCase() })
+      for (var j = 0; j < hosts.length; j++) {
+        if (hosts[j].indexOf('://') >= 0 || !HOST_RE.test(hosts[j])) { setMessage({ kind: 'err', text: t('settings.validation.hosts') }); return }
+      }
+      var payload = {
+        writeEnabled: form.writeEnabled === true,
+        dryRun: form.dryRun === true,
+        allowRepos: repos,
+        allowHosts: hosts,
+        github: { enabled: form.github.enabled !== false, tokenRef: String(form.github.tokenRef || '').trim(), apiBase: String(form.github.apiBase || '').trim() },
+        gitee: { enabled: form.gitee.enabled !== false, tokenRef: String(form.gitee.tokenRef || '').trim(), apiBase: String(form.gitee.apiBase || '').trim() }
+      }
+      if (form.github.ghCommand && String(form.github.ghCommand).trim()) payload.github.ghCommand = String(form.github.ghCommand).trim()
+      setSaving('policy')
+      setMessage(null)
+      api('settings', { method: 'POST', body: payload })
+        .then(function (result) {
+          setSaving('')
+          setMessage({ kind: 'ok', text: t('settings.saved') + (result && result.changed && result.changed.length ? ' ' + t('settings.changed') + result.changed.join(', ') : '') })
+          load()
+        })
+        .catch(function (err) { setSaving(''); setMessage({ kind: 'err', text: t('settings.save.failed') + '：' + err.message }) })
+    }
+
+    function saveToken(platform) {
+      var value = tokenDraft[platform]
+      if (!value || !value.trim()) { setMessage({ kind: 'err', text: t('settings.token.placeholder').replace('{platform}', PLATFORM_LABEL[platform]) }); return }
+      var body = { tokens: {} }
+      body.tokens[platform] = value.trim()
+      setSaving('token-' + platform)
+      setMessage(null)
+      api('settings', { method: 'POST', body: body })
+        .then(function () {
+          setSaving('')
+          var next = Object.assign({}, tokenDraft); next[platform] = ''; setTokenDraft(next)
+          setMessage({ kind: 'ok', text: t('settings.token.updated') })
+          load()
+        })
+        .catch(function (err) { setSaving(''); setMessage({ kind: 'err', text: t('settings.save.failed') + '：' + err.message }) })
+    }
+
+    function clearToken(platform) {
+      if (typeof window !== 'undefined' && window.confirm && !window.confirm(t('settings.token.clear') + ' ' + PLATFORM_LABEL[platform] + '?')) return
+      var body = { clearTokens: [platform] }
+      setSaving('token-' + platform)
+      setMessage(null)
+      api('settings', { method: 'POST', body: body })
+        .then(function () { setSaving(''); setMessage({ kind: 'ok', text: t('settings.token.cleared') }); load() })
+        .catch(function (err) { setSaving(''); setMessage({ kind: 'err', text: t('settings.save.failed') + '：' + err.message }) })
+    }
+
+    if (loading && !data) {
+      return h('div', { className: 'dph-root dph-set-root' }, h('style', null, CSS), h('div', { className: 'dph-set-shell' }, h('p', { className: 'dph-set-sub', role: 'status' }, t('settings.loading'))))
+    }
+    if (error && !data) {
+      return h('div', { className: 'dph-root dph-set-root' }, h('style', null, CSS),
+        h('div', { className: 'dph-set-shell' },
+          h('div', { className: 'dph-set-msg err', role: 'alert' }, t('settings.save.failed') + '：' + error.message),
+          h('div', { className: 'dph-set-actions' }, h('button', { type: 'button', className: 'dph-btn', onClick: load }, t('refresh')))))
+    }
+    if (!data || !form) return null
+    var tokens = data.tokens || {}
+    var writableConfig = !!(data.writable && data.writable.config)
+    var writableTokens = !!(data.writable && data.writable.tokens)
+
+    function tokenRow(platform) {
+      var info = tokens[platform] || {}
+      var label = PLATFORM_LABEL[platform]
+      var configured = info.configured === true
+      var busy = saving === 'token-' + platform
+      return h('div', { className: 'dph-set-row', key: 'token-' + platform },
+        h('div', { className: 'dph-set-row-text' },
+          h('div', { className: 'dph-set-label' }, label + ' ' + t('settings.tokens'), h('span', { className: 'dph-set-pill ' + (configured ? 'ok' : 'muted') }, configured ? t('settings.token.configured') : t('settings.token.missing'))),
+          h('div', { className: 'dph-set-hint' }, h('span', { className: 'dph-set-code' }, info.tokenRef || ''), configured ? ' · ' + sourceLabel(info.source) : ''),
+          configured && info.masked ? h('div', { className: 'dph-set-hint' }, h('span', { className: 'dph-set-code' }, info.masked)) : null,
+          h('div', { className: 'dph-set-hint' }, t('settings.env.hint').replace('{env}', info.envName || ''))),
+        h('div', { className: 'dph-set-token-state' },
+          h('div', { className: 'dph-set-field' },
+            h('input', { className: 'dph-input dph-set-input', type: 'password', autoComplete: 'off', 'aria-label': label + ' token', disabled: !writableTokens || busy, placeholder: t('settings.token.placeholder').replace('{platform}', label), value: tokenDraft[platform], onChange: function (e) { var next = Object.assign({}, tokenDraft); next[platform] = fieldValue(e); setTokenDraft(next) } })),
+          h('div', { className: 'dph-set-actions' },
+            h('button', { type: 'button', className: 'dph-btn primary', disabled: !writableTokens || busy || !tokenDraft[platform].trim(), onClick: function () { saveToken(platform) } }, busy ? '…' : t('settings.token.save')),
+            configured ? h('button', { type: 'button', className: 'dph-btn danger', disabled: !writableTokens || busy, onClick: function () { clearToken(platform) } }, t('settings.token.clear')) : null)))
+    }
+
+    function toggleRow(key, label, hint, checked, onChange) {
+      return h('div', { className: 'dph-set-row', key: key },
+        h('div', { className: 'dph-set-row-text' }, h('div', { className: 'dph-set-label' }, label), hint ? h('div', { className: 'dph-set-hint' }, hint) : null),
+        h('label', { className: 'dph-set-toggle' }, h('input', { className: 'dph-set-check', type: 'checkbox', checked: checked, disabled: !writableConfig || saving !== '', onChange: function (e) { onChange(fieldChecked(e)) } })))
+    }
+
+    function platformFields(platform) {
+      var p = form[platform]
+      var label = PLATFORM_LABEL[platform]
+      return h('div', { className: 'dph-set-card', key: platform },
+        h('div', { className: 'dph-set-grid' },
+          h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, label + ' ' + t('settings.tokenRef')),
+            h('input', { className: 'dph-input dph-set-input', value: p.tokenRef, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { tokenRef: fieldValue(e) }) } }),
+            h('span', { className: 'dph-set-hint' }, t('settings.tokenRef.hint').replace('{P}', platform.toUpperCase()).replace('{ENV}', platform === 'github' ? 'GITHUB_TOKEN' : 'GITEE_TOKEN'))),
+          h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, label + ' ' + t('settings.apiBase')),
+            h('input', { className: 'dph-input dph-set-input', value: p.apiBase, placeholder: (data.defaults && data.defaults.apiBase && data.defaults.apiBase[platform]) || '', disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { apiBase: fieldValue(e) }) } }),
+            h('span', { className: 'dph-set-hint' }, t('settings.apiBase.hint').replace('{url}', (data.defaults && data.defaults.apiBase && data.defaults.apiBase[platform]) || '')))),
+        platform === 'github' ? h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ghCommand')),
+          h('input', { className: 'dph-input dph-set-input', value: p.ghCommand, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { ghCommand: fieldValue(e) }) } }),
+          h('span', { className: 'dph-set-hint' }, t('settings.ghCommand.hint'))) : null,
+        h('label', { className: 'dph-set-toggle' }, h('input', { className: 'dph-set-check', type: 'checkbox', checked: p.enabled !== false, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { enabled: fieldChecked(e) }) } }), h('span', null, t('settings.enabled').replace('{platform}', label))))
+    }
+
+    return h('div', { className: 'dph-root dph-set-root' },
+      h('style', null, CSS),
+      h('div', { className: 'dph-set-shell' },
+        h('header', { className: 'dph-set-header' },
+          h('div', { className: 'dph-set-eyebrow' }, 'DSH · dsh-project-hub'),
+          h('h1', { className: 'dph-set-title' }, t('settings.title')),
+          h('p', { className: 'dph-set-sub' }, t('settings.sub'))),
+        message ? h('div', { className: 'dph-set-msg ' + (message.kind === 'ok' ? 'ok' : 'err'), role: message.kind === 'ok' ? 'status' : 'alert' }, message.text) : null,
+        error ? h('div', { className: 'dph-set-msg err', role: 'alert' }, error.message) : null,
+        !writableConfig ? h('div', { className: 'dph-set-msg err' }, t('settings.readonly.config')) : null,
+        !writableTokens ? h('div', { className: 'dph-set-msg err' }, t('settings.readonly.tokens')) : null,
+        h('section', { className: 'dph-set-section' },
+          h('h2', { className: 'dph-set-section-title' }, t('settings.tokens')),
+          h('p', { className: 'dph-set-hint' }, t('settings.tokens.hint')),
+          h('div', { className: 'dph-set-card' }, tokenRow('github'), h('div', { className: 'dph-set-divider' }), tokenRow('gitee'))),
+        h('section', { className: 'dph-set-section' },
+          h('h2', { className: 'dph-set-section-title' }, t('settings.policy')),
+          h('p', { className: 'dph-set-hint' }, t('settings.policy.hint')),
+          h('div', { className: 'dph-set-card' },
+            toggleRow('write', t('settings.writeEnabled'), t('settings.writeEnabled.hint'), form.writeEnabled, function (v) { patchForm(function () { return { writeEnabled: v } }) }),
+            h('div', { className: 'dph-set-divider' }),
+            toggleRow('dry', t('settings.dryRun'), t('settings.dryRun.hint'), form.dryRun, function (v) { patchForm(function () { return { dryRun: v } }) }),
+            h('div', { className: 'dph-set-divider' }),
+            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.allowRepos')),
+              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 3, placeholder: 'owner/repo', value: form.allowRepos, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { allowRepos: fieldValue(e) } }) } }),
+              h('span', { className: 'dph-set-hint' }, t('settings.allowRepos.hint'))),
+            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.allowHosts')),
+              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 2, placeholder: 'api.github.com', value: form.allowHosts, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { allowHosts: fieldValue(e) } }) } }),
+              h('span', { className: 'dph-set-hint' }, t('settings.allowHosts.hint'))),
+            h('div', { className: 'dph-set-actions' },
+              h('button', { type: 'button', className: 'dph-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
+        h('section', { className: 'dph-set-section' },
+          h('h2', { className: 'dph-set-section-title' }, t('settings.advanced')),
+          h('div', { className: 'dph-set-actions' }, h('button', { type: 'button', className: 'dph-btn', 'aria-expanded': advanced, onClick: function () { setAdvanced(!advanced) } }, t('settings.advanced') + (advanced ? ' ▴' : ' ▾'))),
+          advanced ? h('div', null, platformFields('github'), h('div', { style: { height: '10px' } }), platformFields('gitee')) : null),
+        h('section', { className: 'dph-set-section' },
+          h('h2', { className: 'dph-set-section-title' }, t('settings.more')),
+          h('p', { className: 'dph-set-hint' }, t('settings.more.body')))))
+  }

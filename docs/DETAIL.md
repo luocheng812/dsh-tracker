@@ -1,1 +1,1 @@
-![Project hub panel illustration](preview.svg)
+![Project board panel illustration](preview.svg)

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.0 (2026-12-23)
+
+### Added — Settings page in DSH Settings
+
+- **「项目看板」设置页**（DSH 官方 Settings 壳；`settings.section` + `settings.section.icon`，id `dsh-project-hub`，order 60）. New Host routes `GET /api/dsh-project-hub/settings` and `POST /api/dsh-project-hub/settings`.
+  - **Tokens**: password fields save into the **DSH credential store** via `credentials.set`; clear via `credentials.unset`. The page only receives `{configured, source, masked, writable, envName, tokenRef}` from `credentials.describe` — the full token never reaches the browser, is never logged, and is cleared from the input after saving.
+  - **Policy**: `writeEnabled`, `dryRun`, `allowRepos` (one `owner/repo` per line), `allowHosts`, plus advanced `github.enabled`/`gitee.enabled`, `tokenRef`, `apiBase`, `github.ghCommand`. Saved with DSH's official `ctx.configEditor.edit(entry, change)` (the plugin never edits profile YAML itself); the plugin hot-reloads with the new config. Token-only saves do not touch config.
+  - Server-side validation (400 `invalid`) for every field; `unsupported` (400) with a clear message when the profile lacks configEditor/credentials; existing CSRF guard still applies; every save writes a `settings.update` audit entry (field names only, no token values).
+  - `stateDir` stays yaml/env-only (`PROJECT_HUB_STATE_DIR`); the page lists all configurable fields.
+
+### Added — read-only `project_hub` agent tool
+
+- Registers via optional `ctx.inject(['tools'], ...)` (the plugin still loads without a tools service). Actions: `status`, `projects`, `issues`, `issue`, `pulls`, `pull`, `milestones`; parameters `platform, project, state, q, labels, assignee, milestone, number, page, limit`. Read-only (GET adapter methods only), respects `allowHosts`, shares the same credential resolution as the UI, returns readable Markdown with paging hints, and converts errors into `错误 (code): message` results.
+- Shared policy/registry construction moved to `lib/hub.js` so the routes and the tool use identical allowHosts filtering.
+
+### Changed — rename and UI redesign
+
+- **Renamed 「项目枢纽 / Project hub」→「项目看板 / Project board」** (sidebar entry, page title, Settings nav, locale metadata, icon aria-label, README/docs/package description). Package name `dsh-project-hub`, ids, routes, slot ids and NS are unchanged.
+- **UI redesign** of the main page using DSH theme tokens only: new header/status layout, card and row hierarchy, state icons and pills, modern tabs, focus-visible rings, spinner with `prefers-reduced-motion`, responsive layout; screenshots under `docs/screenshots/`.
+- i18n: new Chinese/English settings strings; write-disabled notes now point at DSH Settings → Project board.
+
+### Tests
+
+- Added `test/settings.test.mjs` (8), `test/tools.test.mjs` (10), `test/settings-ui.test.mjs` (6) and route-count updates; `pnpm run check` green (109 tests).
+
+### Fixed
+
+- English i18n dictionary was missing `write.not.allowed` (fell back to Chinese); added.
+
 ## 0.2.2 (2026-12-22)
 
 - **Governance for writes (M1 contract items)**:

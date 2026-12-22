@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "项目枢纽",
-    "description": "在 DSH 侧栏「项目枢纽」（Project hub）打开，浏览和管理 GitHub 与 Gitee 仓库的 Issue、Milestone 与 Pull Request。Issue：列表（开放/全部、关键字搜索，每页 25 条，上一页/下一页）、详情、新建 Issue、编辑、评论列表（每批 30 条，加载更多评论）与发表评论。Milestone：新建 Milestone、编辑、删除。Pull Request：新建 Pull Request、列表/详情/diff、评论列表与发表评论、评审（GitHub 批准/请求修改/评审意见；Gitee 仅强制审查通过 force）、合并（可勾选「合并后删除源分支」）、关闭、重新打开，列表每页 25 条。只读模式隐藏写控件。写操作默认关闭，需配置 writeEnabled: true 才可写；allowRepos 非空时只有列出的 owner/repo 可写（读不受限）。令牌按 tokenRef 从 DSH 凭据读取，其次环境变量 GITHUB_TOKEN / GITEE_TOKEN（GitHub 另有 gh auth token 回退）；Gitee 令牌需自备。M2 自动化（事件轮询、自动提 Issue/修复/PR）未实现；Gitee 写操作与所有写 API 未在真实环境验证（仅 mock 单测）。未实现 GitLab/工蜂、CI/check 状态、行内 PR review 评论；改 Host 配置后需重启 DSH。",
+    "title": "项目看板",
+    "description": "在 DSH 侧栏「项目看板」（Project board）打开，浏览和管理 GitHub 与 Gitee 仓库的 Issue、Milestone 与 Pull Request。Issue：列表（开放/全部、关键字搜索，每页 25 条，上一页/下一页）、详情、新建 Issue、编辑、评论列表（每批 30 条，加载更多评论）与发表评论。Milestone：新建 Milestone、编辑、删除。Pull Request：新建 Pull Request、列表/详情/diff、评论列表与发表评论、评审（GitHub 批准/请求修改/评审意见；Gitee 仅强制审查通过 force）、合并（可勾选「合并后删除源分支」）、关闭、重新打开，列表每页 25 条。只读模式隐藏写控件。写操作默认关闭，需配置 writeEnabled: true 才可写；allowRepos 非空时只有列出的 owner/repo 可写（读不受限）。**在 DSH 官方设置里点「项目看板」**可填 GitHub / Gitee 令牌（存入 DSH 凭据库，不回显）、开关 writeEnabled / dryRun、编辑 allowRepos / allowHosts 与 tokenRef / apiBase（保存走 profile configEditor）。令牌按 tokenRef 从 DSH 凭据读取，其次环境变量 GITHUB_TOKEN / GITEE_TOKEN（GitHub 另有 gh auth token 回退）；Gitee 令牌需自备。**给模型调用的只读工具 `project_hub`**：action=status | projects | issues | issue | pulls | pull | milestones，可直接回答「有哪些 issue / 哪些 PR 要处理」。本轮新增设置页、工具与 UI 重做；M2 自动化（事件轮询、自动提 Issue/修复/PR）未实现；Gitee 写操作与所有写 API 未在真实环境验证（仅 mock 单测）。未实现 GitLab/工蜂、CI/check 状态、行内 PR review 评论。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

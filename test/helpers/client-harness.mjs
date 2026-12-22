@@ -87,7 +87,14 @@ export async function mountClient({ lang = 'zh' } = {}) {
     window,
     container,
     root,
+    registrations,
     fetchCalls,
+    async render(Component, props = {}) {
+      await React.act(async () => {
+        root.render(React.createElement(Component, props))
+      })
+      await flush()
+    },
     setHandler(fn) {
       handler = fn
     },

@@ -1,10 +1,24 @@
-# Project hub (dsh-project-hub)
+# Project board (dsh-project-hub)
 
 Browse and manage issues, milestones and pull requests for **GitHub and Gitee** repositories from one DeepSeek Harness (DSH) panel.
 
-Current version: **0.2.0**. After installation, open it from the DSH sidebar entry **Project hub** (Chinese UI: 「项目枢纽」).
+Current version: **0.3.0**. After installation, open it from the DSH sidebar entry **Project board** (Chinese UI: 「项目看板」).
 
 > Writes are off by default. The plugin is read-only until you explicitly set `writeEnabled: true` in the profile's `cordis.patch.yml` (subject to `allowRepos`). In read-only mode the panel hides every write control and the Host's write routes answer `forbidden`.
+
+## Screenshots
+
+![Main page (light)](docs/screenshots/home-light.png)
+
+![Issue detail](docs/screenshots/issue-detail-light.png)
+
+![New issue form](docs/screenshots/new-issue-light.png)
+
+![Main page (dark)](docs/screenshots/home-dark.png)
+
+![DSH Settings → Project board](docs/screenshots/settings-light.png)
+
+> Rendered from the real `client.js` (React + jsdom + mocked Host API) and headless Chrome by `scripts/preview-ui.mjs`. More: `docs/screenshots/` (`home-narrow.png`, `milestones-light.png`, `pull-detail-light.png`, `settings-dark.png`).
 
 ## Install
 
@@ -13,9 +27,48 @@ This is a DSH bundle: `package.json` declares `dsh.bundle.patch`, `cordis.patch.
 1. Keep this directory at a stable location (the desktop app records local directories as a `link:` dependency in the `desktop` profile; moving or deleting the directory uninstalls it).
 2. In DSH's Plugin Manager, add this directory as a **local directory** bundle to the `desktop` profile (or use `plugin_manager` `install_bundle` with the absolute directory as `target`).
 3. Restart DSH so the Host and Client load.
-4. Open **Project hub** in the DSH sidebar and check the account status and the read-only / writable indicator at the top.
+4. Open **Project board** in the DSH sidebar and check the account status and the read-only / writable indicator at the top.
+5. Open **DSH Settings → Project board** to enter GitHub / Gitee tokens and set the write policy.
 
 The plugin's bundled `cordis.patch.yml` only contains an insert row (`id: dsh-project-hub`, `name: dsh-project-hub`, no `config`). To configure it, override the row by `id` in your **profile's** `cordis.patch.yml` — see below.
+
+## Settings page (inside DSH Settings)
+
+DSH Settings (Ctrl+, or the sidebar settings entry) now lists **Project board** in its left navigation. This is the configuration surface for the plugin:
+
+- **Account tokens**: one password field each for GitHub and Gitee. Saving stores the value in the **DSH credential store** (default refs `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`). The page only shows configured / not configured, the source (DSH credential store / environment) and the provider's masked preview (`ghp_…abcd`); the full token is never echoed and the field is cleared after saving. **Clear token** removes the stored value (an environment fallback may then apply again).
+- **Write policy**: `writeEnabled` (off by default), `dryRun`, `allowRepos` (one `owner/repo` per line, empty = unlimited) and `allowHosts` (one hostname per line).
+- **Advanced** (collapsed): `github.enabled` / `gitee.enabled`, `github.tokenRef` / `gitee.tokenRef`, `github.apiBase` / `gitee.apiBase` and `github.ghCommand`.
+- **Saving**: policy fields are written back to the profile through the official `configEditor.edit()` (never by hand-editing YAML) and the plugin reloads with the new policy. Saving only a token never triggers a config reload. Every save appends a `settings.update` audit entry with field names only.
+- You can still write the same values by hand in the profile's `cordis.patch.yml` (next section). `stateDir` is not editable from the page; use the `PROJECT_HUB_STATE_DIR` environment variable or the config block.
+
+| Field                                | Default                                                | Meaning                                     | Editable in Settings                 |
+| ------------------------------------ | ------------------------------------------------------ | ------------------------------------------- | ------------------------------------ |
+| `writeEnabled`                       | `false`                                                | Allow write operations                      | yes                                  |
+| `dryRun`                             | `false`                                                | Writes only return a plan                   | yes                                  |
+| `allowRepos`                         | `[]`                                                   | Writable repositories allowlist             | yes                                  |
+| `allowHosts`                         | `[]`                                                   | Extra API host allowlist                    | yes                                  |
+| `github.enabled` / `gitee.enabled`   | `true`                                                 | Enable a platform                           | yes                                  |
+| `github.tokenRef` / `gitee.tokenRef` | `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN` | Credential reference names                  | yes                                  |
+| `github.apiBase` / `gitee.apiBase`   | official API                                           | Custom API base                             | yes                                  |
+| `github.ghCommand`                   | auto-detected                                          | Executable for the `gh auth token` fallback | yes                                  |
+| `stateDir`                           | `%LOCALAPPDATA%\\dsh-project-hub`                      | Audit / idempotency directory               | no (yaml or `PROJECT_HUB_STATE_DIR`) |
+
+## Read-only `project_hub` agent tool
+
+The plugin registers a **read-only** `project_hub` tool in DSH's agent tool registry (when the composition provides a `tools` service; otherwise the plugin works as before). The model can call it to answer "which issues exist / which PRs need attention?".
+
+| `action`     | Required              | Purpose                                                                                                      |
+| ------------ | --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `status`     | —                     | Connected / failed accounts and the current write policy                                                     |
+| `projects`   | —                     | Visible repositories (optional `platform`, `q`, `page`, `limit`)                                             |
+| `issues`     | `platform`, `project` | Issue list (optional `state`=`open`/`closed`/`all`, `q`, `labels`, `assignee`, `milestone`, `page`, `limit`) |
+| `issue`      | above + `number`      | One issue with body, labels, assignees, milestone and comments                                               |
+| `pulls`      | `platform`, `project` | PR / MR list (optional `state`, `page`, `limit`)                                                             |
+| `pull`       | above + `number`      | One PR with branches, head SHA, stats, body and comments                                                     |
+| `milestones` | `platform`, `project` | Milestone list (optional `state`)                                                                            |
+
+Example: `project_hub({ action: 'issues', platform: 'github', project: 'owner/repo', state: 'open' })`. Output is readable Markdown; paging is reported as "pass page=N for the next page"; errors come back as `错误 (code): message` instead of throwing. The tool is fully read-only, uses exactly the same accounts as the UI (credential store → env → GitHub `gh` fallback), and respects `allowHosts`.
 
 ## Configuration
 

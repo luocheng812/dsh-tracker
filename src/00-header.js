@@ -1,5 +1,5 @@
 /**
- * 项目枢纽 — browser half. Registers one sidebar entry and one keyed main page.
+ * 项目看板 — browser half. Registers one sidebar entry, one keyed main page and the DSH Settings section.
  * Talks only to this package's owner-authenticated Host routes under /api/dsh-project-hub.
  * Delivered through the DSH client module loader; the only runtime import is react.
  */

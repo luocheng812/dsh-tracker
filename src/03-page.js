@@ -7,6 +7,41 @@
       h('circle', { key: 4, cx: 17.5, cy: 6.5, r: 0.6, fill: 'currentColor' }))
   }
 
+  function Glyph(props) {
+    var size = typeof props.size === 'number' ? props.size : 14
+    var name = props.name
+    var kids = []
+    if (name === 'refresh') kids = [h('path', { key: 1, d: 'M20 11a8 8 0 1 0-2.2 6.4' }), h('path', { key: 2, d: 'M20 4.5V11h-6.5' })]
+    else if (name === 'plus') kids = [h('path', { key: 1, d: 'M12 5v14M5 12h14' })]
+    else if (name === 'search') kids = [h('circle', { key: 1, cx: 10.8, cy: 10.8, r: 6.3 }), h('path', { key: 2, d: 'M15.6 15.6L20.5 20.5' })]
+    else if (name === 'comment') kids = [h('path', { key: 1, d: 'M20 11.6a7.4 7.4 0 0 1-10.4 6.7L4.5 19.6l1.4-4.7A7.4 7.4 0 1 1 20 11.6z' })]
+    else if (name === 'issue') kids = [h('circle', { key: 1, cx: 12, cy: 12, r: 8.2 }), h('circle', { key: 2, cx: 12, cy: 12, r: 2.2, fill: 'currentColor', stroke: 'none' })]
+    else if (name === 'milestone') kids = [h('path', { key: 1, d: 'M5.5 21V3.5' }), h('path', { key: 2, d: 'M5.5 4.5h11.2l-2.1 3.3 2.1 3.3H5.5' })]
+    else if (name === 'pull') kids = [h('circle', { key: 1, cx: 6.5, cy: 6, r: 2.2 }), h('circle', { key: 2, cx: 6.5, cy: 18, r: 2.2 }), h('circle', { key: 3, cx: 17.5, cy: 18, r: 2.2 }), h('path', { key: 4, d: 'M6.5 8.2v7.6M17.5 15.8V8a2 2 0 0 0-2-2h-4.2M9.3 3.8L7.2 6l2.1 2.2' })]
+    else if (name === 'back') kids = [h('path', { key: 1, d: 'M14.5 5.5L8 12l6.5 6.5' })]
+    else if (name === 'external') kids = [h('path', { key: 1, d: 'M10 5H5.5v13.5H19V14' }), h('path', { key: 2, d: 'M14.5 4.5h5v5M19.5 4.5L11 13' })]
+    else if (name === 'branch') kids = [h('circle', { key: 1, cx: 7, cy: 5.5, r: 2.1 }), h('circle', { key: 2, cx: 7, cy: 18.5, r: 2.1 }), h('circle', { key: 3, cx: 17, cy: 8, r: 2.1 }), h('path', { key: 4, d: 'M7 7.6v8.8M17 10.1v.9a4 4 0 0 1-4 4H9' })]
+    else if (name === 'inbox') kids = [h('path', { key: 1, d: 'M4 13.5L6.4 5h11.2L20 13.5V19H4z' }), h('path', { key: 2, d: 'M4 13.5h4.2l1.4 2.8h4.8l1.4-2.8H20' })]
+    else if (name === 'push') kids = [h('path', { key: 1, d: 'M12 15.5V4.5M7.5 9L12 4.5 16.5 9' }), h('path', { key: 2, d: 'M5 15.5v3h14v-3' })]
+    else if (name === 'review') kids = [h('circle', { key: 1, cx: 12, cy: 12, r: 8.2 }), h('path', { key: 2, d: 'M8.2 12.3l2.6 2.6 5-5.2' })]
+    else if (name === 'merge') kids = [h('circle', { key: 1, cx: 6.5, cy: 6, r: 2.2 }), h('circle', { key: 2, cx: 6.5, cy: 18, r: 2.2 }), h('circle', { key: 3, cx: 17.5, cy: 18, r: 2.2 }), h('path', { key: 4, d: 'M6.5 8.2v7.6M17.5 15.8V9.5a3.5 3.5 0 0 0-3.5-3.5h-4' }), h('path', { key: 5, d: 'M12 3.5L9.5 6 12 8.5' })]
+    else if (name === 'check') kids = [h('path', { key: 1, d: 'M4.5 12.5l4.6 4.6L19.5 6.6' })]
+    return h('svg', { className: 'dph-glyph', viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' }, kids)
+  }
+
+  /** Empty / loading placeholder. Loading gets a spinner; empty gets a quiet icon. */
+  function Empty(props) {
+    if (props.loading) return h('div', { className: 'dph-empty dph-loading', role: 'status' }, h('span', { className: 'dph-spinner', 'aria-hidden': 'true' }), h('span', { className: 'dph-empty-text' }, props.children))
+    return h('div', { className: 'dph-empty' },
+      h('span', { className: 'dph-empty-icon', 'aria-hidden': 'true' }, h(Glyph, { name: props.icon || 'inbox', size: 20 })),
+      h('span', { className: 'dph-empty-text' }, props.children))
+  }
+
+  /** State label with a quiet status dot, tone-driven by the state value. */
+  function StateMark(props) {
+    return h('span', { className: 'dph-state s-' + String(props.state || 'idle').toLowerCase() }, h('span', { className: 'dph-state-dot', 'aria-hidden': 'true' }), props.children)
+  }
+
   function Badge(props) {
     return h('span', { className: 'dph-badge ' + (props.tone || '') }, props.children)
   }
@@ -75,16 +110,16 @@
 
     if (props.caps && !hasCap(props.caps, props.kind === 'pull' ? 'pulls' : 'issues', 'comments')) return null
     return h('div', { className: 'dph-comments' },
-      h('h3', { style: { fontSize: '13px', margin: '14px 0 8px' } }, t('comments') + (typeof props.count === 'number' ? ' (' + props.count + ')' : '')),
+      h('h3', { style: { fontSize: '13px', margin: '14px 0 8px' } }, h(Glyph, { name: 'comment', size: 14 }), ' ', t('comments') + (typeof props.count === 'number' ? ' (' + props.count + ')' : '')),
       h(ErrorBanner, { error: error }),
-      data && data.items.length === 0 ? h('div', { className: 'dph-empty' }, t('comments.empty')) : null,
+      data && data.items.length === 0 ? h(Empty, { icon: 'comment' }, t('comments.empty')) : null,
       data ? data.items.map(function (c) {
         return h('div', { key: c.id, className: 'dph-comment' },
           h('div', { className: 'dph-kv' },
             c.author ? h('span', { style: { fontWeight: 600 } }, c.author.login) : null,
             c.createdAt ? h('span', null, shortTime(c.createdAt)) : null,
             c.path ? h('span', null, c.path) : null,
-            c.webUrl ? h('a', { href: c.webUrl, target: '_blank', rel: 'noreferrer' }, '↗') : null),
+            c.webUrl ? h('a', { href: c.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 13 })) : null),
           h('div', { className: 'dph-prose' }, c.body))
       }) : null,
       data && data.page.nextPage ? h('div', { className: 'dph-row-actions' },
@@ -240,20 +275,20 @@
 
     if (selected !== null) {
       var issue = detail || list && list.items.find(function (i) { return i.number === selected }) || null
-      return h('div', null,
+      return h('div', { className: 'dph-detail dph-issue-detail' },
         h('div', { className: 'dph-detail-head' },
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setSelected(null); setDetail(null); setEditing(false); setError(null) } }, '← ' + t('issues.detail')),
+          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setSelected(null); setDetail(null); setEditing(false); setError(null) } }, h(Glyph, { name: 'back' }), t('issues.detail')),
           issue ? h(PlatformBadge, { platform: platform }) : null,
-          issue ? h(Badge, { tone: issue.state }, t('issues.state.' + issue.state) || issue.state) : null),
+          issue ? h(StateMark, { state: issue.state }, t('issues.state.' + issue.state) || issue.state) : null),
         h(ErrorBanner, { error: error }),
-        issue ? h('div', { className: 'dph-detail-title' }, '#' + issue.number + ' ' + issue.title) : h('div', { className: 'dph-empty' }, t('loading')),
+        issue ? h('div', { className: 'dph-detail-title' }, '#' + issue.number + ' ' + issue.title) : h(Empty, { loading: true }, t('loading')),
         issue ? h('div', { className: 'dph-kv' },
           issue.author ? h('span', null, issue.author.login) : null,
           issue.createdAt ? h('span', null, shortTime(issue.createdAt)) : null,
           issue.milestone ? h('span', null, t('issues.milestone.label') + ' ' + issue.milestone.title) : null,
           typeof issue.commentCount === 'number' ? h('span', null, t('comments') + ': ' + issue.commentCount) : null,
           (issue.labels || []).map(function (l, i) { return h('span', { key: i, className: 'dph-chip' }, l.name) }),
-          issue.webUrl ? h('a', { href: issue.webUrl, target: '_blank', rel: 'noreferrer' }, '↗') : null) : null,
+          issue.webUrl ? h('a', { href: issue.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null) : null,
         issue && issue.body ? h('div', { className: 'dph-prose' }, issue.body) : null,
         props.writeEnabled && issue && !editing ? h('div', { className: 'dph-row-actions' },
           h('button', { type: 'button', className: 'dph-btn', onClick: startEdit, disabled: busy }, t('edit'))) : null,
@@ -270,7 +305,7 @@
             h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitEdit }, t('save')),
             h('button', { type: 'button', className: 'dph-btn', onClick: function () { setEditing(false) } }, t('cancel')))) : null,
         h(Comments, { platform: platform, project: path, kind: 'issue', number: selected, caps: caps, count: issue ? issue.commentCount : null, reloadToken: reloadToken }),
-        props.writeEnabled ? h('div', null,
+        props.writeEnabled ? h('div', { className: 'dph-comment-box' },
           h('div', { className: 'dph-field' }, h('label', null, t('issues.comment')), h('textarea', { className: 'dph-textarea', placeholder: t('issues.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
           h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn primary', disabled: busy || !comment.trim(), onClick: submitComment }, t('issues.comment.send')))) : h('div', { className: 'dph-note' }, t('write.disabled')))
     }
@@ -279,10 +314,10 @@
       h('div', { className: 'dph-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('issues.open'), active: state === 'open' }, { value: 'all', label: t('issues.all'), active: state === 'all' }], onChange: function (v) { setState(v); setPage(1) } }),
         h('input', { className: 'dph-input', style: { maxWidth: '240px' }, placeholder: t('issues.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, onKeyDown: function (e) { if (e.key === 'Enter') { setQuery(search.trim()); setPage(1) } } }),
-        h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { setQuery(search.trim()); setPage(1) } }, t('search')),
+        h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { setQuery(search.trim()); setPage(1) } }, h(Glyph, { name: 'search' }), t('search')),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, t('refresh')),
-        props.writeEnabled ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setShowForm(!showForm) } }, t('issues.new')) : null),
+        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('issues.new')) : null),
       h(ErrorBanner, { error: error }),
       showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
         h('div', { className: 'dph-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dph-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
@@ -293,19 +328,19 @@
         h('div', { className: 'dph-row-actions' },
           h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitCreate }, t('issues.create')),
           h('button', { type: 'button', className: 'dph-btn', onClick: function () { setShowForm(false) } }, t('issues.cancel')))) : null,
-      list && list.items.length === 0 ? h('div', { className: 'dph-empty' }, t('issues.empty')) : null,
+      list && list.items.length === 0 ? h(Empty, { icon: 'issue' }, t('issues.empty')) : null,
       list ? h('div', { className: 'dph-list' }, list.items.map(function (item) {
         return h('button', { key: item.id, type: 'button', className: 'dph-row', onClick: function () { openIssue(item) } },
           h('span', { className: 'num' }, '#' + item.number),
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title),
             h('div', { className: 'meta' },
-              h('span', null, stateLabel(item.state)),
-              item.author ? h('span', null, item.author.login) : null,
-              item.milestone ? h('span', null, item.milestone.title) : null,
-              typeof item.commentCount === 'number' ? h('span', null, '💬 ' + item.commentCount) : null,
-              item.labels.map(function (l, i) { return h('span', { key: i }, '#' + l.name) }),
-              h('span', null, shortTime(item.updatedAt)))))
+              h(StateMark, { state: item.state }, stateLabel(item.state)),
+              item.author ? h('span', { className: 'dph-author' }, item.author.login) : null,
+              item.milestone ? h('span', { className: 'dph-milestone' }, h(Glyph, { name: 'milestone', size: 12 }), item.milestone.title) : null,
+              typeof item.commentCount === 'number' ? h('span', { className: 'dph-count' }, h(Glyph, { name: 'comment', size: 12 }), item.commentCount) : null,
+              item.labels.length ? h('span', { className: 'dph-tags' }, item.labels.map(function (l, i) { return h('span', { key: i, className: 'dph-tag' }, l.name) })) : null,
+              h('span', { className: 'dph-time' }, shortTime(item.updatedAt)))))
       })) : null,
       list ? h(Pager, { page: { number: page, nextPage: list.page && list.page.nextPage, total: list.page && list.page.total }, onPage: setPage, busy: busy }) : null)
   }
@@ -387,8 +422,8 @@
       h('div', { className: 'dph-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('milestones.open'), active: state === 'open' }, { value: 'all', label: t('milestones.all'), active: state === 'all' }], onChange: setState }),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, t('refresh')),
-        props.writeEnabled ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setShowForm(!showForm) } }, t('milestones.new')) : null),
+        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('milestones.new')) : null),
       h(ErrorBanner, { error: error }),
       showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
         h('div', { className: 'dph-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dph-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
@@ -407,17 +442,20 @@
         h('div', { className: 'dph-row-actions' },
           h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: saveEdit }, t('save')),
           h('button', { type: 'button', className: 'dph-btn', onClick: function () { setEditingId(null) } }, t('cancel')))) : null,
-      list && list.length === 0 ? h('div', { className: 'dph-empty' }, t('milestones.empty')) : null,
-      list ? h('div', { className: 'dph-list' }, list.map(function (ms) {
+      list && list.length === 0 ? h(Empty, { icon: 'milestone' }, t('milestones.empty')) : null,
+      list ? h('div', { className: 'dph-list dph-ms-list' }, list.map(function (ms) {
         var total = (ms.openIssues || 0) + (ms.closedIssues || 0)
         var pct = total > 0 ? Math.round((ms.closedIssues / total) * 100) : 0
-        return h('div', { key: ms.id, className: 'dph-card', style: { display: 'flex', gap: '12px', alignItems: 'flex-start', justifyContent: 'space-between' } },
-          h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
-            h('div', { className: 'title', style: { fontWeight: 600 } }, ms.title, h(Badge, { tone: ms.state }, t('issues.state.' + ms.state) || ms.state)),
-            ms.description ? h('div', { style: { color: 'var(--dph-text-2)', fontSize: '12px', marginTop: '4px', whiteSpace: 'pre-wrap' } }, ms.description) : null,
-            h('div', { className: 'dph-kv' },
-              ms.dueOn ? h('span', null, t('milestones.due.short') + ' ' + shortTime(ms.dueOn)) : null,
-              h('span', null, t('milestones.progress') + ' ' + (ms.closedIssues || 0) + '/' + total)),
+        return h('div', { key: ms.id, className: 'dph-card dph-ms-card' },
+          h('div', { className: 'dph-ms-body' },
+            h('div', { className: 'dph-ms-head' },
+              h('div', { className: 'dph-ms-icon', 'aria-hidden': 'true' }, h(Glyph, { name: 'milestone', size: 16 })),
+              h('div', { className: 'dph-ms-title' }, ms.title),
+              h(StateMark, { state: ms.state }, t('issues.state.' + ms.state) || ms.state)),
+            ms.description ? h('div', { className: 'dph-ms-desc' }, ms.description) : null,
+            h('div', { className: 'dph-kv dph-ms-meta' },
+              ms.dueOn ? h('span', { className: 'dph-due' }, h(Glyph, { name: 'milestone', size: 12 }), t('milestones.due.short') + ' ' + shortTime(ms.dueOn)) : null,
+              h('span', { className: 'dph-progress-label' }, t('milestones.progress') + ' ' + (ms.closedIssues || 0) + '/' + total + ' · ' + pct + '%')),
             h('div', { className: 'dph-bar', role: 'progressbar', 'aria-valuenow': pct }, h('span', { style: { width: pct + '%' } }))),
           props.writeEnabled ? h('div', { className: 'dph-row-actions', style: { margin: 0 } },
             h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { startEdit(ms) } }, t('edit')),
@@ -565,44 +603,44 @@
       var canReopen = props.writeEnabled && !!pull && pull.state === 'closed' && hasCap(caps, 'pulls', 'reopen')
       var canComment = props.writeEnabled && hasCap(caps, 'pulls', 'comment')
       var verdicts = platform === 'gitee' ? [['force', t('pulls.review.force')]] : [['approve', t('pulls.review.approve')], ['request_changes', t('pulls.review.request_changes')], ['comment', t('pulls.review.comment')]]
-      return h('div', null,
+      return h('div', { className: 'dph-detail dph-pull-detail' },
         h('div', { className: 'dph-detail-head' },
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setSelected(null); setDetail(null); setDiff(null); setError(null); setNotice(null) } }, '← ' + t('pulls.detail')),
+          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setSelected(null); setDetail(null); setDiff(null); setError(null); setNotice(null) } }, h(Glyph, { name: 'back' }), t('pulls.detail')),
           h(PlatformBadge, { platform: platform }),
-          pull ? h(Badge, { tone: pull.state }, t('pulls.' + (pull.state === 'open' ? 'open' : pull.state === 'closed' ? 'closed' : 'merged')) || pull.state) : null,
+          pull ? h(StateMark, { state: pull.state }, t('pulls.' + (pull.state === 'open' ? 'open' : pull.state === 'closed' ? 'closed' : 'merged')) || pull.state) : null,
           pull && pull.isDraft ? h(Badge, null, t('pulls.draft')) : null),
         h(ErrorBanner, { error: error }),
         notice ? h('div', { className: 'dph-note' }, notice) : null,
-        pull ? h('div', { className: 'dph-detail-title' }, '#' + pull.number + ' ' + pull.title) : h('div', { className: 'dph-empty' }, t('loading')),
+        pull ? h('div', { className: 'dph-detail-title' }, '#' + pull.number + ' ' + pull.title) : h(Empty, { loading: true }, t('loading')),
         pull ? h('div', { className: 'dph-kv' },
           pull.author ? h('span', null, pull.author.login) : null,
-          h('span', null, pull.head.ref + ' → ' + pull.base.ref),
+          h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 13 }), pull.head.ref + ' → ' + pull.base.ref),
           pull.createdAt ? h('span', null, shortTime(pull.createdAt)) : null,
-          pull.webUrl ? h('a', { href: pull.webUrl, target: '_blank', rel: 'noreferrer' }, '↗') : null) : null,
+          pull.webUrl ? h('a', { href: pull.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null) : null,
         pull && pull.body ? h('div', { className: 'dph-prose' }, pull.body) : null,
         props.writeEnabled && pull && (canClose || canReopen) ? h('div', { className: 'dph-row-actions' },
           canClose ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
           canReopen ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
         !props.writeEnabled && pull ? h('div', { className: 'dph-note' }, t('write.disabled')) : null,
-        h('h3', { style: { fontSize: '13px', margin: '14px 0 8px' } }, t('pulls.diff')),
+        h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
         diff && diff.error ? h('div', { className: 'dph-error', role: 'alert' }, String(diff.error)) : null,
         diff && diff.truncated ? h('div', { className: 'dph-note' }, t('pulls.diff.truncated')) : null,
-        diff ? (diff.patch ? h('pre', { className: 'dph-pre' }, diff.patch) : diff.error ? null : h('div', { className: 'dph-empty' }, t('pulls.no.diff'))) : h('div', { className: 'dph-empty' }, t('loading')),
+        diff ? (diff.patch ? h('pre', { className: 'dph-pre' }, diff.patch) : diff.error ? null : h(Empty, { icon: 'pull' }, t('pulls.no.diff'))) : h(Empty, { loading: true }, t('loading')),
         h(Comments, { platform: platform, project: path, kind: 'pull', number: selected, caps: caps, count: null, reloadToken: reloadToken }),
-        canComment ? h('div', null,
+        canComment ? h('div', { className: 'dph-comment-box' },
           h('div', { className: 'dph-field' }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
           h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', disabled: busy || !comment.trim(), onClick: submitComment }, t('pulls.comment')))) : null,
-        canReview ? h('div', null,
-          h('h3', { style: { fontSize: '13px', margin: '14px 0 8px' } }, t('pulls.review')),
+        canReview ? h('div', { className: 'dph-action-panel' },
+          h('h3', null, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.review')),
           platform === 'github' ? h('div', { className: 'dph-field' }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.review.body'), value: reviewBody, onChange: function (e) { setReviewBody(fieldValue(e)) } })) : null,
           h('div', { className: 'dph-row-actions' },
             verdicts.map(function (v) {
               return h('button', { key: v[0], type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/review', { verdict: v[0], body: platform === 'github' ? reviewBody : '', force: v[0] === 'force' }, null) } }, v[1])
             }))) : null,
-        canMerge ? h('div', null,
-          h('h3', { style: { fontSize: '13px', margin: '14px 0 8px' } }, t('pulls.merge')),
+        canMerge ? h('div', { className: 'dph-action-panel dph-merge-panel' },
+          h('h3', null, h(Glyph, { name: 'merge', size: 14 }), ' ', t('pulls.merge')),
           h('div', { className: 'dph-row-actions' },
-            h('select', { className: 'dph-select', style: { width: '150px' }, value: method, onChange: function (e) { setMethod(fieldValue(e)) } },
+            h('select', { className: 'dph-select', style: { width: '150px' }, value: method, onChange: function (e) { setMethod(fieldValue(e)) }, 'aria-label': t('pulls.merge.method') },
               ['merge', 'squash', 'rebase'].map(function (m) { return h('option', { key: m, value: m }, m) })),
             h('label', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center', fontSize: '12px' } },
               h('input', { type: 'checkbox', checked: deleteBranch, onChange: function (e) { setDeleteBranch(!!fieldChecked(e)) } }),
@@ -617,8 +655,8 @@
       h('div', { className: 'dph-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('pulls.open'), active: state === 'open' }, { value: 'closed', label: t('pulls.closed'), active: state === 'closed' }, { value: 'all', label: t('pulls.all'), active: state === 'all' }], onChange: function (v) { setState(v); setPage(1) } }),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, t('refresh')),
-        props.writeEnabled && hasCap(caps, 'pulls', 'create') ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: createDraft.base || project.defaultBranch || '' }) }); setShowForm(!showForm) } }, t('pulls.new')) : null),
+        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled && hasCap(caps, 'pulls', 'create') ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: createDraft.base || project.defaultBranch || '' }) }); setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('pulls.new')) : null),
       h(ErrorBanner, { error: error }),
       showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
         h('div', { className: 'dph-field' }, h('label', null, t('pulls.title') + ' *'), h('input', { className: 'dph-input', value: createDraft.title, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
@@ -629,17 +667,17 @@
         h('div', { className: 'dph-row-actions' },
           h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitCreate }, t('pulls.create')),
           h('button', { type: 'button', className: 'dph-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
-      list && list.items.length === 0 ? h('div', { className: 'dph-empty' }, t('pulls.empty')) : null,
+      list && list.items.length === 0 ? h(Empty, { icon: 'pull' }, t('pulls.empty')) : null,
       list ? h('div', { className: 'dph-list' }, list.items.map(function (item) {
         return h('button', { key: item.id, type: 'button', className: 'dph-row', onClick: function () { openPull(item) } },
           h('span', { className: 'num' }, '#' + item.number),
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title, item.isDraft ? h(Badge, null, t('pulls.draft')) : null),
             h('div', { className: 'meta' },
-              h('span', null, stateLabel(item.state)),
-              h('span', null, item.head.ref + ' → ' + item.base.ref),
-              item.author ? h('span', null, item.author.login) : null,
-              h('span', null, shortTime(item.updatedAt)))))
+              h(StateMark, { state: item.state }, stateLabel(item.state)),
+              h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 12 }), item.head.ref + ' → ' + item.base.ref),
+              item.author ? h('span', { className: 'dph-author' }, item.author.login) : null,
+              h('span', { className: 'dph-time' }, shortTime(item.updatedAt)))))
       })) : null,
       list ? h(Pager, { page: { number: page, nextPage: list.page && list.page.nextPage, total: list.page && list.page.total }, onPage: setPage, busy: busy }) : null)
   }
@@ -716,48 +754,53 @@
     var caps = selected && status && status.capabilities ? status.capabilities[selected.platform] : null
     return h('div', { className: 'dph-root' },
       h('style', null, CSS),
-      h('div', { className: 'dph-header' },
-        h('div', null,
-          h('h2', { className: 'dph-title' }, t('page.title')),
-          h('div', { className: 'dph-subtitle' }, t('page.subtitle'))),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, t('refresh'))),
-      h('div', { className: 'dph-status' },
-        status ? status.accounts.map(function (a) {
-          return h('span', { key: a.platform, className: 'dph-chip ' + (a.authenticated ? 'ok' : 'bad') },
-            h('span', { className: 'dot' }),
-            a.platform === 'github' ? 'GitHub' : 'Gitee',
-            a.authenticated ? (a.login ? ' · ' + a.login : ' ' + t('accounts.ok')) : ' ' + t('accounts.fail'))
-        }) : null,
-        status && status.accounts.length === 0 ? h('span', { className: 'dph-chip bad' }, h('span', { className: 'dot' }), t('accounts.none')) : null,
-        h('span', { className: 'dph-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly')),
-        policy.writeEnabled && policy.dryRun ? h('span', { className: 'dph-chip warn' }, t('policy.dryrun')) : null),
-      h(ErrorBanner, { error: error }),
-      h('div', { className: 'dph-grid' },
-        h('div', { className: 'dph-card' },
-          h('h3', null, t('projects')),
-          h('input', { className: 'dph-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, style: { marginBottom: '8px' } }),
-          h(Segmented, { options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }, { value: 'github', label: 'GitHub', active: platformFilter === 'github' }, { value: 'gitee', label: 'Gitee', active: platformFilter === 'gitee' }], onChange: setPlatformFilter }),
-          projectsNote ? h('div', { className: 'dph-note' }, projectsNote) : null,
-          projects === null ? h('div', { className: 'dph-empty' }, t('loading')) : filtered.length === 0 ? h('div', { className: 'dph-empty' }, t('projects.empty')) : h('div', null,
-            filtered.map(function (p) {
-              var active = selected && projectKey(selected) === projectKey(p)
-              return h('button', { key: projectKey(p), type: 'button', className: 'dph-repo' + (active ? ' active' : ''), onClick: function () { setSelected(p); setError(null) } },
-                h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
-                h('div', { className: 'meta' }, h('span', { className: 'dph-badge ' + p.platform }, p.platform === 'github' ? 'GitHub' : 'Gitee'), ' ' + (p.defaultBranch || '')))
-            }),
-            projectMore ? h('button', { type: 'button', className: 'dph-btn', onClick: loadMore, disabled: busy, style: { marginTop: '8px' } }, t('projects.more')) : null)),
-        h('div', { className: 'dph-card' },
-          selected ? h('div', null,
-            h('div', { className: 'dph-detail-head' },
-              h('div', { style: { fontWeight: 650, fontSize: '14px' } }, selected.path),
-              h(PlatformBadge, { platform: selected.platform }),
-              selected.webUrl ? h('a', { href: selected.webUrl, target: '_blank', rel: 'noreferrer' }, '↗') : null),
-            !policy.writeEnabled ? h('div', { className: 'dph-note' }, t('write.disabled')) : !selectedWritable ? h('div', { className: 'dph-note' }, t('write.not.allowed')) : null,
-            h('div', { className: 'dph-tabs', role: 'tablist', style: { marginTop: '10px' } },
-              [['issues', t('tabs.issues')], ['milestones', t('tabs.milestones')], ['pulls', t('tabs.pulls')]].map(function (item) {
-                return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dph-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, item[1])
-              })),
-            tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h('div', { className: 'dph-empty' }, t('projects.empty')))))
+      h('div', { className: 'dph-shell' },
+        h('div', { className: 'dph-header' },
+          h('div', { className: 'dph-heading' },
+            h('span', { className: 'dph-brand', 'aria-hidden': 'true' }, h(EntryIcon, { size: 24 })),
+            h('div', null,
+              h('div', { className: 'dph-eyebrow' }, 'DSH · Project Board'),
+              h('h2', { className: 'dph-title' }, t('page.title')),
+              h('div', { className: 'dph-subtitle' }, t('page.subtitle')))),
+          h('div', { className: 'dph-header-actions' },
+            h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+        h('div', { className: 'dph-status' },
+          status ? status.accounts.map(function (a) {
+            return h('span', { key: a.platform, className: 'dph-chip ' + (a.authenticated ? 'ok' : 'bad') },
+              h('span', { className: 'dot' }),
+              a.platform === 'github' ? 'GitHub' : 'Gitee',
+              a.authenticated ? (a.login ? ' · ' + a.login : ' ' + t('accounts.ok')) : ' ' + t('accounts.fail'))
+          }) : null,
+          status && status.accounts.length === 0 ? h('span', { className: 'dph-chip bad' }, h('span', { className: 'dot' }), t('accounts.none')) : null,
+          h('span', { className: 'dph-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly')),
+          policy.writeEnabled && policy.dryRun ? h('span', { className: 'dph-chip warn' }, t('policy.dryrun')) : null),
+        h(ErrorBanner, { error: error }),
+        h('div', { className: 'dph-grid' },
+          h('div', { className: 'dph-card dph-repos-card' },
+            h('h3', null, t('projects')),
+            h('input', { className: 'dph-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, 'aria-label': t('projects.search'), style: { marginBottom: '10px' } }),
+            h(Segmented, { options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }, { value: 'github', label: 'GitHub', active: platformFilter === 'github' }, { value: 'gitee', label: 'Gitee', active: platformFilter === 'gitee' }], onChange: setPlatformFilter }),
+            projectsNote ? h('div', { className: 'dph-note' }, projectsNote) : null,
+            projects === null ? h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dph-repos' },
+              filtered.map(function (p) {
+                var active = selected && projectKey(selected) === projectKey(p)
+                return h('button', { key: projectKey(p), type: 'button', className: 'dph-repo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { setSelected(p); setError(null) } },
+                  h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
+                  h('div', { className: 'meta' }, h('span', { className: 'dph-badge ' + p.platform }, p.platform === 'github' ? 'GitHub' : 'Gitee'), h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 12 }), p.defaultBranch || '')))
+              }),
+              projectMore ? h('button', { type: 'button', className: 'dph-btn', onClick: loadMore, disabled: busy, style: { marginTop: '10px' } }, t('projects.more')) : null)),
+          h('div', { className: 'dph-card dph-main' },
+            selected ? h('div', null,
+              h('div', { className: 'dph-detail-head dph-repo-head' },
+                h('div', { className: 'dph-repo-title' }, selected.path),
+                h(PlatformBadge, { platform: selected.platform }),
+                selected.webUrl ? h('a', { href: selected.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null),
+              !policy.writeEnabled ? h('div', { className: 'dph-note' }, t('write.disabled')) : !selectedWritable ? h('div', { className: 'dph-note' }, t('write.not.allowed')) : null,
+              h('div', { className: 'dph-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
+                [['issues', t('tabs.issues'), 'issue'], ['milestones', t('tabs.milestones'), 'milestone'], ['pulls', t('tabs.pulls'), 'pull']].map(function (item) {
+                  return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dph-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
+                })),
+              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.empty'))))))
   }
 
   function factory(require) {
@@ -774,6 +817,13 @@
         disposers.push(ctx.slots.inject('main', function () {
           return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, ProjectHubPage)
         }))
+        // One page in the official DSH Settings shell: tokens and governance policy.
+        disposers.push(ctx.slots.inject('settings.section', function () {
+          return ctx.slots.register({ name: 'settings.section', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS }, HubSettingsSection)
+        }))
+        disposers.push(ctx.slots.inject('settings.section.icon', function () {
+          return ctx.slots.register({ name: 'settings.section.icon', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS }, EntryIcon)
+        }))
         ctx.effect(function () {
           return function () {
             for (var i = 0; i < disposers.length; i++) { try { disposers[i]() } catch (err) {} }
@@ -782,6 +832,3 @@
       }
     }
   }
-
-  window.__ModuleLoader__.load({ id: PACKAGE, factory: factory })
-})()
