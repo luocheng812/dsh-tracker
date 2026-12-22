@@ -416,3 +416,16 @@ test('allowRepos mismatch hides write controls for a repo outside the write scop
     await ui.unmount()
   }
 })
+
+test('partial repository-list failure keeps working repos and shows a note', async () => {
+  const base = baseRoutes(false)
+  base.projects = { items: [GH], failures: [{ platform: 'gitee', code: 'unauthorized', message: 'token expired' }] }
+  const { ui } = await openRepo(false, { projects: base.projects })
+  try {
+    assert.match(ui.text(), /alice\/demo/)
+    assert.match(ui.text(), /部分平台加载仓库失败/)
+    assert.match(ui.text(), /Gitee: token expired/)
+  } finally {
+    await ui.unmount()
+  }
+})

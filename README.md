@@ -76,7 +76,7 @@
 | 方法 | 路径                | 用途                                                                                                               | 写操作 |
 | ---- | ------------------- | ------------------------------------------------------------------------------------------------------------------ | ------ |
 | GET  | `/status`           | 账号连接状态、策略 `policy`（`writeEnabled`、`allowRepos`）与 `capabilities` 能力矩阵                              | 否     |
-| GET  | `/projects`         | 可见仓库列表（可选 `platform`、`limit`）                                                                           | 否     |
+| GET  | `/projects`         | 可见仓库列表（可选 `platform`、`limit`）；单平台失败不拖垮另一平台，结果含 `failures[]`（平台/错误码/脱敏消息）    | 否     |
 | GET  | `/issues`           | Issue 列表：`platform`、`project`、`state`、`labels`、`milestone`、`assignee`、`q`、`page`、`limit`                | 否     |
 | GET  | `/issue`            | Issue 详情（`number`）                                                                                             | 否     |
 | POST | `/issue/create`     | 新建 Issue                                                                                                         | 是     |
@@ -117,7 +117,7 @@
 
 - 所有路由只接受 DSH owner 登录态（注册在 `connection.fetch` 的受认证通道上）。
 - 令牌只来自 DSH 凭据库（`tokenRef`）、进程环境变量，或 GitHub 专用的 `gh auth token` 回退；不写入日志或界面文本，错误信息经脱敏。
-- 写操作不重试（避免重复评论/重复建单）；GET 在可重试的网络/限流错误上最多重试 2 次，单次请求超时 20 秒。
+- 写操作不重试（避免重复评论/重复建单）；GET 在可重试的网络/限流错误上最多重试 2 次，单次请求超时 20 秒。GitHub 用 403 表达的限流（`x-ratelimit-remaining: 0`、有 `Retry-After` 或消息含 rate limit）归类为 `rate_limited`（HTTP 429）并按 GET 重试；普通 403 权限错误仍是 `forbidden` 且不重试。
 - 客户端只请求本插件自己的 `/api/dsh-project-hub/*` 路由；不读取其他插件 DOM，不注入外部脚本，不写 `localStorage`。
 
 ## 开发

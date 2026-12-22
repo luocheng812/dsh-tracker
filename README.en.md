@@ -73,29 +73,29 @@ Paging: issue and PR lists show 25 per page with Previous / Next (the current pa
 
 Panel-backed Host routes live under the `/api/dsh-project-hub` prefix on DSH's owner-authenticated channel (you need the DSH login; no separate plugin token). Responses are `{ "ok": true, "value": ... }` or `{ "ok": false, "error": { "code", "message" } }`, with `cache-control: no-store`.
 
-| Method | Path                | Purpose                                                                                                                        | Write? |
-| ------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| GET    | `/status`           | Account connection state, `policy` (`writeEnabled`, `allowRepos`) and the `capabilities` matrix                                | No     |
-| GET    | `/projects`         | Visible repositories (optional `platform`, `limit`)                                                                            | No     |
-| GET    | `/issues`           | Issue list: `platform`, `project`, `state`, `labels`, `milestone`, `assignee`, `q`, `page`, `limit`                            | No     |
-| GET    | `/issue`            | Issue detail (`number`)                                                                                                        | No     |
-| POST   | `/issue/create`     | Create an issue                                                                                                                | Yes    |
-| POST   | `/issue/update`     | Edit an issue (`patch`)                                                                                                        | Yes    |
-| POST   | `/issue/comment`    | Post an issue comment                                                                                                          | Yes    |
-| GET    | `/issue/comments`   | Issue comment list (`page`, `limit`, default 30)                                                                               | No     |
-| GET    | `/milestones`       | Milestone list (`state`)                                                                                                       | No     |
-| POST   | `/milestone/create` | Create a milestone                                                                                                             | Yes    |
-| POST   | `/milestone/update` | Edit a milestone (`patch`)                                                                                                     | Yes    |
-| POST   | `/milestone/delete` | Delete a milestone                                                                                                             | Yes    |
-| GET    | `/pulls`            | PR list (`state`, `page`, `limit`)                                                                                             | No     |
-| GET    | `/pull`             | PR detail (`number`)                                                                                                           | No     |
-| POST   | `/pull/create`      | Create a PR (`title`, `head`, `base`, `body?`, `draft?`)                                                                       | Yes    |
-| GET    | `/pull/diff`        | PR diff (`patch`; Gitee also returns `truncated`)                                                                              | No     |
-| POST   | `/pull/comment`     | Post a PR conversation comment                                                                                                 | Yes    |
-| GET    | `/pull/comments`    | PR conversation comment list (`page`, `limit`, default 30)                                                                     | No     |
-| POST   | `/pull/review`      | Review: on GitHub `verdict` is `approve` / `request_changes` / `comment` (optional `body`); on Gitee `verdict` must be `force` | Yes    |
-| POST   | `/pull/merge`       | Merge: `expectedHeadSha` is required; `method` is `merge` / `squash` / `rebase`; `deleteBranch` boolean                        | Yes    |
-| POST   | `/pull/close`       | Close a PR; with `reopen: true`, reopen it                                                                                     | Yes    |
+| Method | Path                | Purpose                                                                                                                                                          | Write? |
+| ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| GET    | `/status`           | Account connection state, `policy` (`writeEnabled`, `allowRepos`) and the `capabilities` matrix                                                                  | No     |
+| GET    | `/projects`         | Visible repositories (optional `platform`, `limit`); one platform failing does not hide the other; result includes `failures[]` (platform/code/redacted message) | No     |
+| GET    | `/issues`           | Issue list: `platform`, `project`, `state`, `labels`, `milestone`, `assignee`, `q`, `page`, `limit`                                                              | No     |
+| GET    | `/issue`            | Issue detail (`number`)                                                                                                                                          | No     |
+| POST   | `/issue/create`     | Create an issue                                                                                                                                                  | Yes    |
+| POST   | `/issue/update`     | Edit an issue (`patch`)                                                                                                                                          | Yes    |
+| POST   | `/issue/comment`    | Post an issue comment                                                                                                                                            | Yes    |
+| GET    | `/issue/comments`   | Issue comment list (`page`, `limit`, default 30)                                                                                                                 | No     |
+| GET    | `/milestones`       | Milestone list (`state`)                                                                                                                                         | No     |
+| POST   | `/milestone/create` | Create a milestone                                                                                                                                               | Yes    |
+| POST   | `/milestone/update` | Edit a milestone (`patch`)                                                                                                                                       | Yes    |
+| POST   | `/milestone/delete` | Delete a milestone                                                                                                                                               | Yes    |
+| GET    | `/pulls`            | PR list (`state`, `page`, `limit`)                                                                                                                               | No     |
+| GET    | `/pull`             | PR detail (`number`)                                                                                                                                             | No     |
+| POST   | `/pull/create`      | Create a PR (`title`, `head`, `base`, `body?`, `draft?`)                                                                                                         | Yes    |
+| GET    | `/pull/diff`        | PR diff (`patch`; Gitee also returns `truncated`)                                                                                                                | No     |
+| POST   | `/pull/comment`     | Post a PR conversation comment                                                                                                                                   | Yes    |
+| GET    | `/pull/comments`    | PR conversation comment list (`page`, `limit`, default 30)                                                                                                       | No     |
+| POST   | `/pull/review`      | Review: on GitHub `verdict` is `approve` / `request_changes` / `comment` (optional `body`); on Gitee `verdict` must be `force`                                   | Yes    |
+| POST   | `/pull/merge`       | Merge: `expectedHeadSha` is required; `method` is `merge` / `squash` / `rebase`; `deleteBranch` boolean                                                          | Yes    |
+| POST   | `/pull/close`       | Close a PR; with `reopen: true`, reopen it                                                                                                                       | Yes    |
 
 Every write route first checks `writeEnabled === true`, then `allowRepos` (when non-empty the `project` must be listed); otherwise it returns `forbidden` (HTTP 403) without calling the upstream write API. Before merging, the adapter re-reads the PR and validates the head SHA: if it is missing or has moved, it returns `conflict` (HTTP 409) and does not attempt the merge. When Gitee does not report a head SHA, the merge is also abandoned (fail closed). GitHub also sends `sha` in the merge request for a server-side check; Gitee's merge API has no such parameter, so a narrow race window remains between the read-time comparison and the request. On `/pull/merge`, `closeRelatedIssue` is forwarded to Gitee only (`close_related_issue`); GitHub ignores it.
 
@@ -117,7 +117,7 @@ Every write route first checks `writeEnabled === true`, then `allowRepos` (when 
 
 - All routes accept only the DSH owner login (registered on the authenticated `connection.fetch` channel).
 - Tokens come only from DSH credentials (`tokenRef`), process environment variables, or the GitHub-only `gh auth token` fallback. They are never written to logs or UI text, and error messages are redacted.
-- Writes are never retried (to avoid duplicate comments or issues). GET requests retry at most twice on retryable network/rate-limit failures; each request has a 20 s timeout.
+- Writes are never retried (to avoid duplicate comments or issues). GET requests retry at most twice on retryable network/rate-limit failures; each request has a 20 s timeout. GitHub rate limits expressed as HTTP 403 (`x-ratelimit-remaining: 0`, a `Retry-After` header, or a message containing "rate limit") are classified as `rate_limited` (HTTP 429) and retried for GET; ordinary 403 permission errors remain `forbidden` and are not retried.
 - The client only calls this plugin's own `/api/dsh-project-hub/*` routes. It does not read other plugins' DOM, inject external scripts, or write `localStorage`.
 
 ## Development

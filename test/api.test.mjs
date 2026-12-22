@@ -608,3 +608,68 @@ test('create/update routes reject missing titles with invalid before calling ups
   assert.equal(emptyUpdate.status, 400)
   assert.equal(upstream, 0)
 })
+
+test('projects route keeps the working platform when another platform fails', async () => {
+  const fetchImpl = async (url) => {
+    const u = String(url)
+    if (u.includes('api.github.com/user/repos')) {
+      return new Response(JSON.stringify([{ id: 1, full_name: 'alice/demo', html_url: 'h', default_branch: 'main' }]), { status: 200 })
+    }
+    if (u.includes('gitee.com')) return new Response(JSON.stringify({ message: 'token expired' }), { status: 401 })
+    return new Response('{}', { status: 200 })
+  }
+  const { routes } = createRoutes({
+    ctx: {},
+    config: {},
+    loadAccounts: async () => [
+      { platform: 'github', token: 't' },
+      { platform: 'gitee', token: 'g' }
+    ],
+    fetchImpl
+  })
+  const projects = routes.find((r) => r.path.endsWith('/projects'))
+  const res = await projects.fetch(new Request('http://x/api/dsh-project-hub/projects'))
+  assert.equal(res.status, 200)
+  const json = await res.json()
+  assert.equal(json.ok, true)
+  assert.equal(json.value.items.length, 1)
+  assert.equal(json.value.items[0].path, 'alice/demo')
+  assert.equal(json.value.failures.length, 1)
+  assert.equal(json.value.failures[0].platform, 'gitee')
+  assert.equal(json.value.failures[0].code, 'unauthorized')
+  assert.ok(!JSON.stringify(json).includes('"g"'), 'failed platform must not leak its token')
+})
+
+test('GitHub 403 rate-limit responses are classified as rate_limited and retried on GET', async () => {
+  let calls = 0
+  const fetchImpl = async () => {
+    calls++
+    if (calls === 1) {
+      return new Response(JSON.stringify({ message: 'API rate limit exceeded for user' }), {
+        status: 403,
+        headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '9999999999' }
+      })
+    }
+    return new Response(JSON.stringify({ login: 'alice' }), { status: 200 })
+  }
+  const { createGithubAdapter } = await import('../lib/platforms/github.js')
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const user = await adapter.verifyAuth()
+  assert.equal(user.login, 'alice')
+  assert.equal(calls, 2, 'GET should retry after a primary rate-limit 403')
+})
+
+test('a plain 403 permission error stays forbidden and is not retried', async () => {
+  let calls = 0
+  const fetchImpl = async () => {
+    calls++
+    return new Response(JSON.stringify({ message: 'Resource not accessible by integration' }), { status: 403 })
+  }
+  const { createGithubAdapter } = await import('../lib/platforms/github.js')
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  await assert.rejects(
+    () => adapter.verifyAuth(),
+    (e) => e.code === 'forbidden' && e.retryable === false
+  )
+  assert.equal(calls, 1)
+})

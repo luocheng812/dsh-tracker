@@ -102,6 +102,7 @@
     'projects.all': '全部平台',
     'projects.search': '筛选仓库…',
     'projects.empty': '没有可见的仓库',
+    'projects.partial': '部分平台加载仓库失败：',
     'projects.private': '私有',
     'accounts': '账号',
     'accounts.none': '未配置任何平台令牌',
@@ -213,6 +214,7 @@
     'projects.all': 'All platforms',
     'projects.search': 'Filter repositories…',
     'projects.empty': 'No visible repositories',
+    'projects.partial': 'Some platform repository lists failed to load:',
     'projects.private': 'private',
     'accounts': 'Accounts',
     'accounts.none': 'No platform token configured',
@@ -1052,12 +1054,17 @@
     var platformFilterHook = React.useState('all')
     var platformFilter = platformFilterHook[0]
     var setPlatformFilter = platformFilterHook[1]
+    var projectsNoteHook = React.useState(null)
+    var projectsNote = projectsNoteHook[0]
+    var setProjectsNote = projectsNoteHook[1]
     var load = React.useCallback(function () {
       setBusy(true)
       setError(null)
       Promise.all([api('status'), api('projects')]).then(function (results) {
         setStatus(results[0])
         setProjects(results[1].items)
+        var fails = results[1].failures || []
+        setProjectsNote(fails.length ? t('projects.partial') + ' ' + fails.map(function (f) { return (f.platform === 'github' ? 'GitHub' : 'Gitee') + ': ' + f.message }).join('; ') : null)
         setBusy(false)
       }).catch(function (err) { setError(err); setBusy(false) })
     }, [])
@@ -1093,6 +1100,7 @@
           h('h3', null, t('projects')),
           h('input', { className: 'dph-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, style: { marginBottom: '8px' } }),
           h(Segmented, { options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }, { value: 'github', label: 'GitHub', active: platformFilter === 'github' }, { value: 'gitee', label: 'Gitee', active: platformFilter === 'gitee' }], onChange: setPlatformFilter }),
+          projectsNote ? h('div', { className: 'dph-note' }, projectsNote) : null,
           projects === null ? h('div', { className: 'dph-empty' }, t('loading')) : filtered.length === 0 ? h('div', { className: 'dph-empty' }, t('projects.empty')) : h('div', null,
             filtered.map(function (p) {
               var active = selected && projectKey(selected) === projectKey(p)

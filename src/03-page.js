@@ -670,12 +670,17 @@
     var platformFilterHook = React.useState('all')
     var platformFilter = platformFilterHook[0]
     var setPlatformFilter = platformFilterHook[1]
+    var projectsNoteHook = React.useState(null)
+    var projectsNote = projectsNoteHook[0]
+    var setProjectsNote = projectsNoteHook[1]
     var load = React.useCallback(function () {
       setBusy(true)
       setError(null)
       Promise.all([api('status'), api('projects')]).then(function (results) {
         setStatus(results[0])
         setProjects(results[1].items)
+        var fails = results[1].failures || []
+        setProjectsNote(fails.length ? t('projects.partial') + ' ' + fails.map(function (f) { return (f.platform === 'github' ? 'GitHub' : 'Gitee') + ': ' + f.message }).join('; ') : null)
         setBusy(false)
       }).catch(function (err) { setError(err); setBusy(false) })
     }, [])
@@ -711,6 +716,7 @@
           h('h3', null, t('projects')),
           h('input', { className: 'dph-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, style: { marginBottom: '8px' } }),
           h(Segmented, { options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }, { value: 'github', label: 'GitHub', active: platformFilter === 'github' }, { value: 'gitee', label: 'Gitee', active: platformFilter === 'gitee' }], onChange: setPlatformFilter }),
+          projectsNote ? h('div', { className: 'dph-note' }, projectsNote) : null,
           projects === null ? h('div', { className: 'dph-empty' }, t('loading')) : filtered.length === 0 ? h('div', { className: 'dph-empty' }, t('projects.empty')) : h('div', null,
             filtered.map(function (p) {
               var active = selected && projectKey(selected) === projectKey(p)
