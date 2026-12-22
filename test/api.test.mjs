@@ -450,6 +450,8 @@ test('splitProject rejects extra segments, dot segments and URL-escaping charact
   assert.throws(() => splitProject('github', 'a#x/b'))
   assert.throws(() => splitProject('github', 'a b/c'))
   assert.throws(() => splitProject('github', 'a%2Fb/c'))
+  // Unicode letters are legitimate in Gitee repository names.
+  assert.equal(splitProject('gitee', '张三/仓库').path, '张三/仓库')
 })
 
 test('rate-limited upstream failures surface as HTTP 429', async () => {
@@ -723,4 +725,22 @@ test('issue detail rejects unsafe ids (path separators, dots, whitespace)', asyn
     const res = await issue.fetch(new Request(u))
     assert.equal(res.status, 400, 'expected 400 for ' + bad)
   }
+})
+
+test('unknown state filters are rejected with 400 before upstream calls', async () => {
+  let calls = 0
+  const fetchImpl = async () => {
+    calls++
+    return new Response('[]', { status: 200 })
+  }
+  const { routes } = createRoutes({ ctx: {}, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+  const u = new URL('http://x/api/dsh-project-hub/issues')
+  u.searchParams.set('platform', 'github')
+  u.searchParams.set('project', 'a/b')
+  u.searchParams.set('state', 'open&per_page=1')
+  const res = await routes.find((r) => r.path.endsWith('/issues')).fetch(new Request(u))
+  assert.equal(res.status, 400)
+  const body = await res.json()
+  assert.equal(body.error.code, 'invalid')
+  assert.equal(calls, 0)
 })
