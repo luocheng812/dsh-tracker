@@ -126,17 +126,17 @@ Every write route first checks `writeEnabled === true`, then `allowRepos` (when 
 Requires Node.js ≥ 22.
 
 ```sh
-npm install
-npm run build        # src/*.js (concatenated in filename order) → client.js
-npm run build:check  # verify client.js matches the concatenation of src (no drift)
-npm test             # node --test: adapter/route mock tests + jsdom UI tests
-npm run lint         # eslint . --max-warnings=0
-npm run format:check # prettier --check .
-npm run check        # build:check → format:check → lint → test
-npm run verify       # scripts/verify-package.mjs: required files / package metadata check
+pnpm install
+pnpm run build        # src/*.js (concatenated in filename order) → client.js
+pnpm run build:check  # verify client.js matches the concatenation of src (no drift)
+pnpm test             # node --test: adapter/route mock tests + jsdom UI tests
+pnpm run lint         # eslint . --max-warnings=0
+pnpm run format:check # prettier --check .
+pnpm run check        # build:check → format:check → lint → test
+pnpm run verify       # scripts/verify-package.mjs: required files / package metadata check
 ```
 
-`src/*.js` are browser script fragments concatenated before generation (for example `03-page.js` is a function-body fragment and is not a parseable module on its own), joined in filename order into `client.js`; they are not linted or formatted separately. `client.js` is a **generated artifact** kept in version control: change `src/` and run `npm run build` rather than editing `client.js` by hand. `client.js` is checked by `npm run lint`, while prettier ignores it (generated output is not formatted). `npm run check` includes `build:check`, so it catches `src/` and `client.js` drifting apart.
+`src/*.js` are browser script fragments concatenated before generation (for example `03-page.js` is a function-body fragment and is not a parseable module on its own), joined in filename order into `client.js`; they are not linted or formatted separately. `client.js` is a **generated artifact** kept in version control: change `src/` and run `pnpm run build` rather than editing `client.js` by hand. `client.js` is checked by `pnpm run lint`, while prettier ignores it (generated output is not formatted). `pnpm run check` includes `build:check`, so it catches `src/` and `client.js` drifting apart.
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

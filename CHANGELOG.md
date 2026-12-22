@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 (2026-12-22)
+
+- 包管理迁移：npm → **pnpm 12.18.0**（`packageManager` + `pnpm-lock.yaml` + `pnpm-workspace.yaml`）；删除 `package-lock.json`；`check` 改用 `pnpm run …`；`.prettierignore` 改忽略 `pnpm-lock.yaml`；README / README.en 的 npm 命令改 pnpm。
+- 新增 GitHub Actions CI（`.github/workflows/ci.yml`，ubuntu/windows × Node 22/24，pnpm frozen-lockfile + check + pack --dry-run）。
+- 测试 78/78、`pnpm run check` 全绿、`pnpm install --frozen-lockfile` 通过。
+
 ## 0.2.0 (2026-12-22)
 
 - Read-only UI: every write control is hidden when `writeEnabled` is false (Host still returns `forbidden`).

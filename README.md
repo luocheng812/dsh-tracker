@@ -126,17 +126,17 @@
 需要 Node.js ≥ 22。
 
 ```sh
-npm install
-npm run build        # src/*.js（按文件名排序拼接）→ client.js
-npm run build:check  # 校验 client.js 与 src 的拼接结果一致（不漂移）
-npm test             # node --test：适配器/routes mock 单测 + jsdom UI 测试
-npm run lint         # eslint . --max-warnings=0
-npm run format:check # prettier --check .
-npm run check        # build:check → format:check → lint → test
-npm run verify       # scripts/verify-package.mjs：必需文件/包元数据静态检查
+pnpm install
+pnpm run build        # src/*.js（按文件名排序拼接）→ client.js
+pnpm run build:check  # 校验 client.js 与 src 的拼接结果一致（不漂移）
+pnpm test             # node --test：适配器/routes mock 单测 + jsdom UI 测试
+pnpm run lint         # eslint . --max-warnings=0
+pnpm run format:check # prettier --check .
+pnpm run check        # build:check → format:check → lint → test
+pnpm run verify       # scripts/verify-package.mjs：必需文件/包元数据静态检查
 ```
 
-`src/*.js` 是拼接前的浏览器脚本片段（例如 `03-page.js` 是函数体片段，不能单独当模块解析），按文件名排序拼成 `client.js`；它们不单独参与 lint/prettier。`client.js` 是**生成物**并纳入版本管理：改动请改 `src/` 再 `npm run build`，不要手改 `client.js`；`client.js` 会经过 `npm run lint` 检查，但被 prettier 忽略（生成物不格式化）。`npm run check` 已包含 `build:check`，能发现 `src/` 与 `client.js` 不同步。
+`src/*.js` 是拼接前的浏览器脚本片段（例如 `03-page.js` 是函数体片段，不能单独当模块解析），按文件名排序拼成 `client.js`；它们不单独参与 lint/prettier。`client.js` 是**生成物**并纳入版本管理：改动请改 `src/` 再 `pnpm run build`，不要手改 `client.js`；`client.js` 会经过 `pnpm run lint` 检查，但被 prettier 忽略（生成物不格式化）。`pnpm run check` 已包含 `build:check`，能发现 `src/` 与 `client.js` 不同步。
 
 架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
