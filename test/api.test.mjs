@@ -747,3 +747,29 @@ test('unknown state filters are rejected with 400 before upstream calls', async 
   assert.equal(body.error.code, 'invalid')
   assert.equal(calls, 0)
 })
+
+test('pull/create rejects whitespace-only title, head or base before upstream', async () => {
+  let calls = 0
+  const route = routesWith(
+    async () => {
+      calls++
+      return new Response(JSON.stringify({ number: 1, state: 'open' }), { status: 201 })
+    },
+    { writeEnabled: true }
+  )
+  for (const [field, value] of [
+    ['title', '   '],
+    ['head', ' '],
+    ['base', '  ']
+  ]) {
+    const res = await route('pull/create').fetch(
+      new Request('http://x/api/dsh-project-hub/pull/create', {
+        method: 'POST',
+        body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T', head: 'feature', base: 'main', [field]: value })
+      })
+    )
+    assert.equal(res.status, 400, field)
+    assert.equal((await res.json()).error.code, 'invalid')
+  }
+  assert.equal(calls, 0)
+})
