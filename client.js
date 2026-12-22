@@ -25,6 +25,12 @@
     return dict[key] || ZH[key] || key
   }
 
+  function stateLabel(value) {
+    var key = 'state.' + value
+    var label = t(key)
+    return label === key ? String(value) : label
+  }
+
   function isEnglish() {
     try {
       var l = document.documentElement.lang || navigator.language || 'zh'
@@ -183,6 +189,10 @@
     'comments.more': '加载更多评论',
     'issues.search': '搜索标题或正文（回车）',
     'issues.edit': '编辑 Issue',
+    'state.open': '开放',
+    'state.closed': '已关闭',
+    'state.merged': '已合并',
+    'state.progressing': '进行中',
     'issues.state.open': '开放',
     'issues.state.closed': '已关闭',
     'issues.state.progressing': '进行中',
@@ -298,6 +308,10 @@
     'comments.more': 'Load more comments',
     'issues.search': 'Search title or body (Enter)',
     'issues.edit': 'Edit issue',
+    'state.open': 'Open',
+    'state.closed': 'Closed',
+    'state.merged': 'Merged',
+    'state.progressing': 'In progress',
     'issues.state.open': 'Open',
     'issues.state.closed': 'Closed',
     'issues.state.progressing': 'In progress',
@@ -692,7 +706,7 @@
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title),
             h('div', { className: 'meta' },
-              h('span', null, item.state),
+              h('span', null, stateLabel(item.state)),
               item.author ? h('span', null, item.author.login) : null,
               item.milestone ? h('span', null, item.milestone.title) : null,
               typeof item.commentCount === 'number' ? h('span', null, '💬 ' + item.commentCount) : null,
@@ -1028,7 +1042,7 @@
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title, item.isDraft ? h(Badge, null, t('pulls.draft')) : null),
             h('div', { className: 'meta' },
-              h('span', null, item.state),
+              h('span', null, stateLabel(item.state)),
               h('span', null, item.head.ref + ' → ' + item.base.ref),
               item.author ? h('span', null, item.author.login) : null,
               h('span', null, shortTime(item.updatedAt)))))

@@ -300,7 +300,7 @@
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title),
             h('div', { className: 'meta' },
-              h('span', null, item.state),
+              h('span', null, stateLabel(item.state)),
               item.author ? h('span', null, item.author.login) : null,
               item.milestone ? h('span', null, item.milestone.title) : null,
               typeof item.commentCount === 'number' ? h('span', null, '💬 ' + item.commentCount) : null,
@@ -636,7 +636,7 @@
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title, item.isDraft ? h(Badge, null, t('pulls.draft')) : null),
             h('div', { className: 'meta' },
-              h('span', null, item.state),
+              h('span', null, stateLabel(item.state)),
               h('span', null, item.head.ref + ' → ' + item.base.ref),
               item.author ? h('span', null, item.author.login) : null,
               h('span', null, shortTime(item.updatedAt)))))

@@ -25,6 +25,12 @@
     return dict[key] || ZH[key] || key
   }
 
+  function stateLabel(value) {
+    var key = 'state.' + value
+    var label = t(key)
+    return label === key ? String(value) : label
+  }
+
   function isEnglish() {
     try {
       var l = document.documentElement.lang || navigator.language || 'zh'
