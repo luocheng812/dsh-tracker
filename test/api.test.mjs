@@ -439,11 +439,17 @@ test('GitHub issue paging advances even when the raw page is full of PRs', async
   assert.equal(new URL(calls[0].url).searchParams.get('per_page'), '3')
 })
 
-test('splitProject rejects extra segments and dot segments', () => {
+test('splitProject rejects extra segments, dot segments and URL-escaping characters', () => {
   assert.throws(() => splitProject('github', 'a/b/c'))
   assert.throws(() => splitProject('github', 'a/..'))
   assert.throws(() => splitProject('github', '/b'))
   assert.throws(() => splitProject('github', 'a/'))
+  // Backslash is treated as a path separator by URL parsing: a\\..\\..\\victim/repo would escape.
+  assert.throws(() => splitProject('github', 'a\\..\\..\\victim/repo'))
+  assert.throws(() => splitProject('github', 'a?x=1/b'))
+  assert.throws(() => splitProject('github', 'a#x/b'))
+  assert.throws(() => splitProject('github', 'a b/c'))
+  assert.throws(() => splitProject('github', 'a%2Fb/c'))
 })
 
 test('rate-limited upstream failures surface as HTTP 429', async () => {
