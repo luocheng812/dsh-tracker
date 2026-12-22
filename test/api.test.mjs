@@ -553,3 +553,58 @@ test('allowRepos limits fork-branch deletion at the route layer', async () => {
   assert.match(json.value.warning, /allowRepos/)
   assert.ok(!calls.some((c) => c.startsWith('DELETE ')))
 })
+
+test('installRoutes registers all routes through the DSH connection and disposes them via effects', async () => {
+  const { installRoutes } = await import('../lib/routes.js')
+  const registered = []
+  const effects = []
+  const ctx = {
+    get(name) {
+      if (name !== 'connection') return null
+      return {
+        fetch: {
+          register(route) {
+            registered.push(route)
+            return () => {
+              const i = registered.indexOf(route)
+              if (i >= 0) registered.splice(i, 1)
+            }
+          }
+        }
+      }
+    },
+    effect(fn, label) {
+      const dispose = fn()
+      effects.push({ label, dispose })
+      return dispose
+    }
+  }
+  const disposers = installRoutes(ctx, {}, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
+  assert.equal(registered.length, 21)
+  assert.equal(disposers.length, 21)
+  assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/status'))
+  assert.ok(effects.some((e) => /dsh-project-hub:/.test(e.label)))
+  for (const d of disposers) if (typeof d === 'function') d()
+  assert.equal(registered.length, 0)
+})
+
+test('create/update routes reject missing titles with invalid before calling upstream', async () => {
+  let upstream = 0
+  const route = routesWith(
+    async () => {
+      upstream++
+      return new Response(JSON.stringify({ number: 1, state: 'open', title: 'T', labels: [], milestone: null }), { status: 201 })
+    },
+    { writeEnabled: true }
+  )
+  const post = (path, body) =>
+    route(path).fetch(new Request('http://x/api/dsh-project-hub/' + path, { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', ...body }) }))
+  const noTitle = await post('issue/create', { body: 'x' })
+  assert.equal(noTitle.status, 400)
+  assert.equal((await noTitle.json()).error.code, 'invalid')
+  const blank = await post('milestone/create', { title: '   ' })
+  assert.equal(blank.status, 400)
+  const emptyUpdate = await post('milestone/update', { number: 3, patch: { title: '' } })
+  assert.equal(emptyUpdate.status, 400)
+  assert.equal(upstream, 0)
+})

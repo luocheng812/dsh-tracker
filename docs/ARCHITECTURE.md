@@ -26,11 +26,11 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 ## 请求与状态
 
 - 所有列表（Issue/PR）都带 `page`；路由把 `page`/`limit` 传给适配器，统一返回 `{ items, page: { nextPage, total } }`。UI 使用 `limit=25` 与上一页/下一页；评论使用 `limit=30` 与“加载更多评论”。GitHub Search API 提供 `total_count`，据此计算 `nextPage`；其他列表以“本页已满”推断下一页。
-- `GET /status` 返回 `{ accounts, problems, policy: { writeEnabled, allowRepos }, capabilities }`。`capabilities` 由适配器导出的 `CAPABILITIES` 派生（`lib/platforms/registry.js`），只列出实际实现的方法；没有单独的静态矩阵可漂移。
-- 写路由统一先 `assertWriteAllowed(platform, project)`：`writeEnabled !== true` 或 `allowRepos` 非空且不包含该 `owner/repo` 时返回 `forbidden`，不触碰上游。
+- `GET /status` 返回 `{ accounts, problems, policy: { writeEnabled, allowRepos }, capabilities }`。`capabilities` 由适配器导出的 `CAPABILITIES` 派生（`lib/platforms/registry.js`），只列出实际实现的方法；没有单独的静态矩阵可漂移。分页：GitHub Search（有 `total`）用 `total_count`；GitHub 普通 issues 列表混入 PR，用**过滤前**的原始页长度判断有无下一页；其他平台以过滤后 items 是否满页判断；`pageOf` 的 `hasMore` 参数支持这种覆盖。错误码映射：`rate_limited` → HTTP 429。
+- 写路由统一先 `assertWriteAllowed(platform, project)`：`writeEnabled !== true` 或 `allowRepos` 非空且不包含该 `owner/repo` 时返回 `forbidden`，不触碰上游；写路由还拒绝 `Sec-Fetch-Site: cross-site`（403），并校验 issue/milestone 的标题非空（400 `invalid`）。GitHub 合并后删除源分支时，如果 PR 的 head 仓库（可能是 fork）不在 `allowRepos` 内则**不删除该分支**（返回 `warning` + `branchDeleted:false`）。
 - PR 状态在适配器层也做校验：只有 open 可评审/合并/关闭；只有 closed 且未合并可重新打开；merged 只能评论。`mergePull` 必须带 `expectedHeadSha`，先 GET PR 比对 `head.sha`；缺失或不一致返回 `conflict`，不调用 merge 端点。
 - GitHub 关键字搜索走 `/search/issues`（`repo:`、`is:issue`、状态/标签等限定）；无关键字时走 `/repos/{owner}/{repo}/issues` 且不发送 REST 不支持的 `q`。Gitee 走 issues 接口的 `q` 参数。
-- diff：GitHub 通过统一 `createHttp` 的 `rawText` 模式请求 `Accept: application/vnd.github.v3.diff`（带超时、错误分类、脱敏与 GET 重试）；Gitee 读取一次 `/pulls/{n}/files?per_page=100`，按条目重建 `diff --git`/rename/new/deleted/binary 标记，满 100 条时标记 `truncated: true`。
+- diff：GitHub 通过统一 `createHttp` 的 `rawText` 模式请求 `Accept: application/vnd.github.v3.diff`（带超时、错误分类、脱敏与 GET 重试）；Gitee 读取一次 `/pulls/{n}/files?per_page=100`（该接口无 `page` 参数、实测分页不生效），按条目重建统一 diff（`diff --git`、rename/new/deleted、`---`/`+++`、binary/too-large 标记），满 100 条时标记 `truncated: true`（保守阈值）。
 - 合并后删除源分支：GitHub 在合并成功后单独 `DELETE /git/refs/heads/{head.ref}`（使用 PR detail 里的真实 head ref/仓库），失败时返回 `warning` 与 `branchDeleted: false`；Gitee 将 `prune_source_branch` 随合并请求提交，`branchDeleted: null` 表示未单独确认。
 - 评论列表：GitHub 的 issue 与 PR 对话评论都在 `/issues/{n}/comments`；Gitee 分别是 `/issues/{number}/comments` 与 `/pulls/{number}/comments`。
 - 写操作（POST/PUT/PATCH/DELETE）从不重试；GET 对 429/5xx/网络错误最多重试 2 次（指数退避 + 20 秒单次超时）。
