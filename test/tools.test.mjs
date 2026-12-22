@@ -88,6 +88,17 @@ test('status reports connected accounts and read-only policy', async () => {
   assert.match(out, /写操作: 关闭（只读）/)
 })
 
+test('status with writes on reports writable policy and allowRepos', async () => {
+  const out = await runProjectHub(
+    { action: 'status' },
+    {},
+    { ctx: { get: () => null }, config: { writeEnabled: true, allowRepos: [], dryRun: false }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
+  )
+  assert.match(out, /写操作: 已开启/)
+  assert.match(out, /allowRepos: 不限/)
+  assert.match(out, /DSH 设置/)
+})
+
 test('projects lists visible repositories and filters by platform', async () => {
   const out = await run({ action: 'projects' })
   assert.match(out, /alice\/demo/)
