@@ -167,7 +167,7 @@ test('GET /local and /local/repo serve read-only repo data and reject unknown di
   try {
     const repo = makeRepo(root, 'route-repo', { dirty: true })
     clearScanCache()
-    const routes = createRoutes({ ctx: { get: () => null }, config: { localRoots: [root] }, loadAccounts: async () => [] }).routes
+    const routes = createRoutes({ ctx: { get: () => null }, config: { localRoots: [root], stateDir: path.join(root, 'state') }, loadAccounts: async () => [] }).routes
     const list = routes.find((r) => r.path === '/api/dsh-project-hub/local')
     const one = routes.find((r) => r.path === '/api/dsh-project-hub/local/repo')
     assert.ok(list && list.methods.includes('GET'))
@@ -204,7 +204,7 @@ test('localRoots is editable through the settings route and validated', async ()
       get: (name) => (name === 'configEditor' ? editor : null),
       fiber: { entry: { id: 'dsh-project-hub' } }
     }
-    const routes = createRoutes({ ctx, config: {}, loadAccounts: async () => [] }).routes
+    const routes = createRoutes({ ctx, config: { stateDir: path.join(root, 'state') }, loadAccounts: async () => [] }).routes
     const route = routes.find((r) => r.path.endsWith('/settings'))
     const res = await route.fetch(
       new Request('http://x/api/dsh-project-hub/settings', {
