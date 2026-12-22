@@ -614,6 +614,9 @@ test('create/update routes reject missing titles with invalid before calling ups
   assert.equal(blank.status, 400)
   const emptyUpdate = await post('milestone/update', { number: 3, patch: { title: '' } })
   assert.equal(emptyUpdate.status, 400)
+  const emptyIssueTitle = await post('issue/update', { number: 3, patch: { title: '   ' } })
+  assert.equal(emptyIssueTitle.status, 400)
+  assert.equal((await emptyIssueTitle.json()).error.code, 'invalid')
   assert.equal(upstream, 0)
 })
 
