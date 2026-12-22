@@ -199,7 +199,7 @@
     'local.dirty': '未提交',
     'local.ahead': '未推送',
     'local.behind': '落后',
-    'local.readonly': '本地 git 状态只做只读扫描，不会改动你的工作区；远端 Issue / PR 的写权限见「写策略」（对应 writeEnabled）。',
+    'local.readonly': '本地 git 只扫描状态，不会 commit / push 或改动你的工作区。远端 Issue / PR 的写入由「可写策略」控制（当前状态见远端页签顶部）。',
     'local.scope': '扫描范围',
     'local.unknownChange': '改动',
   }
@@ -401,7 +401,7 @@
     'local.dirty': 'Uncommitted',
     'local.ahead': 'Unpushed',
     'local.behind': 'Behind',
-    'local.readonly': 'Local git state is a read-only scan (it never changes your working tree); remote Issue / PR writes follow the write policy (writeEnabled).',
+    'local.readonly': 'Local git is scanned for status only — no commit, push or working-tree changes. Remote Issue / PR writes are governed by the write policy (see the top of the Remote tab for the current state).',
     'local.scope': 'Scan scope',
     'local.unknownChange': 'change',
     'settings.localRoots': 'Local scan roots (localRoots)',

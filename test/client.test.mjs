@@ -547,7 +547,7 @@ test('local-first My projects view: real git state, attention-filtered, read-onl
     assert.match(text, /未提交 1/)
     assert.match(text, /README\.md/)
     assert.match(text, /fix: something/)
-    assert.match(text, /只读/)
+    assert.match(text, /不会 commit \/ push/)
     // clean repo is hidden by the default attention filter and appears under all
     assert.equal(text.includes('clean-one'), false)
     await ui.clickButton('全部 2')
