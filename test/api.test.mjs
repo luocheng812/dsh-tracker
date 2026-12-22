@@ -673,3 +673,48 @@ test('a plain 403 permission error stays forbidden and is not retried', async ()
   )
   assert.equal(calls, 1)
 })
+
+test('non-integer / path-like issue numbers are rejected before any upstream call (allowRepos cannot be bypassed)', async () => {
+  let calls = 0
+  const fetchImpl = async () => {
+    calls++
+    return new Response('{}', { status: 200 })
+  }
+  const { routes } = createRoutes({
+    ctx: {},
+    config: { writeEnabled: true, allowRepos: ['allowed/repo'] },
+    loadAccounts: async () => [{ platform: 'github', token: 't' }],
+    fetchImpl
+  })
+  const evil = '1/../../../../repos/victim/repo/issues/9'
+  const issue = routes.find((r) => r.path.endsWith('/issue'))
+  const commented = routes.find((r) => r.path.endsWith('/issue/comment'))
+  for (const [route, init] of [
+    [issue, { method: 'GET' }],
+    [commented, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ platform: 'github', project: 'allowed/repo', number: evil, body: 'x' }) }]
+  ]) {
+    const u = new URL('http://x/api/dsh-project-hub/issue/comment')
+    u.searchParams.set('platform', 'github')
+    u.searchParams.set('project', 'allowed/repo')
+    u.searchParams.set('number', evil)
+    const req = route === issue ? new Request(u) : new Request('http://x/api/dsh-project-hub/issue/comment', init)
+    const res = await route.fetch(req)
+    assert.equal(res.status, 400)
+    const json = await res.json()
+    assert.equal(json.error.code, 'invalid')
+  }
+  assert.equal(calls, 0, 'invalid numbers must be rejected before calling upstream')
+})
+
+test('issue detail rejects unsafe ids (path separators, dots, whitespace)', async () => {
+  const { routes } = createRoutes({ ctx: {}, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }] })
+  const issue = routes.find((r) => r.path.endsWith('/issue'))
+  for (const bad of ['', '1.5', '1/../2', '..', '1%2F2', 'a b']) {
+    const u = new URL('http://x/api/dsh-project-hub/issue')
+    u.searchParams.set('platform', 'github')
+    u.searchParams.set('project', 'a/b')
+    u.searchParams.set('number', bad)
+    const res = await issue.fetch(new Request(u))
+    assert.equal(res.status, 400, 'expected 400 for ' + bad)
+  }
+})
