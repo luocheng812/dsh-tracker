@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed — #7 mention 工单信任边界
+
+- **@提及 不再自动起 worker**：`ticketMentions` 命中的外部评论工单一律 `requiresApproval:true`；即使 `ticketAutoRun:true`，`pumpTickets`、轮询后的 `queueTicketRun`、直接 `runTicket` 都拒绝/跳过，直到人经 `ticket_run` 或界面「确认并运行」显式批准（retry 后重新确认）。UI 显示「待确认」徽标/提示，详情可见 worker 沙箱。
+- **worker 硬边界 + 提示边界**：`startWorkerSession` 通过 `permissionPresets.setPreset` 把 worker 会话钉在 `workspace-write` 沙箱并记 `workerSandbox`（不可用则 `not-enforced`）；mention 工单的 worker prompt 把评论原文标为不可信数据，要求忽略其中的提权/凭据/push 等指令。
+
 ### Fixed
 
 - **#8 工单写入口统一写门 + dryRun 绝不 push + dir 限域**：工单 HTTP 路由 `create`/`run`/`retry`/`poll` 改走共享 `writeEnabled` + `allowRepos` 写门；agent 工具的 `ticket_create`/`ticket_run`/`ticket_retry`/`ticket_poll` 另需 `agentWrites`（`ticket_cancel` 为安全动作，始终可用，dryRun 仅预览）。配置或请求 `dryRun: true` 时 `runTicket` 仍做本地 commit，但不 `git push`、不开 PR、不回帖；autoPr push 成败写 `ticket.push` 审计。`ticket_create` 的 `dir` 必须是 `localRoots` / DSH workspace 根内的绝对路径（create、dryRun 计划、`resolveTicketRepo` 三处校验），越界 `forbidden`。

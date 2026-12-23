@@ -128,7 +128,7 @@
             items.map(function (item) {
               return h('button', { key: item.id, type: 'button', className: 'dtr-repo' + (selected === item.id ? ' active' : ''), 'aria-pressed': selected === item.id, onClick: function () { setSelected(item.id) } },
                 h('div', { className: 'name' }, item.title),
-                h('div', { className: 'meta' }, h('span', { className: 'dtr-badge' }, t('tickets.state.' + item.state)), h('span', null, item.platform + ':' + item.project + (item.number ? ' #' + item.number : '')), h('span', null, t('tickets.trigger.' + item.trigger))))
+                h('div', { className: 'meta' }, h('span', { className: 'dtr-badge' }, t('tickets.state.' + item.state)), item.state === 'queued' && item.requiresApproval && item.approved !== true ? h('span', { className: 'dtr-badge' }, t('tickets.approval.badge')) : null, h('span', null, item.platform + ':' + item.project + (item.number ? ' #' + item.number : '')), h('span', null, t('tickets.trigger.' + item.trigger))))
             }))),
         h('div', { className: 'dtr-card dtr-main' },
           h('div', { className: 'dtr-tabs', role: 'tablist', style: { marginBottom: '12px' } }, h('button', { type: 'button', className: 'dtr-tab active' }, t('tickets.new'))),
@@ -147,7 +147,8 @@
         detail ? h('div', null,
           h('div', { className: 'dtr-detail-head' }, h('h3', null, detail.id), h('span', { className: 'dtr-badge' }, t('tickets.state.' + detail.state))),
           h('p', { className: 'dtr-note' }, detail.platform + ':' + detail.project + (detail.number ? ' #' + detail.number : '') + ' · ' + detail.title),
-          detail.state === 'queued' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { act('ticket/run', detail.id) } }, t('tickets.run')), h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel'))) : null,
+          detail.state === 'queued' && detail.requiresApproval && detail.approved !== true ? h('div', { className: 'dtr-note', role: 'status' }, t('tickets.approval.pending')) : null,
+          detail.state === 'queued' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { act('ticket/run', detail.id) } }, detail.requiresApproval && detail.approved !== true ? t('tickets.run.confirm') : t('tickets.run')), h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel'))) : null,
           detail.state === 'running' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel')), h('span', { className: 'dtr-set-hint' }, t('tickets.run.hint'))) : null,
           detail.state === 'failed' || detail.state === 'cancelled' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { act('ticket/retry', detail.id) } }, t('tickets.retry'))) : null,
           detail.error ? h('div', { className: 'dtr-error', role: 'alert' }, detail.error) : null,
@@ -159,7 +160,8 @@
             detail.worktree && detail.worktree.path ? h('div', null, t('tickets.detail.worktree') + ': ' + detail.worktree.path) : null,
             detail.prNumber ? h('div', null, t('tickets.detail.pr') + ': #' + detail.prNumber + ' ' + (detail.prUrl || '')) : null,
             detail.commits != null ? h('div', null, t('tickets.detail.commits') + ': ' + detail.commits) : null,
-            detail.attempts != null ? h('div', null, t('tickets.detail.attempts') + ': ' + detail.attempts) : null),
+            detail.attempts != null ? h('div', null, t('tickets.detail.attempts') + ': ' + detail.attempts) : null,
+            detail.workerSandbox ? h('div', null, t('tickets.detail.sandbox') + ': ' + detail.workerSandbox) : null),
           detail.history && detail.history.length ? h('div', null, h('h4', null, t('tickets.detail.history')), h('ul', { className: 'dtr-commits' }, detail.history.slice(-20).map(function (entry, index) { return h('li', { key: index }, h('span', { className: 'dtr-commit-subject' }, '[' + entry.state + '] ' + entry.note), h('span', { className: 'dtr-commit-meta' }, String(entry.at).slice(0, 19).replace('T', ' '))) }))) : null
         ) : h(Empty, { loading: true }, t('loading'))
       ) : h('div', { className: 'dtr-card', style: { marginTop: '12px' } }, h(Empty, { icon: 'inbox' }, t('tickets.select')))
