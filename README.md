@@ -168,7 +168,7 @@
 - **`dryRun`**：`ticket_create` 带 `dryRun: true` 时只校验并返回计划（`dryRun: true, executed: false, plan`），**不写 `tickets.json`、不排队、不会被执行**；去掉 `dryRun` 才会真正建单。
 - **界面**：顶部新增「工单」页签（队列 + 状态筛选、新建/创建并运行、详情：总结/历史/会话/分支/PR、运行/取消/重试/扫描触发）；设置页新增「工单引擎」分组。
 - **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create`、`POST /ticket/run`、`POST /ticket/cancel`、`POST /ticket/retry`、`POST /ticket/poll`（全部要求 `ticketsEnabled`，写入仍受 `writeEnabled` / `allowRepos`）。
-- **验证状态**：真实 DSH `sessionController.create → resolveAgent → prompt → turn/end` 的完整 worker 闭环（真实会话 + 真实 draft PR）**尚未在真机跑过一张工单**；目前只在单测里用假 sessionController + 本地 bare remote 验证，`ticketAutoPr` 的真机 push/PR 也未验证。开发机 state 目录里的 `local/smoke` 记录来自本地临时仓库的快速验证，不代表真实平台闭环已通过。
+- **验证状态**：真实 DSH worker 闭环已真机跑通一张工单（2026-12-24，`tkt-my0dda21-cc713521`）：真实 `sessionController.create → resolveAgent → prompt → turn/end` 启动独立 worker 会话，在专属 git worktree 中修改 `docs/ARCHITECTURE.md`（+11 行），引擎自动 `git add -A && commit`（提交 `52f8b41`）并把结果回帖到真实 issue #1；工单从 `queued` 走到 `done`、耗时约 103 秒。**仍未验证**：`ticketAutoPr: true` 的真机 push/draft PR（本次该项关闭）、真实平台 `cancel`/超时路径、Gitee 工单。单测仍用假 controller + 本地 bare remote 覆盖这些分支。
 
 ## 配置怎么写、写在哪
 
@@ -302,7 +302,7 @@
 - **Gitee Milestone**：新建和编辑都要求截止日期（表单会做必填校验）。
 - **验证范围**：GitHub 只读路径做过真实环境冒烟（`scripts/smoke-github.mjs`、`scripts/smoke-routes.mjs`），覆盖仓库、Issue/Milestone/PR 列表、Issue 搜索、Issue/PR 评论列表、PR diff 与 `/status` 能力矩阵。写操作方面，`CHANGELOG.md`（0.2.2）记录过一次真实 GitHub 建单：对 `luocheng812/dsh-panorama` 建了 13 个 Issue，并用同一 idempotencyKey 重放验证不重复（开发机 `audit.jsonl` 里 `issue.create ok` 记录可佐证）。其余写操作（编辑、评论、评审、合并、关闭/重开、新建 PR、行内评论、Milestone 写操作）**未在真实环境验证**，只有 mock fetch 单测 + jsdom UI 测试。界面截图由 `scripts/preview-ui.mjs` 生成，未在重启后的真实 DSH 面板里逐步走查。
 - **Gitee 真实环境**：没有可用 Gitee 令牌，因此 Gitee 的认证读与全部写操作**未在真实环境验证**，只有 mock 单测；`scripts/smoke-gitee-public.mjs` 只是面向公共仓库的访客只读脚本。Gitee 令牌需用户自备。
-- **M2 自动化范围**：工单引擎已实现（`ticketsEnabled` 默认关闭）：可手动或按标签/@提及触发扫描入队、独立 worker 会话 + git worktree、结束后由引擎 commit 并可选开草稿 PR / 回帖。**不自动合并**，`ticketAutoPr` 只 push `ticket/<id>` 分支并开 draft PR。真实 DSH `sessionController` worker 闭环与真实 push/PR 仍未在真机验证，见上文「工单引擎」的验证状态。
+- **M2 自动化范围**：工单引擎已实现（`ticketsEnabled` 默认关闭）：可手动或按标签/@提及触发扫描入队、独立 worker 会话 + git worktree、结束后由引擎 commit 并可选开草稿 PR / 回帖。**不自动合并**，`ticketAutoPr` 只 push `ticket/<id>` 分支并开 draft PR。真实 DSH `sessionController` worker 闭环已真机验证一张（见「工单引擎」的验证状态）；真实 push/draft PR 仍未验证。
 - **配置生效**：改 Host 配置（profile 的 `cordis.patch.yml`）后需重启 DSH；live 进程不热更新。
 
 ## 安全边界

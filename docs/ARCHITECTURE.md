@@ -94,7 +94,7 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **重启恢复 + 排队泵**：`apply` 在 `ticketsEnabled` 时注册 15s `ctx.effect` ticker；启动即 `recoverTickets`（把不属于本进程 `activeWorkers` / `scheduledIds` 的 `running` 标 failed，`history` 记 `interrupted by DSH restart/reload`，可 `ticket_retry`）；`pumpTickets` 只在 `ticketAutoRun:true` 时把最老的 queued 交给 `queueTicketRun`（串行、`scheduledIds` 去重）；`seen` 用 `pruneSeen` 裁剪到 2000。
 - **UI**：`src/03b-tickets.js` 的 `TicketsView`（modebar「工单」），zh/en i18n（`tickets.*` / `mode.tickets` / `ticket.settings.*`）。
 - **测试**：`test/tickets.test.mjs`（13：策略默认关 / 创建校验去重列表 / 真 git worktree worker 成功链路含本地 bare remote push + draft PR + 评论 / 缺 checkout failed / cancel+retry / lastAssistantText / poll 标签+提及+seen+跳过自己 / 路由 + 禁用）、`tools.test.mjs`（+2）、`client.test.mjs`（+2）、`settings-ui.test.mjs` 及 route count 29→36 更新；全量 **168 tests pass**。
-- **未实测**：真实 `sessionController` worker 闭环与真实草稿 PR/push 未在真机演练；单测用假 controller + 本地 bare remote。
+- **已验证（2026-12-24）**：真实 `sessionController` worker 闭环跑通一张真机工单（`tkt-my0dda21-cc713521`：真实会话 → worktree 修改 → 引擎自动 commit `52f8b41` → 真实 issue #1 回帖，`queued→done` 约 103 秒）。**仍未实测**：真实草稿 PR/push（`ticketAutoPr` 真机）、真实 cancel/超时、Gitee 工单；单测仍用假 controller + 本地 bare remote 覆盖这些分支。
 
 ## M2 工单引擎模块拆分（`lib/ticket-*.js`）
 
