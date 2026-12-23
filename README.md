@@ -116,6 +116,31 @@
 - 完全**只读**：只调用 adapter 的 list/get 方法，不会新建/修改任何东西；也遵守 `allowHosts`（被拒绝的账号不会进入 registry）。
 - 工具用的账号与 UI 完全同源：DSH 凭据库 → 环境变量 →（仅 GitHub）gh CLI。无需另配 key。
 
+## 配置怎么写、写在哪
+
+这个插件的配置是 **DSH profile 的 cordis.patch.yml 里的一条插件行**，不是插件目录里的独立配置文件：
+
+```yaml
+# C:\Users\Administrator\.dsh\profiles\desktop\cordis.patch.yml  （本机实际位置）
+- id: dsh-project-hub
+  name: dsh-project-hub
+  config:
+    writeEnabled: true
+    dryRun: false
+    allowRepos: []
+    allowHosts: []
+    localRoots: [D:/Projects, D:/Projects/work, D:/Projects/dsh-plugins, D:/Obsidian]
+```
+
+**当前本机的值**（2026-12-23 01:16 写入，行 529–541）：`writeEnabled: true`、`dryRun: false`、`allowRepos: []`（全部可写）、`allowHosts: []`、`localRoots` 4 条。
+
+**改它的两个入口（同一页）**：
+
+1. 侧栏「插件」→ 已安装插件 **项目看板 / Project board** → 行内 **「配置 dsh-project-hub」**（0.3.2 起）；
+2. **设置**（侧栏底部，或 Ctrl+, / Web 的 Ctrl+Alt+,）→ 左侧导航「项目看板」。
+
+页面里可改：`writeEnabled`、`dryRun`、`allowRepos`、`allowHosts`、`localRoots`、GitHub/Gitee 的 `enabled`/`tokenRef`/`apiBase`/`ghCommand`；令牌走 DSH 凭据库（`PROJECT_HUB_GITHUB_TOKEN`/`PROJECT_HUB_GITEE_TOKEN`），不写进 yaml。`stateDir` 只能用环境变量 `PROJECT_HUB_STATE_DIR` 或 config 里的 `stateDir`。
+
 ## 配置
 
 在 `desktop` profile 的 `cordis.patch.yml`（顶层是一个 patch 数组）里覆盖本插件行：
