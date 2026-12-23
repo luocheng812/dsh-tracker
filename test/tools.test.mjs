@@ -412,10 +412,12 @@ test('ticket_create with run=true queues a background worker and ticket shows th
   const id = /ticketId: (tkt-[^\s]+)/.exec(created)[1]
   // wait for background run to settle
   let ticket = null
-  for (let i = 0; i < 40; i++) {
+  // The background runner first calls resolveTicketRepo → scanRepos, which can take several
+  // seconds on a busy machine. Wait for the ticket to settle instead of assuming a fixed delay.
+  for (let i = 0; i < 400; i++) {
     await new Promise((r) => setTimeout(r, 100))
     ticket = JSON.parse(fs.readFileSync(state + '/tickets.json', 'utf8')).tickets.find((t) => t.id === id)
-    if (ticket && ticket.state === 'failed') break
+    if (ticket && (ticket.state === 'failed' || ticket.state === 'done')) break
   }
   assert.equal(ticket.state, 'failed')
   assert.match(ticket.error, /no local checkout/)
