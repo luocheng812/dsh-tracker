@@ -455,6 +455,42 @@ test('a cancel arriving during PR creation is not overwritten by done: ticket st
   }
 })
 
+test('retryTicket clears results of the previous run so a re-queued ticket shows no stale summary/PR/session', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-retry-clean'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true }
+  const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Retry clean' })
+  // Simulate a previous failed attempt that had recorded some results.
+  const file = path.join(state, 'tickets.json')
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+  Object.assign(data.tickets[0], {
+    state: 'failed',
+    error: 'boom',
+    startedAt: '2026-12-23T00:00:00.000Z',
+    finishedAt: '2026-12-23T00:01:00.000Z',
+    sessionId: 'session-old',
+    summary: 'old summary',
+    changes: true,
+    commits: 2,
+    diffStat: 'a | 1 +',
+    prNumber: 9,
+    prUrl: 'https://github.com/alice/demo/pull/9',
+    commentUrl: 'https://github.com/alice/demo/issues/1#issuecomment-1',
+    warning: 'old warning',
+    worktree: { path: 'old', branch: 'ticket/old' }
+  })
+  fs.writeFileSync(file, JSON.stringify(data))
+  const retried = await retryTicket(ctx, config, ticket.id)
+  assert.equal(retried.state, 'queued')
+  assert.equal(retried.error, null)
+  for (const key of ['finishedAt', 'cancelledAt', 'sessionId', 'summary', 'changes', 'diffStat', 'prNumber', 'prUrl', 'commentUrl', 'warning', 'worktree']) {
+    assert.equal(retried[key], null, key + ' must be cleared on retry')
+  }
+  assert.equal(retried.commits, 0)
+  assert.ok(Array.isArray(retried.history) && retried.history.length >= 2)
+})
+
 test('queueTicketRun reports scheduling acceptance and records an early runner failure on the still-queued ticket', async () => {
   const state = process.env.TRACKER_STATE_DIR + '-queue-early-fail'
   fs.rmSync(state, { recursive: true, force: true })
