@@ -7,7 +7,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 process.env.PROJECT_HUB_STATE_DIR = path.join(os.tmpdir(), 'dsh-project-hub-tickets-' + process.pid)
-const { createTicket, listTickets, runTicket, cancelTicket, retryTicket, ticketPolicy, lastAssistantText, triggerKeyOf, pollTicketRepo } = await import('../lib/tickets.js')
+const { createTicket, listTickets, runTicket, cancelTicket, retryTicket, ticketPolicy, lastAssistantText, triggerKeyOf, pollTicketRepo, recoverTickets, pumpTickets, pruneSeen } =
+  await import('../lib/tickets.js')
 const { clearScanCache } = await import('../lib/localgit.js')
 
 function git(dir, args) {
@@ -329,4 +330,59 @@ test('a worker turn that ends with error/aborted is a failed ticket, not done, a
     fs.rmSync(root, { recursive: true, force: true })
     fs.rmSync(state, { recursive: true, force: true })
   }
+})
+
+test('recoverTickets marks stale running tickets failed with a clear error, returns empty when disabled', async () => {
+  const state = process.env.PROJECT_HUB_STATE_DIR + '-recover'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, ticketAutoRun: true }
+  assert.deepEqual(await recoverTickets(ctx, { ticketsEnabled: false }), { recovered: [] })
+  const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Was running' })
+  // simulate a previous process that died mid-run
+  const file = state + '/tickets.json'
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+  data.tickets[0].state = 'running'
+  data.tickets[0].sessionId = 'session-old'
+  fs.writeFileSync(file, JSON.stringify(data))
+  const out = await recoverTickets(ctx, config)
+  assert.deepEqual(out.recovered, [ticket.id])
+  const after = (await listTickets(ctx, config, {})).items[0]
+  assert.equal(after.state, 'failed')
+  assert.match(after.error, /interrupted by DSH restart\/reload/)
+  assert.match(after.history.at(-1).note, /interrupted/)
+  assert.deepEqual((await recoverTickets(ctx, config)).recovered, [])
+})
+
+test('pumpTickets only runs when ticketAutoRun is on, takes the oldest queued ticket, and starts it once', async () => {
+  const state = process.env.PROJECT_HUB_STATE_DIR + '-pump'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const off = await createTicket(ctx, { ticketsEnabled: true }, { platform: 'github', project: 'alice/demo', title: 'Queued off' })
+  assert.deepEqual(await pumpTickets(ctx, { ticketsEnabled: true }), { started: [] })
+  assert.equal(off.ticket.state, 'queued')
+  // With ticketAutoRun on but no sessionController the queued ticket will fail; it must still be
+  // picked as the oldest queued one, exactly once while it is scheduled.
+  const config = { ticketsEnabled: true, ticketAutoRun: true }
+  const res = await pumpTickets(ctx, config)
+  assert.deepEqual(res.started, [off.ticket.id])
+  const again = await pumpTickets(ctx, config)
+  assert.deepEqual(again.started, [])
+  // wait for the background run to settle as failed (no sessionController in this fake ctx)
+  let settled = null
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 100))
+    settled = (await listTickets(ctx, config, {})).items.find((t) => t.id === off.ticket.id)
+    if (settled.state !== 'queued' && settled.state !== 'running') break
+  }
+  assert.equal(settled.state, 'failed')
+  assert.match(settled.error, /no local checkout|sessionController/)
+})
+
+test('pruneSeen bounds the dedupe map to the newest entries', () => {
+  const seen = {}
+  for (let i = 0; i < 5; i++) seen['k' + i] = '2026-12-23T00:00:0' + i + '.000Z'
+  const pruned = pruneSeen(seen, 2)
+  assert.deepEqual(Object.keys(pruned).sort(), ['k3', 'k4'])
+  assert.equal(pruneSeen(seen, 10), seen)
 })

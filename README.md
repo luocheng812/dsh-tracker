@@ -162,6 +162,7 @@
 - **不自动合并**：自动 PR 永远 `draft: true`；不 push 到主分支（只 push `ticket/<id>`）。worker 被提示「不要自己 commit/push」，提交与回帖由引擎在 worker 结束后统一做，幂等键 `ticket-pr:<id>` / `ticket-result:<id>`，受 `writeEnabled` / `allowRepos` 约束，审计归因 `ticket:<id>`。
 - **触发扫描**：`ticket_poll` 按 `ticketRepos` 扫描（`owner/repo` 或 `github:owner/repo`）：open issue 带 `ticketLabels` 任一标签 → 入队；issue 评论命中 `ticketMentions` 任一文本（大小写不敏感，跳过自己发的评论）→ 入队。`seen` 持久化，同一标签/评论只触发一次。当 `ticketsEnabled && ticketRepos 非空` 时 `apply` 每 60s 自动轮询；`ticketAutoRun: true` 时新入队的工单立刻起 worker（否则只排队，等 `ticket_run` / 界面「运行」）。
 - **超时**：`ticketTimeoutSec`（30–3600，默认 1200）；超时取消该 worker 并把工单标 `failed`。`ticket_cancel` 可取消 queued/running；`ticket_retry` 只接受 failed/cancelled/skipped。
+- **重启恢复 / 排队泵**：DSH reload 或进程重启后，上个进程遗留的 `running` 工单会被标成 `failed`（错误文本 `interrupted by DSH restart/reload…`，用 `ticket_retry` 重跑）；`ticketAutoRun: true` 时 `apply` 的 15s ticker 按创建时间 FIFO 自动消费 queued 工单（默认 false 仍只等 `ticket_run`/界面「运行」）。`seen` 去重表裁剪到最新 2000 条。
 - **界面**：顶部新增「工单」页签（队列 + 状态筛选、新建/创建并运行、详情：总结/历史/会话/分支/PR、运行/取消/重试/扫描触发）；设置页新增「工单引擎」分组。
 - **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create`、`POST /ticket/run`、`POST /ticket/cancel`、`POST /ticket/retry`、`POST /ticket/poll`（全部要求 `ticketsEnabled`，写入仍受 `writeEnabled` / `allowRepos`）。
 - **未验证**：真实 DSH `sessionController.create → resolveAgent → prompt → turn/end` 的完整 worker 闭环目前只在单测里用假 sessionController + 本地 bare remote 验证，**尚未在真机跑过一张工单**；`ticketAutoPr` 的真机 push/PR 也未验证。

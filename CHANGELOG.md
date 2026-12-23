@@ -4,6 +4,7 @@
 
 ### Added — M2 工单引擎 `ticketsEnabled`（持久队列 → 独立会话 + worktree → 结果回帖/草稿 PR）
 
+- **重启恢复 + 排队泵（同轮）**：`apply` 在 `ticketsEnabled` 时注册 15s ticker：启动时 `recoverTickets` 把上个进程遗留的 `running` 工单标 **failed**（`interrupted by DSH restart/reload…`，可 `ticket_retry`），不会永远卡住；`ticketAutoRun: true` 时 `pumpTickets` 按 `createdAt` FIFO 每 tick 起一张 queued 工单（默认 false 时 queued 仍等 `ticket_run`/界面运行）。`seen` 去重表按时间裁剪到最新 2000 条。
 - **修复（同轮）**：`ticketAutoPr` 的写入门控之前漏了 `allowRepos` → 现在 `writeEnabled` 且 `allowRepos` 允许该 repo 才 push/开 PR；`turn/end` 的 `reason.kind` 非 `completed`（error/aborted/…）之前会被当 done → 现在标 failed 且不 commit/不写回；`ticket_retry` 重跑时先删掉上次残留的 `ticket/<id>` 分支再建 worktree（之前 `git worktree add -b` 会因分支已存在而失败）。新增 1 个 `turn/end` error → failed → retry → done 测试。
 - **持久工单队列** `lib/tickets.js`：`tickets.json`（stateDir）保存 queued / running / done / failed / cancelled / skipped + 历史、worker 会话 id、worktree、PR、总结、错误；`triggerKey` 去重；超过 500 张裁剪。
 - **真 worker 会话**：`runTicket` 用 `ctx.get('sessionController').create({cwd, agentPreset})` 起独立 DSH 会话，`resolveAgent` → `controller.prompt(...)`，用 `session.readEvents` 等 `turn/end`；超时（`ticketTimeoutSec`，默认 1200s）取消 worker 并标 failed。**独立 git worktree**：`git worktree add -b ticket/<id> <stateDir>/worktrees/<id> <base>`，worker 只改 worktree；结束后引擎 `git add -A && commit`。
@@ -13,7 +14,7 @@
 - **7 条 HTTP 路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create|run|cancel|retry|poll`（统一错误格式 / 状态码；`ticket/create` 走 `assertTicketsEnabled`）。
 - **设置页「工单引擎」**：`ticketsEnabled`、`ticketAutoRun`、`ticketAutoPr`、`ticketLabels`、`ticketMentions`、`ticketRepos`、`ticketPreset`、`ticketTimeoutSec` 可写；`lib/settings.js` 解析校验同步。
 - **UI「工单」页签**：队列 + 状态筛选、新建（创建 / 创建并运行）、详情（总结、历史、会话、分支、PR）、运行/取消/重试/扫描触发；zh/en i18n。
-- **测试**：新增 `test/tickets.test.mjs`（9 个：策略、去重/列表、真 git worktree worker 成功链路含 draft PR/评论、缺 checkout 失败、cancel/retry、lastAssistantText、触发扫描去重、路由/禁用），tools/client/settings-ui 增补；全量 **165 tests pass**（含 settings.test 新增 ticket 字段校验 1 个、turn/end 非 completed → failed 1 个）。
+- **测试**：新增 `test/tickets.test.mjs`（9 个：策略、去重/列表、真 git worktree worker 成功链路含 draft PR/评论、缺 checkout 失败、cancel/retry、lastAssistantText、触发扫描去重、路由/禁用），tools/client/settings-ui 增补；全量 **168 tests pass**（含 settings.test 新增 ticket 字段校验 1 个、turn/end 非 completed → failed 1 个）。
 ### Added — agent write actions gated by `agentWrites` and shared with the UI routes
 
 - **`project_hub` 写 action**：`issue_create`、`issue_update`、`issue_comment`、`pull_create`、`pull_comment`、`pull_review_comment`、`pull_review`、`pull_merge`、`pull_close`、`milestone_create`、`milestone_update`、`milestone_delete`。参数与 UI 面板一致，另支持 `dryRun` 与 `idempotencyKey`。
