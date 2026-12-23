@@ -221,3 +221,57 @@ test('GET settings reports agentWrites and POST validates/saves it as a boolean'
   assert.equal(seen.length, 1)
   assert.equal(seen[0].agentWrites, false)
 })
+
+test('GET/POST settings expose ticket fields and validate ticketRepo/timeout input', async () => {
+  const seen = []
+  const editor = {
+    async edit(entry, change) {
+      seen.push(change({ writeEnabled: true }, {}))
+    }
+  }
+  const route = setup({
+    config: {
+      writeEnabled: true,
+      ticketsEnabled: true,
+      ticketAutoPr: true,
+      ticketAutoRun: true,
+      ticketLabels: ['dsh-fix'],
+      ticketMentions: ['@bot'],
+      ticketRepos: ['github:alice/demo'],
+      ticketPreset: 'standard',
+      ticketTimeoutSec: 600
+    },
+    editor
+  })
+  const got = await (await route.fetch(new Request(BASE))).json()
+  assert.equal(got.value.values.ticketsEnabled, true)
+  assert.equal(got.value.values.ticketAutoRun, true)
+  assert.equal(got.value.values.ticketTimeoutSec, 600)
+  assert.deepEqual(got.value.values.ticketRepos, ['github:alice/demo'])
+  const bad = await route.fetch(new Request(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticketTimeoutSec: 5 }) }))
+  assert.equal(bad.status, 400)
+  assert.match((await bad.json()).error.message, /ticketTimeoutSec/)
+  assert.equal(seen.length, 0)
+  const badRepo = await route.fetch(new Request(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticketRepos: ['not-a-repo'] }) }))
+  assert.equal(badRepo.status, 400)
+  const ok = await route.fetch(
+    new Request(BASE, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ticketsEnabled: true,
+        ticketAutoRun: false,
+        ticketAutoPr: false,
+        ticketLabels: ['dsh-fix', ' bug '],
+        ticketMentions: ['@bot'],
+        ticketRepos: ['github:alice/demo'],
+        ticketTimeoutSec: 900
+      })
+    })
+  )
+  assert.equal(ok.status, 200)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].ticketsEnabled, true)
+  assert.equal(seen[0].ticketTimeoutSec, 900)
+  assert.deepEqual(seen[0].ticketLabels, ['dsh-fix', 'bug'])
+})
