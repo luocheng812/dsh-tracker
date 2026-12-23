@@ -90,6 +90,11 @@ test('createTicket validates, dedupes by triggerKey, and lists newest first', as
   const config = { ticketsEnabled: true }
   await assert.rejects(() => createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: '  ' }), /title is required/)
   await assert.rejects(() => createTicket(ctx, config, { platform: 'nope', project: 'alice/demo', title: 't' }), /platform/)
+  // Same plain owner/repo rule as the HTTP routes: no slashes, backslashes, queries or dot segments.
+  for (const project of ['a\\..\\..\\victim/repo', 'alice/de?mo', '../x', 'alice/..', 'alice/demo/extra', 'alice demo/x']) {
+    await assert.rejects(() => createTicket(ctx, config, { platform: 'github', project, title: 't' }), /owner\/repo/, 'must reject ' + project)
+    await assert.rejects(() => createTicket(ctx, { ...config, ticketsEnabled: true }, { platform: 'github', project, title: 't', dryRun: true }), /owner\/repo/)
+  }
   const a = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Fix bug', instruction: 'details', number: 5 })
   assert.equal(a.replayed, false)
   assert.equal(a.ticket.state, 'queued')
@@ -527,4 +532,58 @@ test('queueTicketRun reports scheduling acceptance and records an early runner f
   assert.equal(current.state, 'failed', 'a runner that throws must not leave the ticket stuck in queued')
   assert.match(current.error, /ticket engine is disabled/)
   assert.match(current.history.at(-1).note, /ticket engine is disabled/)
+})
+
+test('ticket dryRun returns a plan only: no queue record, no auto-run, and run/retry refuse it', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-dryrun-plan'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, ticketAutoRun: true }
+  const plan = await createTicket(ctx, config, {
+    platform: 'github',
+    project: 'alice/demo',
+    title: 'Plan only',
+    instruction: 'do not run',
+    dryRun: true
+  })
+  assert.equal(plan.dryRun, true)
+  assert.equal(plan.executed, false)
+  assert.equal(plan.ticket, null)
+  assert.equal(plan.plan.title, 'Plan only')
+  assert.equal(plan.plan.willStartWorker, false)
+  // Nothing was persisted, so neither the queue pump nor the listing can see it.
+  assert.equal((await listTickets(ctx, config, {})).total, 0)
+  assert.equal(fs.existsSync(path.join(state, 'tickets.json')), false)
+  assert.deepEqual(await pumpTickets(ctx, config), { started: [] })
+  // runTicket/retryTicket reject a plan-only ticket id as not found.
+  await assert.rejects(
+    () => runTicket(ctx, config, 'tkt-nonexistent'),
+    (error) => error.code === 'not_found'
+  )
+  await assert.rejects(
+    () => retryTicket(ctx, config, 'tkt-nonexistent'),
+    (error) => error.code === 'not_found'
+  )
+})
+
+test('legacy queued dryRun tickets are skipped on recovery and never executed by the pump', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-dryrun-legacy'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, ticketAutoRun: true }
+  const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Legacy plan' })
+  const file = path.join(state, 'tickets.json')
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+  data.tickets[0].dryRun = true
+  fs.writeFileSync(file, JSON.stringify(data))
+  // Pump must not pick it up.
+  assert.deepEqual(await pumpTickets(ctx, config), { started: [] })
+  // Recovery marks the legacy plan skipped instead of leaving it runnable.
+  const rec = await recoverTickets(ctx, config)
+  assert.deepEqual(rec.recovered, [ticket.id])
+  const after = (await listTickets(ctx, config, {})).items[0]
+  assert.equal(after.state, 'skipped')
+  assert.equal(after.error, 'dry-run plan; never executed')
+  // It cannot be retried into a runnable state.
+  await assert.rejects(() => retryTicket(ctx, config, ticket.id), /dry-run tickets are plans only/)
 })

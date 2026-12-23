@@ -123,7 +123,7 @@ test('readRepoDetail lists commits, branches and unpushed commits', async () => 
   }
 })
 
-test('readRepoDetail reports +/- counts for staged-only modifications and merges staged+unstaged stat', async () => {
+test('readRepoDetail reports +/- counts for staged-only modifications as the net HEAD diff', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-detail-staged-'))
   try {
     const repo = makeRepo(root, 'staged-repo')
@@ -134,8 +134,19 @@ test('readRepoDetail reports +/- counts for staged-only modifications and merges
     assert.equal(det.numstat[0].file, 'README.md')
     assert.equal(det.numstat[0].add, 2)
     assert.equal(det.numstat[0].del, 1)
-    // Further unstaged edit on top of the staged change is added to the same file entry.
+    // A further unstaged edit on top of the staged change is still measured against HEAD:
+    // the two diffs describe overlapping hunks, so summing them would double-count.
     fs.writeFileSync(path.join(repo, 'README.md'), '# changed\nsecond line\nthird line\n')
+    det = await readRepoDetail(repo)
+    assert.equal(det.numstat.length, 1)
+    // Net vs HEAD: the old single line is deleted once, three lines are added. Summing
+    // cached (2/1) and unstaged (1/1) would wrongly report 3 deletions.
+    assert.equal(det.numstat[0].add, 3)
+    assert.equal(det.numstat[0].del, 1)
+    // Stage the new line, then edit the same staged line again without staging: the cached
+    // diff (3/1) and the unstaged diff (1/1) overlap; HEAD net is still 3/1, not 4/2.
+    git(repo, ['add', 'README.md'])
+    fs.writeFileSync(path.join(repo, 'README.md'), '# changed\nsecond line\nthird line v2\n')
     det = await readRepoDetail(repo)
     assert.equal(det.numstat.length, 1)
     assert.equal(det.numstat[0].add, 3)

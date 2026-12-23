@@ -420,3 +420,37 @@ test('ticket_create with run=true queues a background worker and ticket shows th
   assert.equal(ticket.state, 'failed')
   assert.match(ticket.error, /no local checkout/)
 })
+
+test('read tool actions reject path-like number values before any upstream call', async () => {
+  for (const action of ['issue', 'pull', 'pull_checks', 'pull_review_comments']) {
+    calls.length = 0
+    await assert.rejects(
+      () =>
+        runTracker(
+          { action, platform: 'github', project: 'alice/demo', number: '5/../../../../repos/victim/repo/issues/1' },
+          {},
+          { ctx: { get: () => null }, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
+        ),
+      (error) => error.code === 'invalid'
+    )
+    assert.equal(calls.length, 0, action + ' must not call upstream with a path-like number')
+  }
+  // Plain ids (GitHub numeric, Gitee alphanumeric) still work.
+  calls.length = 0
+  const out = await run({ action: 'issue', platform: 'github', project: 'alice/demo', number: '5' })
+  assert.match(out, /A bug/)
+})
+
+test('tool ticket_create with dryRun returns a plan and leaves the queue empty', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-tool-ticket-dryrun'
+  const fs = await import('node:fs')
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const out = await runTracker(
+    { action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'Plan only', run: true, dryRun: true },
+    {},
+    { ctx, config: { ticketsEnabled: true }, loadAccounts: async () => [], fetchImpl }
+  )
+  assert.match(out, /dry-run（未写入队列，未启动 worker）/)
+  assert.equal(fs.existsSync(state + '/tickets.json'), false, 'a tool dry-run must not write the queue')
+})
