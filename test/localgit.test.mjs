@@ -359,3 +359,31 @@ test('tracker action=local honors the documented dir filter', async () => {
     clearScanCache()
   }
 })
+
+test('tracker local/ticket actions do not resolve remote accounts up front (no gh CLI / creds dependency)', async () => {
+  const { runTracker } = await import('../lib/tools.js')
+  const root2 = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-tool-lazy-'))
+  try {
+    makeRepo(root2, 'lazy-one')
+    clearScanCache()
+    let accountLoads = 0
+    const ctx = { get: () => null, __stateDir: process.env.TRACKER_STATE_DIR + '-tool-lazy' }
+    fs.rmSync(ctx.__stateDir, { recursive: true, force: true })
+    const deps = {
+      ctx,
+      config: { localRoots: [root2], ticketsEnabled: true },
+      loadAccounts: async () => {
+        accountLoads++
+        throw new Error('account resolution must not run for local/ticket actions')
+      }
+    }
+    const local = await runTracker({ action: 'local' }, {}, deps)
+    assert.match(local, /lazy-one/)
+    const tickets = await runTracker({ action: 'tickets' }, {}, deps)
+    assert.match(tickets, /工单队列/)
+    assert.equal(accountLoads, 0, 'neither local nor tickets may touch credentials/gh')
+  } finally {
+    fs.rmSync(root2, { recursive: true, force: true })
+    clearScanCache()
+  }
+})

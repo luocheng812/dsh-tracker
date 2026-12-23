@@ -7,8 +7,21 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 process.env.TRACKER_STATE_DIR = path.join(os.tmpdir(), 'dsh-tracker-tickets-' + process.pid)
-const { createTicket, listTickets, runTicket, cancelTicket, retryTicket, ticketPolicy, lastAssistantText, triggerKeyOf, pollTicketRepo, recoverTickets, pumpTickets, pruneSeen } =
-  await import('../lib/tickets.js')
+const {
+  createTicket,
+  listTickets,
+  runTicket,
+  cancelTicket,
+  retryTicket,
+  ticketPolicy,
+  lastAssistantText,
+  triggerKeyOf,
+  pollTicketRepo,
+  recoverTickets,
+  pumpTickets,
+  pruneSeen,
+  pollTicketTriggers
+} = await import('../lib/tickets.js')
 const { clearScanCache } = await import('../lib/localgit.js')
 
 function git(dir, args) {
@@ -586,4 +599,53 @@ test('legacy queued dryRun tickets are skipped on recovery and never executed by
   assert.equal(after.error, 'dry-run plan; never executed')
   // It cannot be retried into a runnable state.
   await assert.rejects(() => retryTicket(ctx, config, ticket.id), /dry-run tickets are plans only/)
+})
+
+test('pollTicketRepo rejects unsafe platform/project values before any upstream call', async () => {
+  let calls = 0
+  const fetchImpl = async () => {
+    calls++
+    return json([])
+  }
+  const ctx = { get: () => null, __stateDir: process.env.TRACKER_STATE_DIR + '-poll-invalid' }
+  const config = { ticketsEnabled: true }
+  for (const [platform, project] of [
+    ['github', 'alice/demo?x=1'],
+    ['github', 'alice/demo/extra'],
+    ['github', 'alice/de\\mo'],
+    ['evil', 'alice/demo']
+  ]) {
+    await assert.rejects(
+      () => pollTicketRepo(ctx, config, { platform, project }, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }),
+      (error) => error.code === 'invalid'
+    )
+  }
+  assert.equal(calls, 0, 'invalid poll targets must not reach the upstream API')
+})
+
+test('pollTicketTriggers aggregates created/tickets/scanned across repos and isolates per-repo failures', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-poll-agg'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo', 'github:alice/broken'] }
+  let issueCalls = 0
+  const fetchImpl = async (url) => {
+    const u = String(url)
+    if (u.endsWith('/user')) return json({ login: 'bot-user' })
+    if (u.includes('/repos/alice/broken/issues')) return json({ message: 'boom' }, 500)
+    if (u.includes('/repos/alice/demo/issues')) {
+      issueCalls++
+      return json([
+        { number: 5, title: 'Fix me', body: 'details', state: 'open', labels: [{ name: 'dsh-fix' }], user: { login: 'bob' }, html_url: 'https://github.com/alice/demo/issues/5' }
+      ])
+    }
+    return json({})
+  }
+  const result = await pollTicketTriggers(ctx, config, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+  assert.equal(result.created, 1, 'aggregate created must be visible to the route audit and callers')
+  assert.equal(result.tickets.length, 1)
+  assert.equal(result.scanned, 1)
+  assert.equal(result.repos.length, 2)
+  assert.ok(result.repos.find((r) => r.project === 'alice/broken').error, 'one failing repo must not hide the other')
+  assert.equal(issueCalls >= 1, true)
 })
