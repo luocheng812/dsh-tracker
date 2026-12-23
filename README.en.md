@@ -246,7 +246,7 @@ pnpm run verify       # scripts/verify-package.mjs: required files / package met
 
 `src/*.js` are browser script fragments concatenated before generation (for example `03-page.js` is a function-body fragment and is not a parseable module on its own), joined in filename order into `client.js`; they are not linted or formatted separately. `client.js` is a **generated artifact** kept in version control: change `src/` and run `pnpm run build` rather than editing `client.js` by hand. `client.js` is checked by `pnpm run lint`, while prettier ignores it (generated output is not formatted). `pnpm run check` includes `build:check`, so it catches `src/` and `client.js` drifting apart.
 
-Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The issue → milestone → branch/worktree → PR → review/CI → merge-and-delete-branch workflow is in [docs/ITERATION.md](docs/ITERATION.md).
 
 ---
 
