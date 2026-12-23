@@ -155,7 +155,7 @@ test('invalid arguments return friendly errors instead of throwing', async () =>
 test('apply registers the tool when tools service is present and unwinds on dispose', async () => {
   const registered = []
   const effects = []
-  let injected = null
+  const injected = []
   const connection = { fetch: { register: () => () => {} } }
   const ctx = {
     get(name) {
@@ -166,7 +166,7 @@ test('apply registers the tool when tools service is present and unwinds on disp
       return effects.at(-1).dispose
     },
     inject(names, cb) {
-      injected = names
+      injected.push(names)
       cb({
         tools: {
           register: (tool) => {
@@ -185,7 +185,7 @@ test('apply registers the tool when tools service is present and unwinds on disp
     }
   }
   apply(ctx, {})
-  assert.deepEqual(injected, ['tools'])
+  assert.deepEqual(injected, [['tools'], ['skills']])
   assert.equal(registered.length, 1)
   assert.equal(registered[0].name, 'project_hub')
   assert.ok(effects.some((e) => e.label === 'dsh-project-hub: tool'))
@@ -220,4 +220,34 @@ test('pull_checks and pull_review_comments expose CI and inline comments read-on
   assert.match(rcs, /nit on line/)
   assert.match(rcs, /a\.js:9/)
   assert.ok(calls.every((c) => c.method === 'GET'))
+})
+
+test('apply registers a runtime project-hub skill when the skills service is present', async () => {
+  const { registerProjectHubSkill, SKILL_NAME } = await import('../lib/skill.js')
+  const registered = []
+  const connection = { fetch: { register: () => () => {} } }
+  const ctx = {
+    get: (name) => (name === 'connection' ? connection : null),
+    effect: (fn) => fn(),
+    inject(names, cb) {
+      if (names[0] === 'skills')
+        cb({
+          skills: {
+            register: (skill) => {
+              registered.push(skill)
+              return () => {}
+            }
+          },
+          effect: (fn) => fn()
+        })
+    }
+  }
+  apply(ctx, {})
+  assert.equal(registered.length, 1)
+  assert.equal(registered[0].name, SKILL_NAME)
+  assert.equal(registered[0].name, 'project-hub')
+  assert.equal(registered[0].provider, 'dsh-project-hub')
+  assert.match(registered[0].content, /pull_checks/)
+  assert.match(registered[0].content, /cordis\.patch\.yml/)
+  assert.equal(typeof registerProjectHubSkill, 'function')
 })

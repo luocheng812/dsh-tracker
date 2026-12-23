@@ -9,6 +9,7 @@
  */
 import { installRoutes } from './lib/routes.js'
 import { createProjectHubTool } from './lib/tools.js'
+import { registerProjectHubSkill } from './lib/skill.js'
 
 export const name = 'dsh-project-hub'
 export const inject = ['connection']
@@ -26,6 +27,17 @@ export function apply(ctx, config = {}) {
           } catch {}
         }
       }, 'dsh-project-hub: tool')
+    })
+    // Optional: teach agents how to use the tool through DSH's skill catalog.
+    ctx.inject(['skills'], (skillCtx) => {
+      skillCtx.effect(() => {
+        const dispose = registerProjectHubSkill(skillCtx.skills)
+        return () => {
+          try {
+            dispose?.()
+          } catch {}
+        }
+      }, 'dsh-project-hub: skill')
     })
   }
 }
