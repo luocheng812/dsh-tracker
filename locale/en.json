@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Project board",
-    "description": "Default page \"My projects\" shows local git state first (uncommitted changes, unpushed commits, recent commits, branches, remote), read-only. The \"Remote issues / PRs\" tab drills into GitHub and Gitee issues, milestones and PRs. Settings cover tokens, write policy and localRoots; the project_hub tool adds read-only local / local_repo actions.",
+    "description": "Default page \"My projects\" shows local git state first (uncommitted changes, unpushed commits, recent commits, branches, remote), read-only. The \"Remote issues / PRs\" tab drills into GitHub and Gitee issues, milestones and PRs. Settings cover tokens, write policy and localRoots; the PR detail shows CI checks, submitted reviews and inline review comments (and can post inline comments); the project_hub tool adds read-only pull_checks / pull_review_comments actions plus a project-hub skill for agents.",
     "detail": "docs/DETAIL.md"
   }
 }

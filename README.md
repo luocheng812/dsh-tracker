@@ -234,8 +234,9 @@
 ## 已知限制与验证范围
 
 - **平台**：只实现 GitHub 与 Gitee；GitLab 与工蜂（Gongfeng）适配器未实现。
-- **CI/check 状态**：未实现（能力矩阵 `checks: false`）。
-- **行内 PR review 评论**：不支持；只支持 PR 对话评论（评论列表 + 发表评论）和整体评审结论（GitHub approve / request_changes / comment；Gitee 仅 force）。
+- **CI/check 状态**：PR 详情读取 head sha 的检查（GitHub：check-runs + legacy commit statuses；Gitee：`commits/{sha}/check-runs`，带 `pull_request_id`）。**不创建/不重跑检查**（那是 CI 服务的职责）；Gitee 的检查项依赖第三方 CI 通过 webhook + API 上报，没有就显示「无检查」。
+- **行内 PR review 评论**：可列出（文件、行号、已解决）并发表。GitHub 用新文件行号 `line` + `side`；Gitee 用 diff 位置 `position`（从 1 起）——面板表单要填对，没有自动从行号换算。已提交评审列表只支持 GitHub（Gitee 无 reviews 端点，`reviews:false`）；Gitee 的整体审查仍是仅 `force`。
+- **PR 相关路由**：`/pull/checks`、`/pull/reviews`、`/pull/review-comments`（GET）与 `/pull/review-comment`（POST，写入动作，走统一门控）；路由总数 29。
 - **Gitee diff**：由认证的 `/repos/{owner}/{repo}/pulls/{n}/files` 接口一次取回（`per_page=100`）并按条目 `patch` 重建统一 diff（含 `diff --git`、`---`/`+++`、hunk；Gitee 的 `patch.diff` 本身从 `@@` 开始，文件头是本地补的）。当前 Gitee 公开文档没有列出该接口的 `page` 参数，实测 `per_page`/`page` 不生效；本实现因此只取一次，返回满 100 条时标记 `truncated: true` 并显示「Gitee 的 files 接口最多返回 100 个文件，当前 diff 可能不完整」——**这是保守上限，不是对平台实际上限的保证**（若平台返回更多仍可能不完整）。二进制或过大文件没有文本 patch，只显示「Binary or too-large change: diff content omitted by Gitee」/「No textual diff returned by Gitee」等标记行。Gitee 没有把 head SHA 作为合并前置条件传入合并请求的参数，`expectedHeadSha` 只是合并前的读时比对（存在理论上的 TOCTOU 窗口）；GitHub 会把 SHA 一并提交给服务端校验。
 - **合并后删除源分支**：GitHub 在合并成功后**单独** DELETE 源分支；删除失败不会把合并报成失败，而是在返回值里加 `warning` 与 `branchDeleted: false`（成功为 `branchDeleted: true`，未勾选则 `branchDeleted: false`），面板以提示条显示。若 PR 来自 fork，要删除的 head 仓库不在 `allowRepos` 白名单内时**不会删除**，同样返回 `warning` + `branchDeleted: false`（合并本身仍按已授权的 project 进行）。Gitee 把 `prune_source_branch` 随合并请求提交，返回 `branchDeleted: null`（表示未单独确认删除结果），目前没有 warning。
 - **Gitee 搜索**：用 issues 接口的 `q` 参数，不像 GitHub 有独立的 Search API 语义。

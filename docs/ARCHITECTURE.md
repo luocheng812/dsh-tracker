@@ -60,3 +60,14 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 - 客户端：`src/03a-local.js` 的 `LocalView` + `LocalDetail`；`ProjectHubPage` 顶部模式切换 `mode: 'local' | 'remote'`（默认 local）；local 只调用 /local*，remote 才调用 status/projects/issues 等远端接口。`localRoots` 加入 `lib/settings.js` 的 EDITABLE_KEYS 与设置页表单（第 3 个 textarea）。
 - `project_hub` 工具：新增 action `local` 与 `local_repo`（参数 `dir`）。
 - 测试：`test/localgit.test.mjs` 11 个（真实临时 git 仓库），client +2，settings/settings-ui/tools 各补断言；123 tests。
+
+## 0.3.3 之后：PR CI 检查 / 评审 / 行内评论 + runtime skill
+
+- **适配器**（`lib/platforms/github.js`）：`getPullChecks`（head sha → `/commits/{sha}/check-runs` + `/commits/{sha}/status` 合并为 checks，`rollupChecks` 汇总 none/success/pending/failure）、`listReviewComments`、`createReviewComment`（新文件行号 `line` + `side`）、`listReviews`；导出 `mapCheckRun` / `mapCommitStatus` / `rollupChecks` / `mapReviewComment`。
+- **适配器**（`lib/platforms/gitee.js`）：`getPullChecks`（`/commits/{sha}/check-runs?pull_request_id=`，容忍 `{check_runs}` 或数组）、`listReviewComments`（`comment_type=diff_comment`，`new_line` → `line`，`resolved`）、`createReviewComment`（`path` + `position` diff 位置，不是文件行号）；**无 `listReviews`**（Gitee 无 reviews 端点，`CAPABILITIES.pulls.reviews` 缺省）。
+- **能力矩阵**：GitHub/Gitee 的 `pulls` 新增 `checks` / `reviewComments` / `reviewComment`；GitHub 另有 `reviews`。UI 按 `hasCap` 决定是否请求与渲染，不支持的平台不会发请求。
+- **新路由（25 → 29）**：`GET /pull/checks`、`GET /pull/reviews`、`GET /pull/review-comments`（GET）与 `POST /pull/review-comment`（写入，走 `assertWriteAllowed` + `performWrite` 的 dryRun / 幂等 / 审计；Gitee 必须 `position`，GitHub 必须 `line`）。
+- **工具**：`project_hub` 新增只读 `pull_checks`、`pull_review_comments`（与其它 action 一样只发 GET）；工具描述与 schema enum 同步。
+- **runtime skill**：`lib/skill.js` 导出 `registerProjectHubSkill`，`apply` 里 `ctx.inject(['skills'], ...)` 调 `skills.register({name:'project-hub', source:'runtime', provider:'dsh-project-hub', content, description})`；告诉 DSH agent 何时用 `project_hub`、各 action 的必填参数和配置入口。没有 skills 服务时不报错。
+- **UI**：PullsView 详情增加 CI 检查（总体状态/每项/详情链接/刷新）、已提交评审（GitHub）、行内评审评论列表与发布表单（path/位置/正文）。`submitInline` 先刷新再 setNotice，成功提示不被清掉。
+- **测试**：适配器 GitHub/Gitee 各 2–3 个、路由 2 个、工具 2 个、client 2 个、skill 1 个；140 tests pass。

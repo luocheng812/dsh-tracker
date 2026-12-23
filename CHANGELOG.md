@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added — PR CI checks, reviews and inline review comments (GitHub + Gitee)
+
+- **PR 详情页显示 CI 检查**：GitHub 汇总 head sha 的 check-runs + legacy commit statuses；Gitee 读 `commits/{sha}/check-runs`（带 `pull_request_id`）。含总体状态 badge（通过/未通过/进行中/无检查）、每项状态与详情链接，可手动刷新。
+- **已提交的评审**：GitHub 的 `GET /pulls/{n}/reviews` 列表（批准/请求修改/评论 + 作者 + 时间）；Gitee 无 reviews 端点 → 能力矩阵 `reviews:false`，界面不请求。
+- **行内评审评论**：列出 GitHub `pulls/{n}/comments` 与 Gitee `comment_type=diff_comment` 的评论（文件、行号、是否已解决），并可**发表**行内评论：GitHub 用 `line` + `side`（新文件行号），Gitee 用 `position`（diff 位置，从 1 起）——由面板表单填写。写入走统一的 `writeEnabled` / `allowRepos` / `dryRun` / 幂等 / 审计。
+- 新增路由：`GET /pull/checks`、`GET /pull/reviews`、`GET /pull/review-comments`、`POST /pull/review-comment`（路由数 25→29）。
+- `project_hub` 只读工具新增 action：`pull_checks`、`pull_review_comments`（同样不出写请求）。
+- **runtime skill `project-hub`**：`apply` 时通过 `ctx.inject(['skills'])` 注册，告诉 DSH agent 什么时候用、各 action 怎么调、配置在哪；工具+skill 一起构成「DSH 能理解这个插件」的入口。
+
+### Fixed
+- `submitInline` 发表评论后不再被随后的 `openPull` 清掉成功提示（先刷新再 setNotice）。
+
+### Tests
+- 新增适配器/GitHub/Gitee/路由/工具/客户端测试：check-runs 汇总、review comments 映射与提交 payload、能力门控、Gitee position 校验、UI 显示与表单提交、skill 注册。140 tests pass。
+
 ## 0.3.3 (2026-12-23) — functional audit fixes after local-first
 
 ### Fixed
