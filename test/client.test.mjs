@@ -835,3 +835,132 @@ test('tickets mode shows the disabled notice when ticketsEnabled is false', asyn
     await ui.unmount()
   }
 })
+
+test('a running ticket detail auto-refreshes on the 3s timer together with the list', async () => {
+  const React = await import('react')
+  const ui = await mountClient()
+  const ticket = {
+    id: 'tkt-run-1',
+    trigger: 'manual',
+    platform: 'github',
+    project: 'alice/demo',
+    number: 5,
+    title: 'Running ticket',
+    state: 'running',
+    attempts: 1,
+    history: [{ at: now, state: 'running', note: 'worker session starting' }]
+  }
+  let state = 'running'
+  const calls = []
+  const show = () => ({ ...ticket, state, ...(state === 'done' ? { summary: 'All done now', prNumber: 88 } : {}) })
+  ui.setHandler(async (url) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+    if (name === 'tickets') {
+      calls.push({ name, at: 'list' })
+      return jsonResponse({ ok: true, value: { enabled: true, policy: { enabled: true }, items: [show()], total: 1 } })
+    }
+    if (name === 'ticket') {
+      calls.push({ name, at: 'detail' })
+      return jsonResponse({ ok: true, value: show() })
+    }
+    return jsonResponse({ ok: false, error: { code: 'not_found', message: 'no handler ' + name } }, 404)
+  })
+  // Capture the 3s interval callback (no real 3s wait) without breaking clearInterval on unmount.
+  const intervals = []
+  ui.window.setInterval = function (fn, ms) {
+    intervals.push({ fn, ms })
+    return 424242
+  }
+  try {
+    await ui.clickButton('工单')
+    await ui.flush()
+    await ui.clickButton('Running ticket')
+    await ui.flush()
+    assert.match(ui.text(), /运行中/)
+    const running = intervals.filter((i) => i.ms === 3000)
+    assert.equal(running.length, 1, 'exactly one 3s refresh interval while the ticket is running')
+    calls.length = 0
+    // The worker finishes; the next 3s tick must refresh both the list and the selected detail.
+    state = 'done'
+    await React.act(async () => {
+      running[0].fn()
+    })
+    await ui.flush()
+    assert.ok(
+      calls.some((c) => c.name === 'tickets'),
+      'timer refreshes the list'
+    )
+    assert.ok(
+      calls.some((c) => c.name === 'ticket'),
+      'timer refreshes the selected detail'
+    )
+    assert.match(ui.text(), /All done now/)
+    assert.match(ui.text(), /已完成/)
+    // Once done, the interval effect cleans up and no further 3s timer is armed.
+    assert.equal(intervals.filter((i) => i.ms === 3000).length, 1)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('ticket detail request guard: an older response arriving late is ignored after a newer refresh', async () => {
+  const React = await import('react')
+  const ui = await mountClient()
+  const ticket = { id: 'tkt-seq-1', trigger: 'manual', platform: 'github', project: 'alice/demo', number: 5, title: 'Seq ticket', state: 'running', attempts: 1 }
+  let detailCalls = 0
+  let hold = null
+  ui.setHandler(async (url) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+    if (name === 'tickets') return jsonResponse({ ok: true, value: { enabled: true, policy: { enabled: true }, items: [ticket], total: 1 } })
+    if (name === 'ticket') {
+      detailCalls++
+      // 1st detail (select): running. 2nd (timer): held. 3rd (timer): fresh done.
+      if (detailCalls === 1) return jsonResponse({ ok: true, value: ticket })
+      if (detailCalls === 2)
+        return new Promise((resolve) => {
+          hold = () => resolve(jsonResponse({ ok: true, value: { ...ticket, state: 'done', summary: 'STALE detail' } }))
+        })
+      return jsonResponse({ ok: true, value: { ...ticket, state: 'done', summary: 'FRESH detail' } })
+    }
+    return jsonResponse({ ok: false, error: { code: 'not_found', message: 'no handler ' + name } }, 404)
+  })
+  const intervals = []
+  ui.window.setInterval = function (fn, ms) {
+    intervals.push({ fn, ms })
+    return 515151
+  }
+  ui.window.clearInterval = function () {}
+  try {
+    await ui.clickButton('工单')
+    await ui.flush()
+    await ui.clickButton('Seq ticket')
+    await ui.flush()
+    assert.equal(detailCalls, 1)
+    assert.equal(intervals.filter((i) => i.ms === 3000).length, 1, 'running detail arms the 3s timer')
+    // Timer tick 1: the detail request stays in flight (held).
+    await React.act(async () => {
+      intervals[0].fn()
+    })
+    await ui.flush()
+    assert.equal(detailCalls, 2)
+    assert.ok(hold, 'the older detail response is held back')
+    // Timer tick 2: a newer detail arrives first and becomes the visible summary.
+    await React.act(async () => {
+      intervals[0].fn()
+    })
+    await ui.flush()
+    assert.ok(detailCalls >= 3)
+    assert.match(ui.text(), /FRESH detail/)
+    // The old response finally arrives: the sequence guard must ignore it.
+    await React.act(async () => {
+      hold()
+    })
+    await ui.flush()
+    assert.match(ui.text(), /FRESH detail/)
+    assert.doesNotMatch(ui.text(), /STALE detail/)
+  } finally {
+    await ui.unmount()
+  }
+})

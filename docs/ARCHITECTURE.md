@@ -115,6 +115,12 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **`dir` 限域**：`lib/localgit.js` 新增 `dirWithinScanRoots(ctx, config, dir)`（`path.relative` 判断，必须是 `localRoots` 或 DSH workspace 根内的绝对路径）。`createTicket`、`createTicketPlan` 与 `resolveTicketRepo` 三处都校验，越界/相对路径 `forbidden`；历史工单在解析时还会再拒绝一次。
 - **测试**：`test/tickets.test.mjs` +4（路由写门与 dryRun 计划、dryRun+autoPr 不 push、`ticket.push` 审计、dir 限域含历史工单），`test/tools.test.mjs` +2（agentWrites 工单写门 + cancel 可用 + dryRun 预览、tool dir 越界）并更新既有测试配置以开启 `writeEnabled`/`agentWrites`。
 
+## #9：运行中工单详情自动刷新
+
+- `src/03b-tickets.js` 的 `TicketsView` 把详情拉取抽成 `loadDetail`（`useCallback([selected])`，每次调用 `++detailSeq.current` 并忽略过期响应）。
+- `detail.state === 'running'` 时注册的 3s `setInterval` 同时调用 `load()` 与 `loadDetail()`；effect 依赖 `[detail && detail.state, load, loadDetail]`。运行结束 `detail.state` 变为 `done` 后 effect 清理定时器。
+- `loadDetail` 也被选中/`tick`/列表 `total` 变化和 `after()` 复用，不再重复内联 fetch。新增 `test/client.test.mjs` 2 个用例：3s tick 后列表与详情都被重新请求、详情从 running 更新为 done、定时器在 done 后不再新建；以及先发后到的旧详情响应被序号守卫忽略。
+
 ## #7：mention 触发的信任边界
 
 - **工单来源即信任级别**：`createTicket` 给 `trigger==='mention'` 的工单写 `requiresApproval:true, approved:false`（标签/手动为 `requiresApproval:false, approved:true`）。`needsApproval(ticket)` 作为唯一判断。

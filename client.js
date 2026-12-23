@@ -2491,26 +2491,36 @@
         .catch(function (err) { if (seq !== listSeq.current) return; setError(err) })
     }, [stateFilter])
 
+    // Fetch the currently selected ticket. Every detail fetch bumps detailSeq so an older,
+    // slower response can never overwrite a newer one (the 3s timer overlaps with clicks and
+    // with the list refresh).
+    var loadDetail = React.useCallback(function () {
+      if (!selected) { setDetail(null); return }
+      var seq = ++detailSeq.current
+      api('ticket?id=' + encodeURIComponent(selected))
+        .then(function (value) { if (seq !== detailSeq.current) return; setDetail(value); setError(null) })
+        .catch(function (err) { if (seq !== detailSeq.current) return; setError(err) })
+    }, [selected])
+
     React.useEffect(function () { load() }, [load, tick])
 
     React.useEffect(function () {
       if (detail && detail.state === 'running') {
-        timerRef.current = setInterval(function () { load() }, 3000)
+        // While a worker runs, refresh BOTH the list and the detail: the list total does not
+        // change during a run, so the list effect alone never re-fetches the selected ticket.
+        timerRef.current = setInterval(function () {
+          load()
+          loadDetail()
+        }, 3000)
         return function () { if (timerRef.current) clearInterval(timerRef.current) }
       }
-    }, [detail && detail.state, load])
+    }, [detail && detail.state, load, loadDetail])
 
-    React.useEffect(function () {
-      if (!selected) { setDetail(null); return }
-      var seq = ++detailSeq.current
-      api('ticket?id=' + encodeURIComponent(selected))
-        .then(function (value) { if (seq !== detailSeq.current) return; setDetail(value) })
-        .catch(function (err) { if (seq !== detailSeq.current) return; setError(err) })
-    }, [selected, tick, list && list.total])
+    React.useEffect(function () { loadDetail() }, [loadDetail, tick, list && list.total])
 
     function after() {
       load()
-      if (selected) api('ticket?id=' + encodeURIComponent(selected)).then(function (value) { setDetail(value) }).catch(function () {})
+      loadDetail()
       if (onChanged) onChanged()
     }
 
