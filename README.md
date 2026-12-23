@@ -1,13 +1,14 @@
-## 界面截图
+# 项目看板（dsh-project-hub）
 
-| `ticketsEnabled` | `false` | 启用 M2 工单引擎 | ✅ |
-| `ticketAutoRun` | `false` | 触发扫描入队后立刻运行 worker | ✅ |
-| `ticketAutoPr` | `false` | worker 提交后 push + draft PR | ✅ |
-| `ticketLabels` | `[]` | 标签触发 | ✅ |
-| `ticketMentions` | `[]` | @提及触发 | ✅ |
-| `ticketRepos` | `[]` | 扫描的 `owner/repo` | ✅ |
-| `ticketPreset` | `standard` | worker 会话 preset | ✅ |
-| `ticketTimeoutSec` | `1200` | worker 超时秒数 | ✅ |
+> 源码：https://github.com/luocheng812/dsh-project-hub · Issue：https://github.com/luocheng812/dsh-project-hub/issues
+
+在 DeepSeek Harness（DSH）里**先看本地 git 状态，再下钻 GitHub / Gitee 的 Issue、Milestone 与 Pull Request**：一屏回答「哪些项目有没提交/没推送的东西，哪个最后改过」，不用先看别人的 issue 面板。
+
+当前版本 **0.3.3**。安装后从 DSH 侧栏点击「项目看板」（英文界面为 Project board）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub/Gitee 的 issue/milestone/PR。
+
+> 写操作默认关闭。默认只读；要写入，必须在 profile 的 `cordis.patch.yml` 里显式设置 `writeEnabled: true`，并遵守 `allowRepos`。只读模式下界面隐藏所有写控件，Host 端写路由也一律返回 `forbidden`。
+
+## 界面截图
 
 **默认页：我的项目（本地 git，真实 24 个仓库状态）**
 
@@ -30,14 +31,6 @@
 ![DSH 设置 → 项目看板](docs/screenshots/settings-light.png)
 
 > 截图由 `scripts/preview-ui.mjs` 用真实 `client.js`（React + jsdom + mock Host API）+ headless Chrome 渲染；「我的项目」用的是本机 24 个仓库的真实 `git status`/`git log` 快照，亮/暗主题用 DSH 主题 token 的明暗两套取值。完整列表见 `docs/screenshots/`（含 `milestones-light.png`、`pull-detail-light.png`、`settings-dark.png`）。
-
-# 项目看板（dsh-project-hub）
-
-在 DeepSeek Harness（DSH）里**先看本地 git 状态，再下钻 GitHub / Gitee 的 Issue、Milestone 与 Pull Request**：一屏回答「哪些项目有没提交/没推送的东西，哪个最后改过」，不用先看别人的 issue 面板。
-
-当前版本 **0.3.2**。安装后从 DSH 侧栏点击「项目看板」（英文界面为 Project board）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub/Gitee 的 issue/milestone/PR。
-
-> 写操作默认关闭。默认只读；要写入，必须在 profile 的 `cordis.patch.yml` 里显式设置 `writeEnabled: true`，并遵守 `allowRepos`。只读模式下界面隐藏所有写控件，Host 端写路由也一律返回 `forbidden`。
 
 ## 默认页：「我的项目」= 你的本地 git 仓库
 
@@ -92,19 +85,28 @@
 
 ### 设置页读写的字段一览
 
-| 字段                                 | 默认                                                   | 含义                             | 设置页可改                               |
-| ------------------------------------ | ------------------------------------------------------ | -------------------------------- | ---------------------------------------- |
-| `writeEnabled`                       | `false`                                                | 是否允许写操作                   | ✅                                       |
-| `dryRun`                             | `false`                                                | 写操作只返回计划、不写入         | ✅                                       |
-| `allowRepos`                         | `[]`                                                   | 可写仓库白名单（`owner/repo`）   | ✅                                       |
-| `allowHosts`                         | `[]`                                                   | 额外允许的 apiBase 主机名        | ✅                                       |
-| `github.enabled` / `gitee.enabled`   | `true`                                                 | 是否启用某平台                   | ✅                                       |
-| `github.tokenRef` / `gitee.tokenRef` | `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN` | DSH 凭据库引用名                 | ✅                                       |
-| `github.apiBase` / `gitee.apiBase`   | 官方 API                                               | 自定义 API 基地址                | ✅                                       |
-| `github.ghCommand`                   | 自动探测                                               | `gh auth token` 回退用可执行文件 | ✅                                       |
-| `stateDir`                           | `%LOCALAPPDATA%\\dsh-project-hub`                      | 审计/幂等缓存目录                | ❌（用 `PROJECT_HUB_STATE_DIR` 或 yaml） |
-| `PROJECT_HUB_STATE_DIR`              | 未设置                                                 | 环境变量覆盖 `stateDir`          | ❌                                       |
-| `GITHUB_TOKEN` / `GITEE_TOKEN`       | 未设置                                                 | 凭据库之后的环境变量回退         | ❌（环境变量）                           |
+| 字段                                 | 默认                                                   | 含义                                   | 设置页可改                               |
+| ------------------------------------ | ------------------------------------------------------ | -------------------------------------- | ---------------------------------------- |
+| `writeEnabled`                       | `false`                                                | 是否允许写操作                         | ✅                                       |
+| `dryRun`                             | `false`                                                | 写操作只返回计划、不写入               | ✅                                       |
+| `allowRepos`                         | `[]`                                                   | 可写仓库白名单（`owner/repo`）         | ✅                                       |
+| `allowHosts`                         | `[]`                                                   | 额外允许的 apiBase 主机名              | ✅                                       |
+| `github.enabled` / `gitee.enabled`   | `true`                                                 | 是否启用某平台                         | ✅                                       |
+| `github.tokenRef` / `gitee.tokenRef` | `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN` | DSH 凭据库引用名                       | ✅                                       |
+| `github.apiBase` / `gitee.apiBase`   | 官方 API                                               | 自定义 API 基地址                      | ✅                                       |
+| `github.ghCommand`                   | 自动探测                                               | `gh auth token` 回退用可执行文件       | ✅                                       |
+| `localRoots`                         | `[]`                                                   | 本地项目扫描根目录（每行一个绝对路径） | ✅                                       |
+| `ticketsEnabled`                     | `false`                                                | 启用 M2 工单引擎                       | ✅                                       |
+| `ticketAutoRun`                      | `false`                                                | 触发扫描入队后立刻运行 worker          | ✅                                       |
+| `ticketAutoPr`                       | `false`                                                | worker 提交后 push + draft PR          | ✅                                       |
+| `ticketLabels`                       | `[]`                                                   | 标签触发                               | ✅                                       |
+| `ticketMentions`                     | `[]`                                                   | @提及触发                              | ✅                                       |
+| `ticketRepos`                        | `[]`                                                   | 扫描的 `owner/repo`                    | ✅                                       |
+| `ticketPreset`                       | `standard`                                             | worker 会话 preset                     | ✅                                       |
+| `ticketTimeoutSec`                   | `1200`                                                 | worker 超时秒数                        | ✅                                       |
+| `stateDir`                           | `%LOCALAPPDATA%\\dsh-project-hub`                      | 审计/幂等缓存目录                      | ❌（用 `PROJECT_HUB_STATE_DIR` 或 yaml） |
+| `PROJECT_HUB_STATE_DIR`              | 未设置                                                 | 环境变量覆盖 `stateDir`                | ❌                                       |
+| `GITHUB_TOKEN` / `GITEE_TOKEN`       | 未设置                                                 | 凭据库之后的环境变量回退               | ❌（环境变量）                           |
 
 > 令牌不接受明文写进配置文件：旧的 `github.token` / `gitee.token` 字段会被忽略。设置页只能把令牌存入 DSH 凭据库，或从同一存储里清除。
 
