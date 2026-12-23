@@ -190,7 +190,7 @@ test('runTicket: worktree worker → commit → draft PR → result comment, tic
 test('runTicket without ticketsEnabled refuses; a missing checkout fails the ticket with a clear error', async () => {
   const { ctx } = fakeWorkerCtx()
   ctx.__stateDir = process.env.TRACKER_STATE_DIR + '-missing'
-  const config = { ticketsEnabled: true, localRoots: [os.tmpdir()] }
+  const config = { ticketsEnabled: true, writeEnabled: true, localRoots: [os.tmpdir()] }
   const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'no/such-repo-xyz', title: 'Missing repo' })
   const failed = await runTicket(ctx, config, ticket.id, {})
   assert.equal(failed.state, 'failed')
@@ -235,7 +235,7 @@ test('pollTicketRepo enqueues label and mention triggers once, skipping bot/own 
   const state = process.env.TRACKER_STATE_DIR + '-poll'
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
-  const config = { ticketsEnabled: true, ticketLabels: ['dsh-fix'], ticketMentions: ['@dsh'], ticketRepos: ['alice/demo'] }
+  const config = { ticketsEnabled: true, writeEnabled: true, ticketLabels: ['dsh-fix'], ticketMentions: ['@dsh'], ticketRepos: ['alice/demo'] }
   let commentCalls = 0
   const fetchImpl = async (url) => {
     const u = String(url)
@@ -277,7 +277,7 @@ test('ticket routes: list/create/run/cancel/retry/poll with the shared route fac
   const state = process.env.TRACKER_STATE_DIR + '-routes'
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
-  const config = { ticketsEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo'] }
+  const config = { ticketsEnabled: true, writeEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo'] }
   const { routes } = createRoutes({ ctx, config, loadAccounts: async () => [], fetchImpl: async () => json({}) })
   const call = async (path, init = {}) => {
     const route = routes.find((r) => r.path.endsWith('/' + path.split('?')[0]))
@@ -381,7 +381,7 @@ test('pumpTickets only runs when ticketAutoRun is on, takes the oldest queued ti
   assert.equal(off.ticket.state, 'queued')
   // With ticketAutoRun on but no sessionController the queued ticket will fail; it must still be
   // picked as the oldest queued one, exactly once while it is scheduled.
-  const config = { ticketsEnabled: true, ticketAutoRun: true }
+  const config = { ticketsEnabled: true, ticketAutoRun: true, writeEnabled: true }
   const res = await pumpTickets(ctx, config)
   assert.deepEqual(res.started, [off.ticket.id])
   const again = await pumpTickets(ctx, config)
@@ -413,7 +413,7 @@ test('runTicket queued->running is atomic: a racing caller gets conflict and onl
     const repo = makeRepo(root, 'demo')
     const { ctx, sessions } = fakeWorkerCtx()
     ctx.__stateDir = state
-    const config = { ticketsEnabled: true, localRoots: [root] }
+    const config = { ticketsEnabled: true, writeEnabled: true, localRoots: [root] }
     const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Race', dir: repo })
     const results = await Promise.allSettled([runTicket(ctx, config, ticket.id, {}), runTicket(ctx, config, ticket.id, {})])
     const fulfilled = results.filter((r) => r.status === 'fulfilled')
@@ -627,7 +627,7 @@ test('pollTicketTriggers aggregates created/tickets/scanned across repos and iso
   const state = process.env.TRACKER_STATE_DIR + '-poll-agg'
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
-  const config = { ticketsEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo', 'github:alice/broken'] }
+  const config = { ticketsEnabled: true, writeEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo', 'github:alice/broken'] }
   let issueCalls = 0
   const fetchImpl = async (url) => {
     const u = String(url)
@@ -648,4 +648,220 @@ test('pollTicketTriggers aggregates created/tickets/scanned across repos and iso
   assert.equal(result.repos.length, 2)
   assert.ok(result.repos.find((r) => r.project === 'alice/broken').error, 'one failing repo must not hide the other')
   assert.equal(issueCalls >= 1, true)
+})
+
+test('write gate: ticket routes require writeEnabled + allowRepos, dryRun has no queue side effects', async () => {
+  const { createRoutes } = await import('../lib/routes.js')
+  const state = process.env.TRACKER_STATE_DIR + '-gate-routes'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const call = async (routes, path, body) => {
+    const route = routes.find((r) => r.path.endsWith('/' + path))
+    const res = await route.fetch(new Request('http://x/api/dsh-tracker/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }))
+    return { status: res.status, body: await res.json() }
+  }
+  // ticket engine on but no write gate: creating is a write and must be refused (403).
+  let { routes } = createRoutes({ ctx, config: { ticketsEnabled: true }, loadAccounts: async () => [], fetchImpl: async () => json({}) })
+  const denied = await call(routes, 'ticket/create', { platform: 'github', project: 'alice/demo', title: 'x' })
+  assert.equal(denied.status, 403)
+  assert.match(denied.body.error.message, /writes are disabled/)
+  assert.equal(fs.existsSync(path.join(state, 'tickets.json')), false, 'no queue file on a refused write')
+  // writeEnabled but allowRepos excludes the project: also refused.
+  ;({ routes } = createRoutes({
+    ctx,
+    config: { ticketsEnabled: true, writeEnabled: true, allowRepos: ['bob/other'] },
+    loadAccounts: async () => [],
+    fetchImpl: async () => json({})
+  }))
+  const outside = await call(routes, 'ticket/create', { platform: 'github', project: 'alice/demo', title: 'x' })
+  assert.equal(outside.status, 403)
+  assert.match(outside.body.error.message, /not in allowRepos/)
+  // dryRun on create returns a plan and does not write tickets.json
+  ;({ routes } = createRoutes({ ctx, config: { ticketsEnabled: true, writeEnabled: true }, loadAccounts: async () => [], fetchImpl: async () => json({}) }))
+  const plan = await call(routes, 'ticket/create', { platform: 'github', project: 'alice/demo', title: 'Plan', dryRun: true })
+  assert.equal(plan.status, 200)
+  assert.equal(plan.body.value.dryRun, true)
+  assert.equal(plan.body.value.executed, false)
+  assert.equal(plan.body.value.plan.title, 'Plan')
+  assert.equal(fs.existsSync(path.join(state, 'tickets.json')), false, 'a create dryRun must not write the queue')
+  // config-level dryRun=true: same plan-only behaviour for create; run/retry/poll preview without mutating.
+  ;({ routes } = createRoutes({ ctx, config: { ticketsEnabled: true, writeEnabled: true, dryRun: true }, loadAccounts: async () => [], fetchImpl: async () => json({}) }))
+  const cfgPlan = await call(routes, 'ticket/create', { platform: 'github', project: 'alice/demo', title: 'Config plan' })
+  assert.equal(cfgPlan.status, 200)
+  assert.equal(cfgPlan.body.value.dryRun, true)
+  assert.equal(fs.existsSync(path.join(state, 'tickets.json')), false, 'config dryRun must not write the queue')
+})
+
+test('write gate: dryRun + ticketAutoPr never pushes, opens a PR or comments; local commit still happens', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-drypr-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    const bare = path.join(root, 'demo-remote.git')
+    fs.mkdirSync(bare, { recursive: true })
+    git(bare, ['init', '--bare', '-q'])
+    git(repo, ['remote', 'add', 'origin', bare])
+    clearScanCache()
+    const { ctx } = fakeWorkerCtx({
+      onPrompt(rec) {
+        fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+      }
+    })
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, ticketAutoPr: true, dryRun: true, ticketRepos: ['alice/demo'], localRoots: [root], ticketTimeoutSec: 60 }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Dry run PR', number: 5, dir: repo })
+    let upstreamCalls = 0
+    const fetchImpl = async () => {
+      upstreamCalls++
+      return json({})
+    }
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'done', done.error)
+    assert.ok(done.commits > 0, 'local commit happened')
+    assert.equal(done.prNumber, null, 'dryRun must not create a PR')
+    assert.equal(done.prUrl, null)
+    assert.equal(done.commentUrl, null, 'dryRun must not comment')
+    assert.match(String(done.warning), /autoPr skipped: dryRun/)
+    assert.equal(upstreamCalls, 0, 'no upstream API call in dryRun')
+    assert.equal(git(bare, ['for-each-ref', '--format=%(refname)', 'refs/heads']), '', 'dryRun must not push the ticket branch')
+    const audit = JSON.parse(
+      '[' + (fs.existsSync(path.join(state, 'audit.jsonl')) ? fs.readFileSync(path.join(state, 'audit.jsonl'), 'utf8').trim().split('\n').join(',') : '') + ']'
+    )
+    assert.equal(
+      audit.some((e) => e.action === 'ticket.push'),
+      false,
+      'no push audit entry when nothing was pushed'
+    )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('write gate: a non-dryRun autoPr push is audited as ticket.push', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-pushaudit-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    const bare = path.join(root, 'demo-remote.git')
+    fs.mkdirSync(bare, { recursive: true })
+    git(bare, ['init', '--bare', '-q'])
+    git(repo, ['remote', 'add', 'origin', bare])
+    clearScanCache()
+    const { ctx } = fakeWorkerCtx({
+      onPrompt(rec) {
+        fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+      }
+    })
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, ticketAutoPr: true, ticketRepos: ['alice/demo'], localRoots: [root], ticketTimeoutSec: 60 }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Real push', dir: repo })
+    const fetchImpl = async (url, init = {}) => {
+      if ((init.method ?? 'GET') === 'POST' && String(url).endsWith('/pulls'))
+        return json({ number: 77, title: 'PR', state: 'open', html_url: 'https://github.com/alice/demo/pull/77' }, 201)
+      if (String(url).endsWith('/user')) return json({ login: 'alice' })
+      return json({})
+    }
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'done', done.error)
+    assert.equal(done.prNumber, 77)
+    const audit = fs
+      .readFileSync(path.join(state, 'audit.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+    const push = audit.find((e) => e.action === 'ticket.push')
+    assert.ok(push, 'the push must be audited')
+    assert.equal(push.outcome, 'ok')
+    assert.equal(push.agent, ticket.id)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('dir must be inside localRoots: create, dryRun plan and legacy ticket resolution all refuse an outside path', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-dir-'))
+  const inside = makeRepo(root, 'demo')
+  const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-outside-'))
+  const outside = makeRepo(outsideRoot, 'evil')
+  try {
+    const { ctx } = fakeWorkerCtx()
+    ctx.__stateDir = root + '-state'
+    fs.rmSync(ctx.__stateDir, { recursive: true, force: true })
+    const config = { ticketsEnabled: true, writeEnabled: true, localRoots: [root] }
+    await assert.rejects(
+      () => createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Escape', dir: outside }),
+      (error) => error.code === 'forbidden'
+    )
+    await assert.rejects(
+      () => createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Escape', dir: outside, dryRun: true }),
+      (error) => error.code === 'forbidden'
+    )
+    // A relative dir is not a localRoots path either.
+    await assert.rejects(
+      () => createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Escape', dir: 'relative/path' }),
+      (error) => error.code === 'forbidden'
+    )
+    // Inside is still fine.
+    const ok = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Inside', dir: inside, dryRun: true })
+    assert.equal(ok.dryRun, true)
+    // A legacy ticket with a dir outside localRoots cannot be resolved/run.
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Legacy escape', dir: inside })
+    const file = path.join(ctx.__stateDir, 'tickets.json')
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+    data.tickets.find((t) => t.id === ticket.id).dir = outside
+    fs.writeFileSync(file, JSON.stringify(data))
+    const { resolveTicketRepo } = await import('../lib/tickets.js')
+    await assert.rejects(
+      () => resolveTicketRepo(ctx, config, { platform: 'github', project: 'alice/demo', dir: outside }),
+      (error) => error.code === 'forbidden'
+    )
+    assert.equal((await runTicket(ctx, config, ticket.id, {})).state, 'failed')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(outsideRoot, { recursive: true, force: true })
+    fs.rmSync(root + '-state', { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('background poller/pump obey the same write gate and dryRun; queueTicketRun calls are also gated', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-background-gate'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const { queueTicketRun } = await import('../lib/tickets.js')
+  let fetchCalls = 0
+  const fetchImpl = async () => {
+    fetchCalls++
+    return json({})
+  }
+  // create with the gate on, then close writeEnabled: poll/pump/queue must not start anything.
+  const on = { ticketsEnabled: true, writeEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo'], ticketAutoRun: true }
+  const { ticket } = await createTicket(ctx, on, { platform: 'github', project: 'alice/demo', title: 'Queued for background gate' })
+  const off = { ...on, writeEnabled: false }
+  assert.deepEqual(await pumpTickets(ctx, off), { started: [] }, 'a closed write gate must not auto-start workers')
+  const deps = { fetchImpl, loadAccounts: async () => [{ platform: 'github', token: 't' }] }
+  await assert.rejects(() => pollTicketRepo(ctx, off, { platform: 'github', project: 'alice/demo' }, deps), /writes are disabled/)
+  assert.equal(fetchCalls, 0, 'poll must not even read upstream when the write gate is closed')
+  const dry = { ...on, dryRun: true }
+  assert.deepEqual(await pumpTickets(ctx, dry), { started: [] }, 'dryRun pump must not start workers')
+  await assert.rejects(() => pollTicketRepo(ctx, dry, { platform: 'github', project: 'alice/demo' }, deps), /dryRun/)
+  // allowRepos excludes the ticket project: pump skips it; allowed project still runs.
+  assert.deepEqual(await pumpTickets(ctx, { ...on, allowRepos: ['bob/other'] }), { started: [] })
+  // queueTicketRun -> runTicket refuses before touching the ticket state when the gate is closed.
+  const accepted = queueTicketRun(ctx, off, ticket.id, {})
+  assert.equal(accepted.scheduled, true)
+  let current = null
+  for (let i = 0; i < 100; i++) {
+    await new Promise((r) => setTimeout(r, 50))
+    current = (await listTickets(ctx, off, {})).items.find((t) => t.id === ticket.id)
+    if (current.state === 'failed') break
+  }
+  assert.equal(current.state, 'failed')
+  assert.match(current.error, /writes are disabled/)
 })

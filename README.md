@@ -147,7 +147,7 @@
 | `milestone_update`    | 上述 + `number`                                   | 修改 Milestone（`title`、`description`、`dueOn`、`state`）                                               |
 | `milestone_delete`    | 上述 + `number`                                   | 删除 Milestone                                                                                           |
 
-- **写门的顺序**：`agentWrites` 未开 → 提示「agent writes are disabled」（不发任何写请求、不碰上游）；然后 `writeEnabled` → `allowRepos`；`dryRun: true`（或配置常开）→ 只返回计划（`plan`）并记审计 `dry_run`，不写上游。
+- **写门的顺序**：`agentWrites` 未开 → 提示「agent writes are disabled」（不发任何写请求、不碰上游）；然后 `writeEnabled` → `allowRepos`；`dryRun: true`（或配置常开）→ 只返回计划（`plan`）并记审计 `dry_run`，不写上游。**工单写 action（`ticket_create`/`ticket_run`/`ticket_retry`/`ticket_poll`）同样需要 `agentWrites` + `writeEnabled` + `allowRepos`**；`ticket_cancel` 是安全动作，不在此门内。
 - **幂等**：写 action 可带 `idempotencyKey`；同一 key 的重试直接重放第一次结果（`replayed: true`），不会重复评论/建单。
 - **审计**：agent 发出的写记录带 `via: "agent"`、`agent`（会话 id）与 `callId`；`GET /audit` 可读。
 - 例：`tracker({ action: 'issues', platform: 'github', project: 'owner/repo', state: 'open' })`、`tracker({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`、`tracker({ action: 'pull_review', platform: 'github', project: 'owner/repo', number: '7', verdict: 'approve', body: 'LGTM' })`。
@@ -161,13 +161,14 @@
 
 - **队列**：`<stateDir>/tickets.json`（`queued / running / done / failed / cancelled / skipped` + 历史、会话 id、worktree、PR、总结、错误、diff 摘要）。`triggerKey` 去重；最多保留 500 张。当前进程串行跑一张。
 - **默认全部关闭**：`ticketsEnabled` 不是 true 时 7 个工单 action 都返回 `forbidden`，7 条 `/ticket*` 路由同样拒绝。
-- **不自动合并**：自动 PR 永远 `draft: true`；不 push 到主分支（只 push `ticket/<id>`）。worker 被提示「不要自己 commit/push」，提交与回帖由引擎在 worker 结束后统一做，幂等键 `ticket-pr:<id>` / `ticket-result:<id>`，受 `writeEnabled` / `allowRepos` 约束，审计归因 `ticket:<id>`。
+- **不自动合并**：自动 PR 永远 `draft: true`；不 push 到主分支（只 push `ticket/<id>`）。worker 被提示「不要自己 commit/push」，提交与回帖由引擎在 worker 结束后统一做，幂等键 `ticket-pr:<id>` / `ticket-result:<id>`，受 `writeEnabled` / `allowRepos` 约束，审计归因 `ticket:<id>`；`ticket.push` 也在本地审计日志留一条（成功/失败）。
 - **触发扫描**：`ticket_poll` 按 `ticketRepos` 扫描（`owner/repo` 或 `github:owner/repo`）：open issue 带 `ticketLabels` 任一标签 → 入队；issue 评论命中 `ticketMentions` 任一文本（大小写不敏感，跳过自己发的评论）→ 入队。`seen` 持久化，同一标签/评论只触发一次。当 `ticketsEnabled && ticketRepos 非空` 时 `apply` 每 60s 自动轮询；`ticketAutoRun: true` 时新入队的工单立刻起 worker（否则只排队，等 `ticket_run` / 界面「运行」）。
 - **超时**：`ticketTimeoutSec`（30–3600，默认 1200）；超时取消该 worker 并把工单标 `failed`。`ticket_cancel` 可取消 queued/running；`ticket_retry` 只接受 failed/cancelled/skipped。
 - **重启恢复 / 排队泵**：DSH reload 或进程重启后，上个进程遗留的 `running` 工单会被标成 `failed`（错误文本 `interrupted by DSH restart/reload…`，用 `ticket_retry` 重跑）；`ticketAutoRun: true` 时 `apply` 的 15s ticker 按创建时间 FIFO 自动消费 queued 工单（默认 false 仍只等 `ticket_run`/界面「运行」）。`seen` 去重表裁剪到最新 2000 条。
-- **`dryRun`**：`ticket_create` 带 `dryRun: true` 时只校验并返回计划（`dryRun: true, executed: false, plan`），**不写 `tickets.json`、不排队、不会被执行**；去掉 `dryRun` 才会真正建单。
+- **`dryRun`**：`ticket_create` 带 `dryRun: true` 时只校验并返回计划（`dryRun: true, executed: false, plan`），**不写 `tickets.json`、不排队、不会被执行**；去掉 `dryRun` 才会真正建单。配置 `dryRun: true` 或请求带 `dryRun: true` 时，`ticket_run`/`ticket_retry`/`ticket_poll` 也只返回预览、不改队列；即使 `ticketAutoPr: true`，`runTicket` 在 `dryRun` 下也只做本地 commit，**不 `git push`、不开 PR、不回帖**（warning 里写明 skipped），不会发任何上游写请求。
 - **界面**：顶部新增「工单」页签（队列 + 状态筛选、新建/创建并运行、详情：总结/历史/会话/分支/PR、运行/取消/重试/扫描触发）；设置页新增「工单引擎」分组。
-- **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create`、`POST /ticket/run`、`POST /ticket/cancel`、`POST /ticket/retry`、`POST /ticket/poll`（全部要求 `ticketsEnabled`，写入仍受 `writeEnabled` / `allowRepos`）。
+- **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create`、`POST /ticket/run`、`POST /ticket/cancel`、`POST /ticket/retry`、`POST /ticket/poll`（全部要求 `ticketsEnabled`；`create`/`run`/`retry`/`poll` 还要 `writeEnabled` + `allowRepos`，`poll` 会逐个检查 `ticketRepos`；`cancel` 不需写门）。
+- **`dir` 限域**：`ticket_create` 的 `dir` 必须是 `localRoots`（`localRoots` 为空时取 DSH workspace 根及其父目录）内部的绝对路径，越界或相对路径直接 `forbidden`；`dryRun` 计划同样校验，历史工单在 `resolveTicketRepo` 还会再查一次。
 - **验证状态**：真实 DSH worker 闭环已真机跑通一张工单（2026-12-24，`tkt-my0dda21-cc713521`）：真实 `sessionController.create → resolveAgent → prompt → turn/end` 启动独立 worker 会话，在专属 git worktree 中修改 `docs/ARCHITECTURE.md`（+11 行），引擎自动 `git add -A && commit`（提交 `52f8b41`）并把结果回帖到真实 issue #1；工单从 `queued` 走到 `done`、耗时约 103 秒。**仍未验证**：`ticketAutoPr: true` 的真机 push/draft PR（本次该项关闭）、真实平台 `cancel`/超时路径、Gitee 工单。单测仍用假 controller + 本地 bare remote 覆盖这些分支。
 
 ## 配置怎么写、写在哪
