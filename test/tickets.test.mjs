@@ -455,6 +455,25 @@ test('a cancel arriving during PR creation is not overwritten by done: ticket st
   }
 })
 
+test('a corrupt tickets.json is archived once and replaced by an empty queue on the next state write', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-corrupt'
+  fs.rmSync(state, { recursive: true, force: true })
+  fs.mkdirSync(state, { recursive: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true }
+  fs.writeFileSync(path.join(state, 'tickets.json'), '{ this is not json')
+  assert.equal((await listTickets(ctx, config, {})).total, 0)
+  // Second read must not create another archive copy.
+  assert.equal((await listTickets(ctx, config, {})).total, 0)
+  const backups = () => fs.readdirSync(state).filter((f) => f.startsWith('tickets.json.corrupt-'))
+  assert.equal(backups().length, 1)
+  assert.equal(fs.readFileSync(path.join(state, backups()[0]), 'utf8'), '{ this is not json')
+  // The damaged file was moved aside, so the next write creates a clean queue.
+  await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'After corrupt' })
+  assert.equal((await listTickets(ctx, config, {})).total, 1)
+  assert.equal(backups().length, 1)
+})
+
 test('retryTicket clears results of the previous run so a re-queued ticket shows no stale summary/PR/session', async () => {
   const state = process.env.TRACKER_STATE_DIR + '-retry-clean'
   fs.rmSync(state, { recursive: true, force: true })
