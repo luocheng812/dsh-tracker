@@ -31,7 +31,7 @@ function json(body, status = 200) {
 }
 
 /** Build a fake ctx whose sessionController simulates a worker that edits the worktree and reports. */
-function fakeWorkerCtx({ onPrompt } = {}) {
+function fakeWorkerCtx({ onPrompt, endReason } = {}) {
   const sessions = new Map()
   const controller = {
     async create(request) {
@@ -59,7 +59,7 @@ function fakeWorkerCtx({ onPrompt } = {}) {
       const rec = sessions.get(request.sessionId)
       if (onPrompt) onPrompt(rec, request)
       rec.events.push({ type: 'assistant/message', seq: 1, data: { message: { content: [{ type: 'text', text: 'Implemented the fix.\n\n- changed README.md\n- tests: ok' }] } } })
-      rec.events.push({ type: 'turn/end', seq: 2, data: { reason: { kind: 'completed' } } })
+      rec.events.push({ type: 'turn/end', seq: 2, data: { reason: endReason ?? { kind: 'completed' } } })
       return { accepted: true }
     }
   }
@@ -300,4 +300,33 @@ test('ticket routes are disabled by default (ticketsEnabled=false)', async () =>
   const body = await res.json()
   assert.equal(body.error.code, 'forbidden')
   assert.match(body.error.message, /ticket engine is disabled/)
+})
+
+test('a worker turn that ends with error/aborted is a failed ticket, not done, and commits nothing', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-turnfail-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    const { ctx } = fakeWorkerCtx({ endReason: { kind: 'error', message: 'provider exploded' } })
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, localRoots: [root] }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Turn fails', dir: repo })
+    const out = await runTicket(ctx, config, ticket.id, {})
+    assert.equal(out.state, 'failed')
+    assert.match(out.error, /worker turn ended with error: provider exploded/)
+    // no commit was made by the engine and nothing was pushed/commented
+    assert.equal(git(repo, ['status', '--porcelain']), '')
+    assert.equal(git(repo, ['log', '--oneline', '--branches=ticket/*']).split('\n').length, 1)
+    // a failed ticket can be retried: the leftover ticket branch is reset, not a hard error
+    const retried = await retryTicket(ctx, config, ticket.id)
+    assert.equal(retried.state, 'queued')
+    const okCtx = fakeWorkerCtx()
+    okCtx.ctx.__stateDir = state
+    const ok = await runTicket(okCtx.ctx, config, ticket.id, {})
+    assert.equal(ok.state, 'done')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+  }
 })
