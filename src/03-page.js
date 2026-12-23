@@ -655,6 +655,7 @@
       var canMerge = props.writeEnabled && isOpen && hasCap(caps, 'pulls', 'merge')
       var canClose = props.writeEnabled && isOpen && hasCap(caps, 'pulls', 'close')
       var canReopen = props.writeEnabled && !!pull && pull.state === 'closed' && hasCap(caps, 'pulls', 'reopen')
+      var canReady = props.writeEnabled && isOpen && !!pull && pull.isDraft === true && hasCap(caps, 'pulls', 'ready')
       var canComment = props.writeEnabled && hasCap(caps, 'pulls', 'comment')
       var verdicts = platform === 'gitee' ? [['force', t('pulls.review.force')]] : [['approve', t('pulls.review.approve')], ['request_changes', t('pulls.review.request_changes')], ['comment', t('pulls.review.comment')]]
       return h('div', { className: 'dtr-detail dtr-pull-detail' },
@@ -672,7 +673,8 @@
           pull.createdAt ? h('span', null, shortTime(pull.createdAt)) : null,
           pull.webUrl ? h('a', { href: pull.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null) : null,
         pull && pull.body ? h('div', { className: 'dtr-prose' }, pull.body) : null,
-        props.writeEnabled && pull && (canClose || canReopen) ? h('div', { className: 'dtr-row-actions' },
+        props.writeEnabled && pull && (canClose || canReopen || canReady) ? h('div', { className: 'dtr-row-actions' },
+          canReady ? h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { runAction('pull/ready', {}, t('pulls.ready') + ' #' + pull.number + '?') } }, t('pulls.ready')) : null,
           canClose ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
           canReopen ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
         !props.writeEnabled && pull ? h('div', { className: 'dtr-note' }, t('write.disabled')) : null,

@@ -197,6 +197,7 @@
     'pulls.merge.method': '合并方式',
     'pulls.merge.confirm': '确认合并这个 PR？',
     'pulls.close': '关闭',
+    'pulls.ready': '标记为可评审',
     'pulls.reopen': '重新打开',
     'pulls.merged': '已合并',
     'pulls.no.diff': '没有变更内容',
@@ -355,6 +356,8 @@
     'settings.ticketAutoRun.hint': '自动轮询发现新工单时立刻交给 worker 会话（否则只入队列，等 ticket_run 或界面点运行）。@提及 触发的工单来自外部评论，永远不会自动运行：必须先人工确认（ticket_run / 界面「运行」）。',
     'settings.ticketAutoPr': '自动开草稿 PR（ticketAutoPr）',
     'settings.ticketAutoPr.hint': 'worker 改动提交后自动 push 分支并开 draft PR。需要 writeEnabled；不自动合并。',
+    'settings.ticketCleanup': '完成后清理 worktree（ticketCleanup）',
+    'settings.ticketCleanup.hint': 'done 后删除工单的 worktree 与本地 ticket 分支（仅当已开 PR/push，或没有提交时）；没有 PR 的未推送提交不会被丢弃。默认关闭。',
     'settings.ticketLabels': '标签触发（ticketLabels）',
     'settings.ticketLabels.hint': '逗号分隔；带这些标签的 open issue 在 ticket_poll 时会入队一张工单。',
     'settings.ticketMentions': '@提及触发（ticketMentions）',
@@ -502,6 +505,7 @@
     'pulls.merge.method': 'Merge method',
     'pulls.merge.confirm': 'Merge this pull request?',
     'pulls.close': 'Close',
+    'pulls.ready': 'Mark ready for review',
     'pulls.reopen': 'Reopen',
     'pulls.merged': 'Merged',
     'pulls.no.diff': 'No changes',
@@ -695,6 +699,8 @@
     'settings.ticketAutoRun.hint': 'When the 60s poller finds a new ticket, start its worker session immediately (otherwise the ticket only queues until ticket_run or the Run button). @mention tickets come from external comment text and never auto-run: a person must confirm them with ticket_run / Run.',
     'settings.ticketAutoPr': 'Auto draft PR (ticketAutoPr)',
     'settings.ticketAutoPr.hint': 'After the worker commit, push the branch and open a draft PR. Requires writeEnabled; never auto-merges.',
+    'settings.ticketCleanup': 'Clean up worktree on done (ticketCleanup)',
+    'settings.ticketCleanup.hint': 'After done, remove the ticket worktree and local ticket branch (only when a PR was opened/pushed, or there were no commits); unpushed commits without a PR are never discarded. Off by default.',
     'settings.ticketLabels': 'Label triggers (ticketLabels)',
     'settings.ticketLabels.hint': 'Comma separated; an open issue with one of these labels becomes a ticket on ticket_poll.',
     'settings.ticketMentions': '@mention triggers (ticketMentions)',
@@ -1899,6 +1905,7 @@
       var canMerge = props.writeEnabled && isOpen && hasCap(caps, 'pulls', 'merge')
       var canClose = props.writeEnabled && isOpen && hasCap(caps, 'pulls', 'close')
       var canReopen = props.writeEnabled && !!pull && pull.state === 'closed' && hasCap(caps, 'pulls', 'reopen')
+      var canReady = props.writeEnabled && isOpen && !!pull && pull.isDraft === true && hasCap(caps, 'pulls', 'ready')
       var canComment = props.writeEnabled && hasCap(caps, 'pulls', 'comment')
       var verdicts = platform === 'gitee' ? [['force', t('pulls.review.force')]] : [['approve', t('pulls.review.approve')], ['request_changes', t('pulls.review.request_changes')], ['comment', t('pulls.review.comment')]]
       return h('div', { className: 'dtr-detail dtr-pull-detail' },
@@ -1916,7 +1923,8 @@
           pull.createdAt ? h('span', null, shortTime(pull.createdAt)) : null,
           pull.webUrl ? h('a', { href: pull.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null) : null,
         pull && pull.body ? h('div', { className: 'dtr-prose' }, pull.body) : null,
-        props.writeEnabled && pull && (canClose || canReopen) ? h('div', { className: 'dtr-row-actions' },
+        props.writeEnabled && pull && (canClose || canReopen || canReady) ? h('div', { className: 'dtr-row-actions' },
+          canReady ? h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { runAction('pull/ready', {}, t('pulls.ready') + ' #' + pull.number + '?') } }, t('pulls.ready')) : null,
           canClose ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
           canReopen ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
         !props.writeEnabled && pull ? h('div', { className: 'dtr-note' }, t('write.disabled')) : null,
@@ -2647,6 +2655,7 @@
       ticketsEnabled: values.ticketsEnabled === true,
       ticketAutoPr: values.ticketAutoPr === true,
       ticketAutoRun: values.ticketAutoRun === true,
+      ticketCleanup: values.ticketCleanup === true,
       ticketLabels: (values.ticketLabels || []).join(', '),
       ticketMentions: (values.ticketMentions || []).join(', '),
       ticketRepos: (values.ticketRepos || []).join('\n'),
@@ -2723,6 +2732,7 @@
         ticketsEnabled: form.ticketsEnabled === true,
         ticketAutoPr: form.ticketAutoPr === true,
         ticketAutoRun: form.ticketAutoRun === true,
+        ticketCleanup: form.ticketCleanup === true,
         ticketLabels: settingsList(form.ticketLabels),
         ticketMentions: settingsList(form.ticketMentions),
         ticketRepos: settingsList(form.ticketRepos),
@@ -2877,6 +2887,7 @@
             toggleRow('ticketsEnabled', t('settings.ticketsEnabled'), t('settings.ticketsEnabled.hint'), form.ticketsEnabled, function (v) { patchForm(function () { return { ticketsEnabled: v } }) }),
             h('div', { className: 'dtr-set-divider' }),
             toggleRow('ticketAutoPr', t('settings.ticketAutoPr'), t('settings.ticketAutoPr.hint'), form.ticketAutoPr, function (v) { patchForm(function () { return { ticketAutoPr: v } }) }),
+            toggleRow('ticketCleanup', t('settings.ticketCleanup'), t('settings.ticketCleanup.hint'), form.ticketCleanup, function (v) { patchForm(function () { return { ticketCleanup: v } }) }),
             h('div', { className: 'dtr-set-divider' }),
             toggleRow('ticketAutoRun', t('settings.ticketAutoRun'), t('settings.ticketAutoRun.hint'), form.ticketAutoRun, function (v) { patchForm(function () { return { ticketAutoRun: v } }) }),
             h('div', { className: 'dtr-set-divider' }),

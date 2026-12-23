@@ -221,7 +221,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 36)
+  assert.equal(routes.length, 37)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
