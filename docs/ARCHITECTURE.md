@@ -1,21 +1,21 @@
-# 架构（dsh-project-hub 0.3.0–0.3.1）
+# 架构（dsh-tracker 0.3.0–0.3.1）
 
 ## 分层
 
-| 层         | 位置                                             | 职责                                                                                                                                                                                                                                          |
-| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host 入口  | `index.js`                                       | `apply(ctx, config)`：装配 `installRoutes`，并在可选的 `ctx.inject(['tools'], ...)` 中注册 `project_hub` 工具（读 action 始终可用；写 action 受 `writeEnabled` + `agentWrites` 门控；没有 tools 服务时不报错）                                |
-| HTTP 路由  | `lib/routes.js`                                  | 注册 `/api/dsh-project-hub/*` 的 owner-authenticated exact Fetch 路由；统一 JSON、错误码、写开关与 `allowRepos`；`/status` 暴露策略与能力矩阵                                                                                                 |
-| 平台适配   | `lib/platforms/{github,gitee}.js`                | 把平台响应归一为统一 Issue / Milestone / PullRequest / Comment；写操作不重试；令牌脱敏；声明 `CAPABILITIES`                                                                                                                                   |
-| 公共层     | `lib/platforms/{http,shared,errors,registry}.js` | fetch 封装（超时/错误分类/GET 重试/`rawText`）、URL/时间/用户/分页工具、错误类型、适配器注册表与由声明派生的能力矩阵                                                                                                                          |
-| 配置       | `lib/config.js`                                  | 从 DSH credentials 或环境变量解析令牌（不接受 config 明文 token）；默认只读                                                                                                                                                                   |
-| Client     | `src/*.js` → `client.js`                         | 单 bundle 无构建依赖（`src/00–05` 拼接）；侧栏入口 + main 整页 + DSH 官方 Settings 的「项目看板」设置页（`settings.section` / `settings.section.icon`）；三视图（Issue / Milestone / PR）；React + jsdom UI 测试直接挂载 `client.js`          |
-| 设置与工具 | `lib/settings.js`、`lib/tools.js`、`lib/hub.js`  | `/settings` 的读写与校验（令牌只经 DSH credentials 的 describe/set/unset，配置只经 configEditor.edit）；`project_hub` 工具（读 + 受门控的写 action，写 action 复用 HTTP 路由）；`hub.js` 给 routes 与工具共用 policy/allowHosts/registry 构造 |
+| 层         | 位置                                                | 职责                                                                                                                                                                                                                                          |
+| ---------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host 入口  | `index.js`                                          | `apply(ctx, config)`：装配 `installRoutes`，并在可选的 `ctx.inject(['tools'], ...)` 中注册 `tracker` 工具（读 action 始终可用；写 action 受 `writeEnabled` + `agentWrites` 门控；没有 tools 服务时不报错）                                    |
+| HTTP 路由  | `lib/routes.js`                                     | 注册 `/api/dsh-tracker/*` 的 owner-authenticated exact Fetch 路由；统一 JSON、错误码、写开关与 `allowRepos`；`/status` 暴露策略与能力矩阵                                                                                                     |
+| 平台适配   | `lib/platforms/{github,gitee}.js`                   | 把平台响应归一为统一 Issue / Milestone / PullRequest / Comment；写操作不重试；令牌脱敏；声明 `CAPABILITIES`                                                                                                                                   |
+| 公共层     | `lib/platforms/{http,shared,errors,registry}.js`    | fetch 封装（超时/错误分类/GET 重试/`rawText`）、URL/时间/用户/分页工具、错误类型、适配器注册表与由声明派生的能力矩阵                                                                                                                          |
+| 配置       | `lib/config.js`                                     | 从 DSH credentials 或环境变量解析令牌（不接受 config 明文 token）；默认只读                                                                                                                                                                   |
+| Client     | `src/*.js` → `client.js`                            | 单 bundle 无构建依赖（`src/00–05` 拼接）；侧栏入口 + main 整页 + DSH 官方 Settings 的「项目追踪」设置页（`settings.section` / `settings.section.icon`）；三视图（Issue / Milestone / PR）；React + jsdom UI 测试直接挂载 `client.js`          |
+| 设置与工具 | `lib/settings.js`、`lib/tools.js`、`lib/tracker.js` | `/settings` 的读写与校验（令牌只经 DSH credentials 的 describe/set/unset，配置只经 configEditor.edit）；`tracker` 工具（读 + 受门控的写 action，写 action 复用 HTTP 路由）；`tracker.js` 给 routes 与工具共用 policy/allowHosts/registry 构造 |
 
 ## 数据流
 
 ```
-client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
+client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
                                                       |
                                               lib/platforms/registry.js
                                               /                     \
@@ -46,19 +46,19 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 
 ## 0.3.0 新增（设置页与 agent 工具）
 
-- **Settings 页**：client 在 `factory.apply` 里注册 `settings.section`（组件 `HubSettingsSection`）与 `settings.section.icon`（`EntryIcon`），id `dsh-project-hub`、order 60、locale `dshProjectHub`。设置页根节点是 `.dph-root.dph-set-root` 并内嵌 `<style>{CSS}</style>`，样式全部走 DSH 主题 token。
+- **Settings 页**：client 在 `factory.apply` 里注册 `settings.section`（组件 `TrackerSettingsSection`）与 `settings.section.icon`（`EntryIcon`），id `dsh-tracker`、order 60、locale `dshTracker`。设置页根节点是 `.dtr-root.dtr-set-root` 并内嵌 `<style>{CSS}</style>`，样式全部走 DSH 主题 token。
 - **Host /settings 路由**（同一路径，`methods: ['GET','POST']`）：GET 返回 `{values, tokens: {github, gitee}, writable: {config, tokens}, defaults}`——`tokens.*` 只含 `tokenRef/configured/source/masked/writable/envName`，无 token 值；POST 校验 `writeEnabled/dryRun/allowRepos/allowHosts/github/gitee/tokens/clearTokens`，令牌经 `ctx.get('credentials').set/unset`，策略经 `ctx.configEditor.edit(ctx.fiber.entry, change)` 写回 profile patch，写后 Loader 重载本插件。无 configEditor / credentials 时 GET 返回 `writable:false`，POST 返回 400 `unsupported`。沿用 `Sec-Fetch-Site` CSRF 防护与审计（`settings.update`，仅记字段名）。
-- **工具**：`lib/tools.js` 导出 `PROJECT_HUB_TOOL`（静态 schema）、`createProjectHubTool(ctx, config)`（绑定真实 ctx 的 execute）与 `runProjectHub(args, exec, deps)`（纯函数可测）。action = status | projects | issues | issue | pulls | pull | milestones。只调用 adapter 的 GET/list 方法；`buildRegistry`（`lib/hub.js`）保证与 UI 相同的 allowHosts 过滤。错误在 execute 内转成 `错误 (code): message` 文本。
-- **改名**：「项目枢纽 / Project hub」→「项目看板 / Project board」；package 名、id、路由、slot id、NS 不变。
+- **工具**：`lib/tools.js` 导出 `TRACKER_TOOL`（静态 schema）、`createTrackerTool(ctx, config)`（绑定真实 ctx 的 execute）与 `runTracker(args, exec, deps)`（纯函数可测）。action = status | projects | issues | issue | pulls | pull | milestones。只调用 adapter 的 GET/list 方法；`buildRegistry`（`lib/tracker.js`）保证与 UI 相同的 allowHosts 过滤。错误在 execute 内转成 `错误 (code): message` 文本。
+- **改名**：2026-12-23 起全面改名 `dsh-project-hub` → `dsh-tracker`（工具 `project_hub` → `tracker`，显示名「项目追踪 / Project tracker」，路由前缀 `/api/dsh-tracker`，state 目录 `%LOCALAPPDATA%\dsh-tracker`，凭据引用默认 `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN`，旧 ref 仍可显式配置）；更早一次「项目枢纽 / Project hub → 项目看板 / Project board」的历史见 CHANGELOG。package 名、id、路由、slot id、NS 随本次改名同步更换。
 - **UI**：主页面与设置页视觉重做（新 token 化 CSS、卡片/行层次、状态图标、focus-visible、spinner 降级）；截图在 `docs/screenshots/`，渲染脚本 `scripts/preview-ui.mjs`（JSDOM 真实 client + mock API → headless Chrome 截图）。
 - **测试**：`test/settings.test.mjs`（后端 8）、`test/tools.test.mjs`（10）、`test/settings-ui.test.mjs`（6）；路由数 22→23。
 
 ## 0.3.1 补充：本地 git 优先（「我的项目」）
 
 - `lib/localgit.js`：只读本地 git 层。`resolveScanRoots(ctx, config)` → 配置的 `localRoots` 优先，否则 `ctx.get('workspaceRegistry').list()` 的 path 及其父目录；`candidateRepos` 扫根目录自身与一级子目录的 `.git`；`readRepo` 用 `git status --porcelain=v2 --branch --untracked-files=normal` + `git log -1` + `git remote get-url origin`；`readRepoDetail` 用 `git log -12`、`git for-each-ref refs/heads`、`git diff --numstat`、`git stash list`、`git log @{u}..HEAD`；`scanRepos` 聚合 counts（total/dirty/ahead/noUpstream/noCommits），15s TTL 内存缓存，并发 8；所有 git 调用 8s 超时、不写任何文件。所有 remote URL 去掉 https 凭据后才返回浏览器；`localRoots` 必须是已存在的绝对目录（`validateRoots`）。
-- 新路由：`GET /api/dsh-project-hub/local`（`?refresh=1` 跳过缓存）、`GET /api/dsh-project-hub/local/repo?dir=...`（只在快照里查，未知目录 404）。路由总数 23 → 25。
-- 客户端：`src/03a-local.js` 的 `LocalView` + `LocalDetail`；`ProjectHubPage` 顶部模式切换 `mode: 'local' | 'remote'`（默认 local）；local 只调用 /local*，remote 才调用 status/projects/issues 等远端接口。`localRoots` 加入 `lib/settings.js` 的 EDITABLE_KEYS 与设置页表单（第 3 个 textarea）。
-- `project_hub` 工具：新增 action `local` 与 `local_repo`（参数 `dir`）。
+- 新路由：`GET /api/dsh-tracker/local`（`?refresh=1` 跳过缓存）、`GET /api/dsh-tracker/local/repo?dir=...`（只在快照里查，未知目录 404）。路由总数 23 → 25。
+- 客户端：`src/03a-local.js` 的 `LocalView` + `LocalDetail`；`TrackerPage` 顶部模式切换 `mode: 'local' | 'remote'`（默认 local）；local 只调用 /local*，remote 才调用 status/projects/issues 等远端接口。`localRoots` 加入 `lib/settings.js` 的 EDITABLE_KEYS 与设置页表单（第 3 个 textarea）。
+- `tracker` 工具：新增 action `local` 与 `local_repo`（参数 `dir`）。
 - 测试：`test/localgit.test.mjs` 11 个（真实临时 git 仓库），client +2，settings/settings-ui/tools 各补断言；123 tests。
 
 ## 0.3.3 之后：PR CI 检查 / 评审 / 行内评论 + runtime skill
@@ -67,16 +67,16 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 - **适配器**（`lib/platforms/gitee.js`）：`getPullChecks`（`/commits/{sha}/check-runs?pull_request_id=`，容忍 `{check_runs}` 或数组）、`listReviewComments`（`comment_type=diff_comment`，`new_line` → `line`，`resolved`）、`createReviewComment`（`path` + `position` diff 位置，不是文件行号）；**无 `listReviews`**（Gitee 无 reviews 端点，`CAPABILITIES.pulls.reviews` 缺省）。
 - **能力矩阵**：GitHub/Gitee 的 `pulls` 新增 `checks` / `reviewComments` / `reviewComment`；GitHub 另有 `reviews`。UI 按 `hasCap` 决定是否请求与渲染，不支持的平台不会发请求。
 - **新路由（25 → 29）**：`GET /pull/checks`、`GET /pull/reviews`、`GET /pull/review-comments`（GET）与 `POST /pull/review-comment`（写入，走 `assertWriteAllowed` + `performWrite` 的 dryRun / 幂等 / 审计；Gitee 必须 `position`，GitHub 必须 `line`）。
-- **工具**：`project_hub` 新增只读 `pull_checks`、`pull_review_comments`（与其它 action 一样只发 GET）；工具描述与 schema enum 同步。
-- **runtime skill**：`lib/skill.js` 导出 `registerProjectHubSkill`，`apply` 里 `ctx.inject(['skills'], ...)` 调 `skills.register({name:'project-hub', source:'runtime', provider:'dsh-project-hub', content, description})`；告诉 DSH agent 何时用 `project_hub`、各 action 的必填参数和配置入口。没有 skills 服务时不报错。
+- **工具**：`tracker` 新增只读 `pull_checks`、`pull_review_comments`（与其它 action 一样只发 GET）；工具描述与 schema enum 同步。
+- **runtime skill**：`lib/skill.js` 导出 `registerTrackerSkill`，`apply` 里 `ctx.inject(['skills'], ...)` 调 `skills.register({name:'tracker', source:'runtime', provider:'dsh-tracker', content, description})`；告诉 DSH agent 何时用 `tracker`、各 action 的必填参数和配置入口。没有 skills 服务时不报错。
 - **UI**：PullsView 详情增加 CI 检查（总体状态/每项/详情链接/刷新）、已提交评审（GitHub）、行内评审评论列表与发布表单（path/位置/正文）。`submitInline` 先刷新再 setNotice，成功提示不被清掉。
 - **测试**：适配器 GitHub/Gitee 各 2–3 个、路由 2 个、工具 2 个、client 2 个、skill 1 个；140 tests pass。
 
 ## 0.3.3 之后：agent 写 action（`agentWrites` + 复用 HTTP 路由）
 
 - **共享写门控** `lib/writegateway.js`：从 `lib/routes.js` 抽出 `createWriteGateway({ ctx, config, policy })` → `{ audit, isDryRun, dryRunValue, performWrite, assertWriteAllowed }`。路由与 agent 工具写 action 共用同一套 `writeEnabled` / `allowRepos` / `dryRun` / 幂等 / 审计逻辑，不维护两套。`lib/routes.js` 的 `createRoutes` 返回值新增 `gateway`。
-- **agent 写开关** `config.agentWrites`（`policyOf(config).agentWrites`，默认 false）：与 `writeEnabled` 独立，只有两者都为 true 时工具写 action 才放行；仍受 `allowRepos`、`dryRun` 约束。`status` / 工具输出会显示 `Agent 写操作（agentWrites）: 已开启 / 关闭（默认）`。`lib/settings.js` 的 `EDITABLE_KEYS`/`describeSettings`/`parseSettingsUpdate` 与设置页 `HubSettingsSection` 均支持 `agentWrites`（新增开关与 zh/en i18n）。
-- **工具写 action**（`lib/tools.js` + `lib/toolwrite.js`）：`issue_create`、`issue_update`、`issue_comment`、`pull_create`、`pull_comment`、`pull_review_comment`、`pull_review`、`pull_merge`、`pull_close`、`milestone_create`、`milestone_update`、`milestone_delete`。`runProjectHubWrite` 先查 `agentWrites`，再把工具参数映射成 UI 用同一路由的 POST body，调用 `createRoutes(...).routes` 里对应 route 的 `fetch`（与界面走同一实现）。工具 schema 增加 `title/body/head/base/draft/verdict/force/path/line/position/side/commitId/expectedHeadSha/method/deleteBranch/closeRelatedIssue/reopen/dueOn/description/dryRun/idempotencyKey`。
+- **agent 写开关** `config.agentWrites`（`policyOf(config).agentWrites`，默认 false）：与 `writeEnabled` 独立，只有两者都为 true 时工具写 action 才放行；仍受 `allowRepos`、`dryRun` 约束。`status` / 工具输出会显示 `Agent 写操作（agentWrites）: 已开启 / 关闭（默认）`。`lib/settings.js` 的 `EDITABLE_KEYS`/`describeSettings`/`parseSettingsUpdate` 与设置页 `TrackerSettingsSection` 均支持 `agentWrites`（新增开关与 zh/en i18n）。
+- **工具写 action**（`lib/tools.js` + `lib/toolwrite.js`）：`issue_create`、`issue_update`、`issue_comment`、`pull_create`、`pull_comment`、`pull_review_comment`、`pull_review`、`pull_merge`、`pull_close`、`milestone_create`、`milestone_update`、`milestone_delete`。`runTrackerWrite` 先查 `agentWrites`，再把工具参数映射成 UI 用同一路由的 POST body，调用 `createRoutes(...).routes` 里对应 route 的 `fetch`（与界面走同一实现）。工具 schema 增加 `title/body/head/base/draft/verdict/force/path/line/position/side/commitId/expectedHeadSha/method/deleteBranch/closeRelatedIssue/reopen/dueOn/description/dryRun/idempotencyKey`。
 - **审计归因**：`lib/governance.js` 的 audit 记录可带 `via` / `agent` / `callId`；`lib/writegateway.js` 用 `AsyncLocalStorage`（`runAsAgent(actor, fn)`）在写路由调用期间注入 `{via:'agent', agent: 会话 id, callId}`。HTTP 路由调用的写记录没有这些字段。
 - **安全**：agent 写不经过审批弹窗（当前会话 approval 策略可为 `never`），因此默认 `agentWrites=false` 且须用户显式在配置/设置页开启；关闭时返回 `forbidden` 且不发任何上游请求。写 action 不执行 git commit/push。
 - **测试**：`test/tools.test.mjs` 新增 9 个写 action 测试（默认拒绝、writeEnabled=false 拒绝、allowRepos 拒绝、dryRun 计划、issue_comment 成功 + 审计 via/agent/callId、idempotencyKey 重放、pull_review/pull_merge/milestone_create 参数映射、缺参 invalid、status 显示 agentWrites）。全量 149 tests pass。
@@ -84,12 +84,12 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 ## 0.3.3 之后：M2 工单引擎（`lib/tickets.js` + `/ticket*` 路由 + 独立 worker 会话）
 
 - **模块**：`lib/tickets.js`：`ticketPolicy` / `ticketRepoList`、工单 store（`tickets.json`，`serialize` 串行写，`createTicket`+`triggerKey` 去重）、`runTicket`（worktree → worker → commit → draft PR → 回帖）、`queueTicketRun`（模块级串行队列）、`cancelTicket` / `retryTicket`、`pollTicketRepo` / `pollTicketTriggers`（标签 + 提及，`seen` 去重）。
-- **配置**：`ticketsEnabled`（默认 false，总开关）、`ticketAutoRun`、`ticketAutoPr`、`ticketLabels`、`ticketMentions`、`ticketRepos`、`ticketPreset`（默认 `standard`）、`ticketTimeoutSec`（30–3600，默认 1200）。`lib/settings.js` 的 `EDITABLE_KEYS` / `describeSettings` / `parseSettingsUpdate`、设置页 `HubSettingsSection`（工单引擎分组）与 zh/en i18n 同步；`ticketPolicy` 另可读，默认全关。
+- **配置**：`ticketsEnabled`（默认 false，总开关）、`ticketAutoRun`、`ticketAutoPr`、`ticketLabels`、`ticketMentions`、`ticketRepos`、`ticketPreset`（默认 `standard`）、`ticketTimeoutSec`（30–3600，默认 1200）。`lib/settings.js` 的 `EDITABLE_KEYS` / `describeSettings` / `parseSettingsUpdate`、设置页 `TrackerSettingsSection`（工单引擎分组）与 zh/en i18n 同步；`ticketPolicy` 另可读，默认全关。
 - **worker 会话**：`runTicket` 取 `ctx.get("sessionController")` → `create({sessionId, cwd: worktree.path, agentPreset})` → `resolveAgent` → `controller.prompt({requestId, sessionId, mode:"queue", content:[…]}, signal)` → 轮询 `agent.session.readEvents(startSeq)` 等 `turn/end`。超时用 `agent.cancel({kind:"user"})` 并抛错；`lastAssistantText` 取最后一条 `assistant/message` 的 text 块作为 summary。`turn/end` 的 `reason.kind !== completed` 时把工单标 failed（不提交、不写回），本轮修复。
-- **worktree**：`git -C <repo> worktree add -b ticket/<id> <stateDir>/worktrees/<id> <baseBranch>`（base 取 origin/HEAD → main/master → 当前分支）；repo 用 `ticket.dir` 或 `scanRepos` 的 slug 匹配；结束后 `git add -A && commit`（`-c user.name=dsh-project-hub -c user.email=dsh-project-hub@localhost`），`diff --stat` 存 `diffStat`。
+- **worktree**：`git -C <repo> worktree add -b ticket/<id> <stateDir>/worktrees/<id> <baseBranch>`（base 取 origin/HEAD → main/master → 当前分支）；repo 用 `ticket.dir` 或 `scanRepos` 的 slug 匹配；结束后 `git add -A && commit`（`-c user.name=dsh-tracker -c user.email=dsh-tracker@localhost`），`diff --stat` 存 `diffStat`。
 - **写回**：`callRoute` 以 `runAsAgent({agent: ticket.id, callId: "ticket-runner:" + id}, …)` 调 `createRoutes(...)` 里的 `/pull/create`（draft, `idempotencyKey: ticket-pr:<id>`）与 `/issue/comment`（`idempotencyKey: ticket-result:<id>`）；失败只记 `warning`，不把已完成工单改 failed。
 - **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create|run|cancel|retry|poll`（`assertTicketsEnabled` → `forbidden`）。
-- **工具**：`lib/tools.js` 的 `TICKET_ACTIONS`（7 个）在 platform/project 必填检查前分派到 `runProjectHubTickets`；schema 增加 `ticketId` / `run` / `issueUrl`；`status` 增加 `工单引擎（ticketsEnabled）` 行；runtime skill 增「工单 action（M2）」一节。
+- **工具**：`lib/tools.js` 的 `TICKET_ACTIONS`（7 个）在 platform/project 必填检查前分派到 `runTrackerTickets`；schema 增加 `ticketId` / `run` / `issueUrl`；`status` 增加 `工单引擎（ticketsEnabled）` 行；runtime skill 增「工单 action（M2）」一节。
 - **定时轮询**：`index.js` 的 `apply` 在 `ticketsEnabled && ticketRepos.length` 时用 `ctx.effect` 注册 60s `setInterval`（`unref`），每 tick `pollTicketTriggers`；`ticketAutoRun` 时把新 tickets 依次 `queueTicketRun`。
 - **重启恢复 + 排队泵**：`apply` 在 `ticketsEnabled` 时注册 15s `ctx.effect` ticker；启动即 `recoverTickets`（把不属于本进程 `activeWorkers` / `scheduledIds` 的 `running` 标 failed，`history` 记 `interrupted by DSH restart/reload`，可 `ticket_retry`）；`pumpTickets` 只在 `ticketAutoRun:true` 时把最老的 queued 交给 `queueTicketRun`（串行、`scheduledIds` 去重）；`seen` 用 `pruneSeen` 裁剪到 2000。
 - **UI**：`src/03b-tickets.js` 的 `TicketsView`（modebar「工单」），zh/en i18n（`tickets.*` / `mode.tickets` / `ticket.settings.*`）。

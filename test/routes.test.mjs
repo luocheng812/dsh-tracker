@@ -38,7 +38,7 @@ test('status lists connected accounts and policy', async () => {
   const { ctx } = makeCtx()
   const { routes } = createRoutes({ ctx, config: { writeEnabled: false }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl: fakeFetch })
   const status = routes.find((r) => r.path.endsWith('/status'))
-  const res = await status.fetch(new Request('http://x/api/dsh-project-hub/status'))
+  const res = await status.fetch(new Request('http://x/api/dsh-tracker/status'))
   const json = await res.json()
   assert.equal(json.ok, true)
   assert.equal(json.value.accounts[0].login, 'alice')
@@ -53,7 +53,7 @@ test('writes are rejected while writeEnabled is false', async () => {
   const { routes } = createRoutes({ ctx, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl: fakeFetch })
   const create = routes.find((r) => r.path.endsWith('/issue/create'))
   const res = await create.fetch(
-    new Request('http://x/api/dsh-project-hub/issue/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
+    new Request('http://x/api/dsh-tracker/issue/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
   )
   assert.equal(res.status, 403)
   const json = await res.json()
@@ -73,7 +73,7 @@ test('write allowed only for allowRepos when configured', async () => {
   const { routes } = createRoutes({ ctx, config: { writeEnabled: true, allowRepos: ['alice/other'] }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
   const create = routes.find((r) => r.path.endsWith('/issue/create'))
   const res = await create.fetch(
-    new Request('http://x/api/dsh-project-hub/issue/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
+    new Request('http://x/api/dsh-tracker/issue/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
   )
   assert.equal(res.status, 403)
   assert.equal(called, 0)
@@ -106,21 +106,21 @@ import { resolveAccounts, resolveToken } from '../lib/config.js'
 
 test('resolveToken reads credentials.resolve and falls back to env', async () => {
   const ctx = {
-    get: (name) => (name === 'credentials' ? { resolve: async (ref) => (ref === 'PROJECT_HUB_GITHUB_TOKEN' ? { value: 'from-cred', source: 'stored' } : undefined) } : null)
+    get: (name) => (name === 'credentials' ? { resolve: async (ref) => (ref === 'TRACKER_GITHUB_TOKEN' ? { value: 'from-cred', source: 'stored' } : undefined) } : null)
   }
-  assert.equal(await resolveToken(ctx, { platform: 'github', tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', envName: 'GITHUB_TOKEN_NOT_SET' }), 'from-cred')
-  process.env.DSH_PROJECT_HUB_TEST_TOKEN = 'from-env'
-  assert.equal(await resolveToken(ctx, { platform: 'github', tokenRef: 'MISSING_REF', envName: 'DSH_PROJECT_HUB_TEST_TOKEN' }), 'from-env')
-  delete process.env.DSH_PROJECT_HUB_TEST_TOKEN
+  assert.equal(await resolveToken(ctx, { platform: 'github', tokenRef: 'TRACKER_GITHUB_TOKEN', envName: 'GITHUB_TOKEN_NOT_SET' }), 'from-cred')
+  process.env.DSH_TRACKER_TEST_TOKEN = 'from-env'
+  assert.equal(await resolveToken(ctx, { platform: 'github', tokenRef: 'MISSING_REF', envName: 'DSH_TRACKER_TEST_TOKEN' }), 'from-env')
+  delete process.env.DSH_TRACKER_TEST_TOKEN
 })
 
 test('resolveAccounts only includes platforms with tokens', async () => {
-  process.env.DSH_PROJECT_HUB_TEST_ROUTE_TOKEN = 'a'
+  process.env.DSH_TRACKER_TEST_ROUTE_TOKEN = 'a'
   const ctx = {
-    get: (name) => (name === 'credentials' ? { resolve: async (ref) => (ref === 'CUSTOM_GITHUB_REF' ? { value: process.env.DSH_PROJECT_HUB_TEST_ROUTE_TOKEN } : undefined) } : null)
+    get: (name) => (name === 'credentials' ? { resolve: async (ref) => (ref === 'CUSTOM_GITHUB_REF' ? { value: process.env.DSH_TRACKER_TEST_ROUTE_TOKEN } : undefined) } : null)
   }
   const accounts = await resolveAccounts(ctx, { github: { tokenRef: 'CUSTOM_GITHUB_REF' }, gitee: { enabled: false } })
-  delete process.env.DSH_PROJECT_HUB_TEST_ROUTE_TOKEN
+  delete process.env.DSH_TRACKER_TEST_ROUTE_TOKEN
   assert.equal(accounts.length, 1)
   assert.equal(accounts[0].platform, 'github')
 })

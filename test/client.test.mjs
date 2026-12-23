@@ -147,8 +147,8 @@ test('write mode: create issue and edit it from the detail view', async () => {
   const { ui, calls } = await openRepo(true)
   try {
     await ui.clickButton('新建 Issue')
-    const inputs = ui.container.querySelectorAll('.dph-form .dph-input')
-    const textarea = ui.container.querySelector('.dph-form .dph-textarea')
+    const inputs = ui.container.querySelectorAll('.dtr-form .dtr-input')
+    const textarea = ui.container.querySelector('.dtr-form .dtr-textarea')
     await ui.setValue(inputs[0], 'A new issue')
     await ui.setValue(textarea, 'Details')
     await ui.setValue(inputs[1], 'bug, p1')
@@ -162,8 +162,8 @@ test('write mode: create issue and edit it from the detail view', async () => {
     await ui.flush()
     await ui.clickButton('编辑')
     assert.match(ui.text(), /编辑 Issue/)
-    const editForm = [...ui.container.querySelectorAll('.dph-form')].pop()
-    const editInputs = editForm.querySelectorAll('.dph-input')
+    const editForm = [...ui.container.querySelectorAll('.dtr-form')].pop()
+    const editInputs = editForm.querySelectorAll('.dtr-input')
     await ui.setValue(editInputs[0], 'Edited issue')
     await ui.setSelect(editForm.querySelector('select'), 'closed')
     await ui.clickButton('保存修改')
@@ -220,9 +220,9 @@ test('milestone edit sends PATCH-equivalent payload including due date and state
     await ui.flush()
     assert.match(ui.text(), /Milestone desc/)
     await ui.clickButton('编辑')
-    const form = ui.container.querySelector('.dph-form')
+    const form = ui.container.querySelector('.dtr-form')
     assert.match(form.textContent, /编辑 Milestone/)
-    const inputs = form.querySelectorAll('.dph-input')
+    const inputs = form.querySelectorAll('.dtr-input')
     await ui.setValue(inputs[0], 'v1 edited')
     await ui.setValue(inputs[1], '2026-11-30')
     await ui.setSelect(form.querySelector('select'), 'closed')
@@ -250,7 +250,7 @@ test('pull request detail gates actions by state and sends merge safety fields',
     assert.ok(ui.button('合并'))
     assert.ok(ui.button('关闭'))
     assert.equal(ui.button('重新打开'), undefined)
-    const checkbox = [...ui.container.querySelectorAll('input[type=checkbox]')].find((c) => c.closest('.dph-row-actions'))
+    const checkbox = [...ui.container.querySelectorAll('input[type=checkbox]')].find((c) => c.closest('.dtr-row-actions'))
     await ui.click(checkbox)
     await ui.clickButton('合并')
     const merge = calls.find((c) => c.route === 'pull/merge')
@@ -310,8 +310,8 @@ test('pull request create form sends head/base/title/body/draft', async () => {
     await ui.clickButton('Pull Request')
     await ui.flush()
     await ui.clickButton('新建 Pull Request')
-    const form = ui.container.querySelector('.dph-form')
-    const inputs = form.querySelectorAll('.dph-input')
+    const form = ui.container.querySelector('.dtr-form')
+    const inputs = form.querySelectorAll('.dtr-input')
     await ui.setValue(inputs[0], 'New PR')
     await ui.setValue(inputs[1], 'feat/x')
     await ui.setValue(inputs[2], 'main')
@@ -335,7 +335,7 @@ test('issue list pager requests the next page and disables previous on page one'
   }
   const { ui, calls } = await openRepo(false, pages)
   try {
-    assert.ok(ui.container.querySelector('.dph-pager'))
+    assert.ok(ui.container.querySelector('.dtr-pager'))
     const prev = ui.buttons().find((b) => b.textContent.includes('上一页'))
     assert.equal(prev.disabled, true)
     await ui.clickButton('下一页')
@@ -381,8 +381,8 @@ test('editing a GitHub issue preserves every assignee', async () => {
     await ui.clickButton('Hello issue')
     await ui.flush()
     await ui.clickButton('编辑')
-    const form = [...ui.container.querySelectorAll('.dph-form')].pop()
-    const inputs = form.querySelectorAll('.dph-input')
+    const form = [...ui.container.querySelectorAll('.dtr-form')].pop()
+    const inputs = form.querySelectorAll('.dtr-input')
     assert.equal(inputs[2].value, 'alice, bob')
     await ui.setValue(inputs[0], 'Renamed')
     await ui.clickButton('保存修改')
@@ -399,8 +399,8 @@ test('clearing a GitHub milestone due date sends dueOn: null', async () => {
     await ui.clickButton('Milestone')
     await ui.flush()
     await ui.clickButton('编辑')
-    const form = ui.container.querySelector('.dph-form')
-    await ui.setValue(form.querySelectorAll('.dph-input')[1], '')
+    const form = ui.container.querySelector('.dtr-form')
+    await ui.setValue(form.querySelectorAll('.dtr-input')[1], '')
     await ui.clickButton('保存修改')
     const update = calls.find((c) => c.route === 'milestone/update')
     assert.ok(update)
@@ -455,7 +455,7 @@ test('project list offers Load more when the Host reports a next page and append
   try {
     ui.setHandler(async (url, init) => {
       const u = new URL(url, 'http://localhost/')
-      const name = u.pathname.replace(/^.*\/api\/dsh-project-hub\//, '')
+      const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
       const isPage2 = name === 'projects' && u.searchParams.get('page') === '2'
       const result = (isPage2 ? handlers['projects?page=2'] : undefined) ?? handlers[name]
       if (typeof result === 'function') return jsonResponse({ ok: true, value: await result(Object.fromEntries(u.searchParams), init.body) })
@@ -597,17 +597,17 @@ test('local-first load does not contact GitHub/Gitee until the remote tab is ope
   try {
     await ui.flush()
     const urls = ui.fetchCalls.map((c) => c.url)
-    assert.ok(urls.some((u) => u.includes('api/dsh-project-hub/local')))
+    assert.ok(urls.some((u) => u.includes('api/dsh-tracker/local')))
     assert.equal(
-      urls.some((u) => /api\/dsh-project-hub\/(status|projects)/.test(u)),
+      urls.some((u) => /api\/dsh-tracker\/(status|projects)/.test(u)),
       false,
       'mount in local mode must stay offline: ' + urls.join(', ')
     )
     await ui.clickButton('远端 Issue / PR')
     await ui.flush()
     const after = ui.fetchCalls.map((c) => c.url)
-    assert.ok(after.some((u) => u.includes('api/dsh-project-hub/status')))
-    assert.ok(after.some((u) => u.includes('api/dsh-project-hub/projects')))
+    assert.ok(after.some((u) => u.includes('api/dsh-tracker/status')))
+    assert.ok(after.some((u) => u.includes('api/dsh-tracker/projects')))
   } finally {
     await ui.unmount()
   }
@@ -631,7 +631,7 @@ test('查看远端 Issue / PR from a local repo opens remote mode and selects th
     assert.match(ui.text(), /alice\/demo/)
     assert.match(ui.text(), /Hello issue/)
     const urls = ui.fetchCalls.map((c) => c.url)
-    assert.ok(urls.some((u) => u.includes('api/dsh-project-hub/issues')))
+    assert.ok(urls.some((u) => u.includes('api/dsh-tracker/issues')))
   } finally {
     await ui.unmount()
   }
@@ -643,9 +643,9 @@ test('mounting the hub in local mode only fetches local endpoints', async () => 
   try {
     await ui.flush()
     const urls = ui.fetchCalls.map((c) => c.url)
-    assert.ok(urls.includes('api/dsh-project-hub/local'))
+    assert.ok(urls.includes('api/dsh-tracker/local'))
     assert.equal(
-      urls.some((u) => /api\/dsh-project-hub\/(status|projects|issues|pulls|milestones)/.test(u)),
+      urls.some((u) => /api\/dsh-tracker\/(status|projects|issues|pulls|milestones)/.test(u)),
       false
     )
   } finally {
@@ -702,9 +702,9 @@ test('write mode can post a GitHub inline review comment with line/path', async 
     await ui.flush()
     await ui.clickButton('Fix crash')
     await ui.flush()
-    const pathInput = [...ui.container.querySelectorAll('.dph-inline-form input')][0]
-    const lineInput = [...ui.container.querySelectorAll('.dph-inline-form input')][1]
-    const area = ui.container.querySelector('.dph-inline-form textarea')
+    const pathInput = [...ui.container.querySelectorAll('.dtr-inline-form input')][0]
+    const lineInput = [...ui.container.querySelectorAll('.dtr-inline-form input')][1]
+    const area = ui.container.querySelector('.dtr-inline-form textarea')
     await ui.setValue(pathInput, 'src/b.js')
     await ui.setValue(lineInput, '12')
     await ui.setValue(area, 'please fix this')
@@ -739,7 +739,7 @@ test('tickets mode renders the queue, creates a ticket and shows the worker summ
   const calls = []
   ui.setHandler(async (url, init) => {
     const u = new URL(url, 'http://localhost/')
-    const name = u.pathname.replace(/^.*\/api\/dsh-project-hub\//, '')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
     calls.push({ name, method: init.method || 'GET', body: init.body })
     if (name === 'tickets') return jsonResponse({ ok: true, value: { enabled: true, policy: { enabled: true }, items: [ticket], total: 1 } })
     if (name === 'ticket') return jsonResponse({ ok: true, value: ticket })
@@ -757,7 +757,7 @@ test('tickets mode renders the queue, creates a ticket and shows the worker summ
     assert.match(ui.text(), /Worker 总结/)
     assert.match(ui.text(), /Implemented the fix in README\.md/)
     assert.match(ui.text(), /已完成/)
-    const titleInput = [...ui.container.querySelectorAll('input.dph-input')].find((el) => !el.placeholder)
+    const titleInput = [...ui.container.querySelectorAll('input.dtr-input')].find((el) => !el.placeholder)
     const projectInput = [...ui.container.querySelectorAll('input[placeholder="owner/repo"]')][0]
     await ui.setValue(projectInput, 'alice/demo')
     await ui.setValue(titleInput, 'New ticket')

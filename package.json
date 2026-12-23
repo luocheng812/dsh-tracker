@@ -1,9 +1,9 @@
 {
-  "name": "dsh-project-hub",
-  "version": "0.3.3",
+  "name": "dsh-tracker",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "项目看板（Project board）：先看本地 git 项目状态（未提交/未推送/提交），再下钻 GitHub 与 Gitee 的 Issue、Milestone 与 PR；带设置页与 project_hub 工具（读 + 受 agentWrites 门控的写 action）。",
+  "description": "项目追踪（Project tracker）：先看本地 git 项目状态（未提交/未推送/提交），再下钻 GitHub 与 Gitee 的 Issue、Milestone 与 PR；带设置页与 tracker 工具（读 + 受 agentWrites 门控的写 action）。",
   "icon": "icon.svg",
   "exports": {
     ".": "./index.js",
@@ -74,10 +74,10 @@
   "packageManager": "pnpm@12.18.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/luocheng812/dsh-project-hub.git"
+    "url": "git+https://github.com/luocheng812/dsh-tracker.git"
   },
-  "homepage": "https://github.com/luocheng812/dsh-project-hub#readme",
+  "homepage": "https://github.com/luocheng812/dsh-tracker#readme",
   "bugs": {
-    "url": "https://github.com/luocheng812/dsh-project-hub/issues"
+    "url": "https://github.com/luocheng812/dsh-tracker/issues"
   }
 }

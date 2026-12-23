@@ -1,6 +1,6 @@
 import os from 'node:os'
 import path from 'node:path'
-process.env.PROJECT_HUB_STATE_DIR = path.join(os.tmpdir(), 'dsh-project-hub-test-' + process.pid)
+process.env.TRACKER_STATE_DIR = path.join(os.tmpdir(), 'dsh-tracker-test-' + process.pid)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGithubAdapter, CAPABILITIES as GITHUB_CAPS } from '../lib/platforms/github.js'
@@ -376,18 +376,18 @@ test('routes expose status capabilities, comment listings and pull create', asyn
     return { body: [] }
   })
   const route = routesWith(fetchImpl, { writeEnabled: false })
-  const status = await (await route('status').fetch(new Request('http://x/api/dsh-project-hub/status'))).json()
+  const status = await (await route('status').fetch(new Request('http://x/api/dsh-tracker/status'))).json()
   assert.equal(status.value.policy.autoMerge, undefined)
   assert.ok(status.value.capabilities.github.pulls.includes('create'))
   assert.equal(status.value.capabilities.gitee.pulls.includes('reviews'), false)
   assert.equal(status.value.capabilities.gitee.pulls.includes('review'), true)
   assert.equal(status.value.capabilities.github.pulls.includes('create'), true)
   assert.equal(status.value.capabilities.gitee.reviewVerdicts[0], 'force')
-  const comments = await route('issue/comments').fetch(new Request('http://x/api/dsh-project-hub/issue/comments?platform=github&project=alice/demo&number=1'))
+  const comments = await route('issue/comments').fetch(new Request('http://x/api/dsh-tracker/issue/comments?platform=github&project=alice/demo&number=1'))
   assert.equal(comments.status, 200)
   assert.equal((await comments.json()).value.items.length, 0)
   const blocked = await route('pull/create').fetch(
-    new Request('http://x/api/dsh-project-hub/pull/create', {
+    new Request('http://x/api/dsh-tracker/pull/create', {
       method: 'POST',
       body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T', head: 'h', base: 'main' })
     })
@@ -395,7 +395,7 @@ test('routes expose status capabilities, comment listings and pull create', asyn
   assert.equal(blocked.status, 403)
   const routeW = routesWith(fetchImpl, { writeEnabled: true, allowRepos: ['alice/demo'] })
   const created = await routeW('pull/create').fetch(
-    new Request('http://x/api/dsh-project-hub/pull/create', {
+    new Request('http://x/api/dsh-tracker/pull/create', {
       method: 'POST',
       body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T', head: 'h', base: 'main' })
     })
@@ -403,7 +403,7 @@ test('routes expose status capabilities, comment listings and pull create', asyn
   assert.equal(created.status, 200)
   assert.equal((await created.json()).value.number, 9)
   const missing = await routeW('pull/create').fetch(
-    new Request('http://x/api/dsh-project-hub/pull/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
+    new Request('http://x/api/dsh-tracker/pull/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' }) })
   )
   assert.equal(missing.status, 400)
 })
@@ -411,14 +411,14 @@ test('routes expose status capabilities, comment listings and pull create', asyn
 test('routes merge rejects missing expectedHeadSha and still enforces write gating', async () => {
   const route = routesWith(async () => new Response('{}', { status: 200 }), { writeEnabled: false })
   const res = await route('pull/merge').fetch(
-    new Request('http://x/api/dsh-project-hub/pull/merge', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 1, expectedHeadSha: 's' }) })
+    new Request('http://x/api/dsh-tracker/pull/merge', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 1, expectedHeadSha: 's' }) })
   )
   assert.equal(res.status, 403)
   const routeW = routesWith(async () => new Response(JSON.stringify({ number: 1, state: 'open', head: { sha: 's' }, base: { sha: 'b' }, merged: false }), { status: 200 }), {
     writeEnabled: true
   })
   const res2 = await routeW('pull/merge').fetch(
-    new Request('http://x/api/dsh-project-hub/pull/merge', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 1 }) })
+    new Request('http://x/api/dsh-tracker/pull/merge', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 1 }) })
   )
   assert.equal(res2.status, 400)
   const body = await res2.json()
@@ -431,7 +431,7 @@ test('createRoutes accepts gitee issue string numbers for comment listing', asyn
     seen.push(String(url))
     return new Response(JSON.stringify([]), { status: 200 })
   }, {})
-  const res = await route('issue/comments').fetch(new Request('http://x/api/dsh-project-hub/issue/comments?platform=gitee&project=alice/demo&number=IL00OX'))
+  const res = await route('issue/comments').fetch(new Request('http://x/api/dsh-tracker/issue/comments?platform=gitee&project=alice/demo&number=IL00OX'))
   assert.equal(res.status, 200)
   assert.ok(seen.some((u) => u.includes('/issues/IL00OX/comments')))
 })
@@ -463,7 +463,7 @@ test('splitProject rejects extra segments, dot segments and URL-escaping charact
 
 test('rate-limited upstream failures surface as HTTP 429', async () => {
   const route = routesWith(async () => new Response(JSON.stringify({ message: 'slow down' }), { status: 429 }), {})
-  const res = await route('issues').fetch(new Request('http://x/api/dsh-project-hub/issues?platform=github&project=alice/demo'))
+  const res = await route('issues').fetch(new Request('http://x/api/dsh-tracker/issues?platform=github&project=alice/demo'))
   assert.equal(res.status, 429)
   const body = await res.json()
   assert.equal(body.error.code, 'rate_limited')
@@ -479,7 +479,7 @@ test('cross-site write requests are rejected before any upstream call', async ()
     { writeEnabled: true }
   )
   const make = (site) =>
-    new Request('http://x/api/dsh-project-hub/issue/create', {
+    new Request('http://x/api/dsh-tracker/issue/create', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(site ? { 'sec-fetch-site': site } : {}) },
       body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T' })
@@ -556,7 +556,7 @@ test('allowRepos limits fork-branch deletion at the route layer', async () => {
   })
   const merge = routes.find((r) => r.path.endsWith('/pull/merge'))
   const res = await merge.fetch(
-    new Request('http://x/api/dsh-project-hub/pull/merge', {
+    new Request('http://x/api/dsh-tracker/pull/merge', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 3, expectedHeadSha: 's', deleteBranch: true })
@@ -597,12 +597,12 @@ test('installRoutes registers all routes through the DSH connection and disposes
   const disposers = installRoutes(ctx, {}, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
   assert.equal(registered.length, 36)
   assert.equal(disposers.length, 36)
-  assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/status'))
-  assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/audit'))
-  assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/settings' && r.methods.includes('GET') && r.methods.includes('POST')))
-  assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/local' && r.methods.includes('GET')))
-  assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/local/repo' && r.methods.includes('GET')))
-  assert.ok(effects.some((e) => /dsh-project-hub:/.test(e.label)))
+  assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/status'))
+  assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/audit'))
+  assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/settings' && r.methods.includes('GET') && r.methods.includes('POST')))
+  assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/local' && r.methods.includes('GET')))
+  assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/local/repo' && r.methods.includes('GET')))
+  assert.ok(effects.some((e) => /dsh-tracker:/.test(e.label)))
   for (const d of disposers) if (typeof d === 'function') d()
   assert.equal(registered.length, 0)
 })
@@ -617,7 +617,7 @@ test('create/update routes reject missing titles with invalid before calling ups
     { writeEnabled: true }
   )
   const post = (path, body) =>
-    route(path).fetch(new Request('http://x/api/dsh-project-hub/' + path, { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', ...body }) }))
+    route(path).fetch(new Request('http://x/api/dsh-tracker/' + path, { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', ...body }) }))
   const noTitle = await post('issue/create', { body: 'x' })
   assert.equal(noTitle.status, 400)
   assert.equal((await noTitle.json()).error.code, 'invalid')
@@ -650,7 +650,7 @@ test('projects route keeps the working platform when another platform fails', as
     fetchImpl
   })
   const projects = routes.find((r) => r.path.endsWith('/projects'))
-  const res = await projects.fetch(new Request('http://x/api/dsh-project-hub/projects'))
+  const res = await projects.fetch(new Request('http://x/api/dsh-tracker/projects'))
   assert.equal(res.status, 200)
   const json = await res.json()
   assert.equal(json.ok, true)
@@ -715,11 +715,11 @@ test('non-integer / path-like issue numbers are rejected before any upstream cal
     [issue, { method: 'GET' }],
     [commented, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ platform: 'github', project: 'allowed/repo', number: evil, body: 'x' }) }]
   ]) {
-    const u = new URL('http://x/api/dsh-project-hub/issue/comment')
+    const u = new URL('http://x/api/dsh-tracker/issue/comment')
     u.searchParams.set('platform', 'github')
     u.searchParams.set('project', 'allowed/repo')
     u.searchParams.set('number', evil)
-    const req = route === issue ? new Request(u) : new Request('http://x/api/dsh-project-hub/issue/comment', init)
+    const req = route === issue ? new Request(u) : new Request('http://x/api/dsh-tracker/issue/comment', init)
     const res = await route.fetch(req)
     assert.equal(res.status, 400)
     const json = await res.json()
@@ -732,7 +732,7 @@ test('issue detail rejects unsafe ids (path separators, dots, whitespace)', asyn
   const { routes } = createRoutes({ ctx: {}, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }] })
   const issue = routes.find((r) => r.path.endsWith('/issue'))
   for (const bad of ['', '1.5', '1/../2', '..', '1%2F2', 'a b']) {
-    const u = new URL('http://x/api/dsh-project-hub/issue')
+    const u = new URL('http://x/api/dsh-tracker/issue')
     u.searchParams.set('platform', 'github')
     u.searchParams.set('project', 'a/b')
     u.searchParams.set('number', bad)
@@ -748,7 +748,7 @@ test('unknown state filters are rejected with 400 before upstream calls', async 
     return new Response('[]', { status: 200 })
   }
   const { routes } = createRoutes({ ctx: {}, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
-  const u = new URL('http://x/api/dsh-project-hub/issues')
+  const u = new URL('http://x/api/dsh-tracker/issues')
   u.searchParams.set('platform', 'github')
   u.searchParams.set('project', 'a/b')
   u.searchParams.set('state', 'open&per_page=1')
@@ -774,7 +774,7 @@ test('pull/create rejects whitespace-only title, head or base before upstream', 
     ['base', '  ']
   ]) {
     const res = await route('pull/create').fetch(
-      new Request('http://x/api/dsh-project-hub/pull/create', {
+      new Request('http://x/api/dsh-tracker/pull/create', {
         method: 'POST',
         body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'T', head: 'feature', base: 'main', [field]: value })
       })
@@ -803,7 +803,7 @@ test('dryRun returns a plan without any upstream write and is audited', async ()
   })
   const route = routes.find((r) => r.path.endsWith('/issue/create'))
   const res = await route.fetch(
-    new Request('http://x/api/dsh-project-hub/issue/create', {
+    new Request('http://x/api/dsh-tracker/issue/create', {
       method: 'POST',
       body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'Dry run issue', dryRun: true })
     })
@@ -815,7 +815,7 @@ test('dryRun returns a plan without any upstream write and is audited', async ()
   assert.equal(body.value.plan.action, 'issue.create')
   assert.equal(body.value.plan.title, 'Dry run issue')
   assert.equal(upstream, 0, 'dry-run must not call upstream')
-  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-project-hub/audit'))).json()
+  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-tracker/audit'))).json()
   assert.equal(audit.value.entries.at(-1).outcome, 'dry_run')
   assert.equal(audit.value.entries.at(-1).action, 'issue.create')
   await fs.rm(dir, { recursive: true, force: true })
@@ -843,7 +843,7 @@ test('same idempotencyKey replays the first write result without a second upstre
   const route = routes.find((r) => r.path.endsWith('/issue/create'))
   const post = () =>
     route.fetch(
-      new Request('http://x/api/dsh-project-hub/issue/create', {
+      new Request('http://x/api/dsh-tracker/issue/create', {
         method: 'POST',
         body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'Once', idempotencyKey: 'k-1' })
       })
@@ -854,7 +854,7 @@ test('same idempotencyKey replays the first write result without a second upstre
   assert.equal(first.value.number, 42)
   assert.equal(second.value.number, 42)
   assert.equal(second.value.replayed, true)
-  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-project-hub/audit'))).json()
+  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-tracker/audit'))).json()
   assert.ok(audit.value.entries.some((e) => e.action === 'issue.create' && e.outcome === 'ok'))
   await fs.rm(dir, { recursive: true, force: true })
 })
@@ -872,13 +872,13 @@ test('failed write is audited as error and is not cached for idempotency', async
   const { routes } = createRoutes({ ctx: {}, config: { writeEnabled: true, stateDir: dir }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
   const route = routes.find((r) => r.path.endsWith('/issue/create'))
   const body = { platform: 'github', project: 'alice/demo', title: 'Boom', idempotencyKey: 'k-err' }
-  const r1 = await route.fetch(new Request('http://x/api/dsh-project-hub/issue/create', { method: 'POST', body: JSON.stringify(body) }))
+  const r1 = await route.fetch(new Request('http://x/api/dsh-tracker/issue/create', { method: 'POST', body: JSON.stringify(body) }))
   assert.equal(r1.status, 502)
-  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-project-hub/audit'))).json()
+  const audit = await (await routes.find((r) => r.path.endsWith('/audit')).fetch(new Request('http://x/api/dsh-tracker/audit'))).json()
   assert.equal(audit.value.entries.at(-1).outcome, 'error')
   assert.equal(audit.value.entries.at(-1).code, 'unavailable')
   // a failed call must not poison the key: retry is allowed to call upstream again
-  await route.fetch(new Request('http://x/api/dsh-project-hub/issue/create', { method: 'POST', body: JSON.stringify(body) }))
+  await route.fetch(new Request('http://x/api/dsh-tracker/issue/create', { method: 'POST', body: JSON.stringify(body) }))
   assert.equal(calls, 2)
   await fs.rm(dir, { recursive: true, force: true })
 })
@@ -896,13 +896,13 @@ test('allowHosts blocks an apiBase not in the allowlist before any upstream call
     fetchImpl
   })
   const projects = routes.find((r) => r.path.endsWith('/projects'))
-  const res = await projects.fetch(new Request('http://x/api/dsh-project-hub/projects'))
+  const res = await projects.fetch(new Request('http://x/api/dsh-tracker/projects'))
   assert.equal(res.status, 200)
   const body = await res.json()
   assert.equal(body.value.items.length, 0)
   assert.ok(body.value.failures.some((f) => f.code === 'forbidden' && /allowHosts/.test(f.message)))
   assert.equal(upstream, 0)
-  const status = await (await routes.find((r) => r.path.endsWith('/status')).fetch(new Request('http://x/api/dsh-project-hub/status'))).json()
+  const status = await (await routes.find((r) => r.path.endsWith('/status')).fetch(new Request('http://x/api/dsh-tracker/status'))).json()
   assert.ok(status.value.problems.some((p) => p.code === 'forbidden'))
   assert.deepEqual(status.value.policy.allowHosts, ['ghe.example.com'])
   assert.equal(status.value.policy.dryRun, false)
@@ -928,7 +928,7 @@ test('projects route forwards page/q to adapters and returns a nextPage cursor',
     fetchImpl
   })
   const projects = routes.find((r) => r.path.endsWith('/projects'))
-  const res = await projects.fetch(new Request('http://x/api/dsh-project-hub/projects?page=2&limit=50&q=r'))
+  const res = await projects.fetch(new Request('http://x/api/dsh-tracker/projects?page=2&limit=50&q=r'))
   const body = await res.json()
   assert.equal(body.value.page.number, 2)
   assert.equal(body.value.page.nextPage, 3)
@@ -946,18 +946,18 @@ test('pull/checks, pull/review-comments expose CI and inline comments via routes
     return { body: [] }
   })
   const route = routesWith(fetchImpl, { writeEnabled: false })
-  const checks = await route('pull/checks').fetch(new Request('http://x/api/dsh-project-hub/pull/checks?platform=github&project=alice/demo&number=7'))
+  const checks = await route('pull/checks').fetch(new Request('http://x/api/dsh-tracker/pull/checks?platform=github&project=alice/demo&number=7'))
   assert.equal(checks.status, 200)
   const cj = await checks.json()
   assert.equal(cj.value.state, 'success')
   assert.equal(cj.value.checks[0].name, 'ci')
-  const rc = await route('pull/review-comments').fetch(new Request('http://x/api/dsh-project-hub/pull/review-comments?platform=github&project=alice/demo&number=7'))
+  const rc = await route('pull/review-comments').fetch(new Request('http://x/api/dsh-tracker/pull/review-comments?platform=github&project=alice/demo&number=7'))
   assert.equal(rc.status, 200)
   assert.equal((await rc.json()).value.items[0].line, 4)
-  const reviews = await route('pull/reviews').fetch(new Request('http://x/api/dsh-project-hub/pull/reviews?platform=github&project=alice/demo&number=7'))
+  const reviews = await route('pull/reviews').fetch(new Request('http://x/api/dsh-tracker/pull/reviews?platform=github&project=alice/demo&number=7'))
   assert.equal(reviews.status, 200)
   const blocked = await route('pull/review-comment').fetch(
-    new Request('http://x/api/dsh-project-hub/pull/review-comment', {
+    new Request('http://x/api/dsh-tracker/pull/review-comment', {
       method: 'POST',
       body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 7, path: 'a.js', line: 4, body: 'nit' })
     })
@@ -965,7 +965,7 @@ test('pull/checks, pull/review-comments expose CI and inline comments via routes
   assert.equal(blocked.status, 403)
   const allowed = routesWith(fetchImpl, { writeEnabled: true, allowRepos: ['alice/demo'] })('pull/review-comment')
   const posted = await allowed.fetch(
-    new Request('http://x/api/dsh-project-hub/pull/review-comment', {
+    new Request('http://x/api/dsh-tracker/pull/review-comment', {
       method: 'POST',
       body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 7, path: 'a.js', line: 4, body: 'nit' })
     })
@@ -983,14 +983,14 @@ test('Gitee review-comment route requires position (diff position) not line', as
   })
   const route = routesWith(fetchImpl, { writeEnabled: true, allowRepos: ['alice/demo'] })('pull/review-comment')
   const bad = await route.fetch(
-    new Request('http://x/api/dsh-project-hub/pull/review-comment', {
+    new Request('http://x/api/dsh-tracker/pull/review-comment', {
       method: 'POST',
       body: JSON.stringify({ platform: 'gitee', project: 'alice/demo', number: 7, path: 'a.js', line: 4, body: 'nit' })
     })
   )
   assert.equal(bad.status, 400)
   const ok = await route.fetch(
-    new Request('http://x/api/dsh-project-hub/pull/review-comment', {
+    new Request('http://x/api/dsh-tracker/pull/review-comment', {
       method: 'POST',
       body: JSON.stringify({ platform: 'gitee', project: 'alice/demo', number: 7, path: 'a.js', position: 2, body: 'nit' })
     })

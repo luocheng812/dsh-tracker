@@ -1,14 +1,14 @@
 /** Settings backend: GET/POST /settings, token handling (never reads values back), validation. */
 import os from 'node:os'
 import path from 'node:path'
-process.env.PROJECT_HUB_STATE_DIR = path.join(os.tmpdir(), 'dsh-project-hub-settings-test-' + process.pid)
+process.env.TRACKER_STATE_DIR = path.join(os.tmpdir(), 'dsh-tracker-settings-test-' + process.pid)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRoutes } from '../lib/routes.js'
 
-const BASE = 'http://x/api/dsh-project-hub/settings'
+const BASE = 'http://x/api/dsh-tracker/settings'
 
-function setup({ config = {}, credentials = undefined, editor = undefined, entry = { id: 'dsh-project-hub' } } = {}) {
+function setup({ config = {}, credentials = undefined, editor = undefined, entry = { id: 'dsh-tracker' } } = {}) {
   const routes = createRoutes({
     ctx: {
       get(name) {
@@ -30,7 +30,7 @@ test('GET settings reports config values, token presence and writability without
   const credentials = {
     async describe(ref) {
       seen.push(ref)
-      return ref === 'PROJECT_HUB_GITHUB_TOKEN' ? { configured: true, source: 'file', writable: true, masked: 'ghp_…abcd' } : { configured: false, writable: true }
+      return ref === 'TRACKER_GITHUB_TOKEN' ? { configured: true, source: 'file', writable: true, masked: 'ghp_…abcd' } : { configured: false, writable: true }
     },
     async set() {},
     async unset() {}
@@ -47,7 +47,7 @@ test('GET settings reports config values, token presence and writability without
       allowRepos: ['alice/demo'],
       allowHosts: ['api.enterprise.example'],
       localRoots: ['D:/Projects'],
-      github: { tokenRef: 'PROJECT_HUB_GITHUB_TOKEN' }
+      github: { tokenRef: 'TRACKER_GITHUB_TOKEN' }
     },
     credentials,
     editor
@@ -59,14 +59,14 @@ test('GET settings reports config values, token presence and writability without
   assert.deepEqual(value.values.allowRepos, ['alice/demo'])
   assert.deepEqual(value.values.allowHosts, ['api.enterprise.example'])
   assert.deepEqual(value.values.localRoots, ['D:/Projects'])
-  assert.equal(value.values.github.tokenRef, 'PROJECT_HUB_GITHUB_TOKEN')
-  assert.equal(value.values.gitee.tokenRef, 'PROJECT_HUB_GITEE_TOKEN')
+  assert.equal(value.values.github.tokenRef, 'TRACKER_GITHUB_TOKEN')
+  assert.equal(value.values.gitee.tokenRef, 'TRACKER_GITEE_TOKEN')
   assert.equal(value.tokens.github.configured, true)
   assert.equal(value.tokens.github.source, 'file')
   assert.equal(value.tokens.github.masked, 'ghp_…abcd')
   assert.equal(value.tokens.gitee.configured, false)
   assert.deepEqual(value.writable, { config: true, tokens: true })
-  assert.deepEqual(seen.sort(), ['PROJECT_HUB_GITEE_TOKEN', 'PROJECT_HUB_GITHUB_TOKEN'])
+  assert.deepEqual(seen.sort(), ['TRACKER_GITEE_TOKEN', 'TRACKER_GITHUB_TOKEN'])
   assert.equal(JSON.stringify(value).includes('tokenValue'), false)
   assert.equal('github.token' in value.values, false)
 })
@@ -138,7 +138,7 @@ test('POST settings stores tokens via credentials.set and never echoes them back
   assert.equal(res.status, 200)
   const body = await res.text()
   assert.equal(body.includes(secret), false)
-  assert.deepEqual(setCalls, [['PROJECT_HUB_GITHUB_TOKEN', secret]])
+  assert.deepEqual(setCalls, [['TRACKER_GITHUB_TOKEN', secret]])
   const { value } = JSON.parse(body)
   assert.deepEqual(value.changed, ['tokens.github'])
 })
@@ -157,7 +157,7 @@ test('POST settings can clear a token via credentials.unset', async () => {
   const route = setup({ config: {}, credentials })
   const res = await route.fetch(new Request(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clearTokens: ['gitee'] }) }))
   assert.equal(res.status, 200)
-  assert.deepEqual(unsets, ['PROJECT_HUB_GITEE_TOKEN'])
+  assert.deepEqual(unsets, ['TRACKER_GITEE_TOKEN'])
 })
 
 test('POST settings rejects invalid payloads with 400 and does not call the editor', async () => {

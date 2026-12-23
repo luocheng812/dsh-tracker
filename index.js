@@ -1,7 +1,7 @@
 /**
- * dsh-project-hub — Host half.
+ * dsh-tracker — Host half.
  *
- * Registers owner-authenticated HTTP routes on the DSH connection service, a `project_hub`
+ * Registers owner-authenticated HTTP routes on the DSH connection service, a `tracker`
  * agent tool (read actions; write actions only when writeEnabled and agentWrites are both
  * explicitly enabled) and a runtime skill. The plugin reads GitHub and Gitee through their
  * REST APIs with tokens supplied by the DSH credentials store; it never prints a token and
@@ -9,11 +9,11 @@
  * are scoped to this plugin's effect and unwind on unload.
  */
 import { installRoutes } from './lib/routes.js'
-import { createProjectHubTool } from './lib/tools.js'
-import { registerProjectHubSkill } from './lib/skill.js'
+import { createTrackerTool } from './lib/tools.js'
+import { registerTrackerSkill } from './lib/skill.js'
 import { ticketPolicy, pollTicketTriggers, queueTicketRun, recoverTickets, pumpTickets } from './lib/tickets.js'
 
-export const name = 'dsh-project-hub'
+export const name = 'dsh-tracker'
 export const inject = ['connection']
 
 export function apply(ctx, config = {}) {
@@ -33,7 +33,7 @@ export function apply(ctx, config = {}) {
       }, 60000)
       if (typeof timer.unref === 'function') timer.unref()
       return () => clearInterval(timer)
-    }, 'dsh-project-hub: ticket poller')
+    }, 'dsh-tracker: ticket poller')
   }
   // M2 ticket engine ticker (15s): startup recovery once, then pump queued tickets when ticketAutoRun is on.
   // ctx.effect unwinds it on unload; unref keeps the process free to exit.
@@ -55,30 +55,30 @@ export function apply(ctx, config = {}) {
         disposed = true
         clearInterval(timer)
       }
-    }, 'dsh-project-hub: ticket engine')
+    }, 'dsh-tracker: ticket engine')
   }
   // The tool registry is optional: routes still work in a composition without agents.
   if (typeof ctx.inject === 'function') {
     ctx.inject(['tools'], (toolCtx) => {
       toolCtx.effect(() => {
-        const dispose = toolCtx.tools.register(createProjectHubTool(ctx, config ?? {}))
+        const dispose = toolCtx.tools.register(createTrackerTool(ctx, config ?? {}))
         return () => {
           try {
             dispose?.()
           } catch {}
         }
-      }, 'dsh-project-hub: tool')
+      }, 'dsh-tracker: tool')
     })
     // Optional: teach agents how to use the tool through DSH's skill catalog.
     ctx.inject(['skills'], (skillCtx) => {
       skillCtx.effect(() => {
-        const dispose = registerProjectHubSkill(skillCtx.skills)
+        const dispose = registerTrackerSkill(skillCtx.skills)
         return () => {
           try {
             dispose?.()
           } catch {}
         }
-      }, 'dsh-project-hub: skill')
+      }, 'dsh-tracker: skill')
     })
   }
 }

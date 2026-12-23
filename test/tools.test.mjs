@@ -1,11 +1,11 @@
-/** project_hub read-only agent tool: schema, registration through ctx.inject(['tools']), action outputs. */
+/** tracker read-only agent tool: schema, registration through ctx.inject(['tools']), action outputs. */
 import os from 'node:os'
 import path from 'node:path'
-process.env.PROJECT_HUB_STATE_DIR = path.join(os.tmpdir(), 'dsh-project-hub-tool-test-' + process.pid)
+process.env.TRACKER_STATE_DIR = path.join(os.tmpdir(), 'dsh-tracker-tool-test-' + process.pid)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { apply } from '../index.js'
-import { PROJECT_HUB_TOOL, createProjectHubTool, runProjectHub, TOOL_NAME } from '../lib/tools.js'
+import { TRACKER_TOOL, createTrackerTool, runTracker, TOOL_NAME } from '../lib/tools.js'
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -85,19 +85,19 @@ const fetchImpl = async (url, init = {}) => {
 
 function run(args) {
   calls.length = 0
-  return runProjectHub(args, {}, { ctx: { get: () => null }, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+  return runTracker(args, {}, { ctx: { get: () => null }, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
 }
 
 test('tool definition has a valid name, strict schema and renderer', () => {
-  assert.equal(PROJECT_HUB_TOOL.name, TOOL_NAME)
-  assert.equal(PROJECT_HUB_TOOL.parameters.type, 'object')
-  assert.deepEqual(PROJECT_HUB_TOOL.parameters.required, ['action'])
-  assert.equal(PROJECT_HUB_TOOL.parameters.additionalProperties, false)
-  assert.ok(PROJECT_HUB_TOOL.parameters.properties.action.enum.includes('issues'))
-  assert.equal(typeof PROJECT_HUB_TOOL.output.render, 'function')
-  const rendered = PROJECT_HUB_TOOL.output.render({}, 'hello')
+  assert.equal(TRACKER_TOOL.name, TOOL_NAME)
+  assert.equal(TRACKER_TOOL.parameters.type, 'object')
+  assert.deepEqual(TRACKER_TOOL.parameters.required, ['action'])
+  assert.equal(TRACKER_TOOL.parameters.additionalProperties, false)
+  assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('issues'))
+  assert.equal(typeof TRACKER_TOOL.output.render, 'function')
+  const rendered = TRACKER_TOOL.output.render({}, 'hello')
   assert.deepEqual(rendered, [{ type: 'text', text: 'hello' }])
-  assert.ok(PROJECT_HUB_TOOL.timeoutMs > 0)
+  assert.ok(TRACKER_TOOL.timeoutMs > 0)
 })
 
 test('status reports connected accounts and read-only policy', async () => {
@@ -107,7 +107,7 @@ test('status reports connected accounts and read-only policy', async () => {
 })
 
 test('status with writes on reports writable policy and allowRepos', async () => {
-  const out = await runProjectHub(
+  const out = await runTracker(
     { action: 'status' },
     {},
     { ctx: { get: () => null }, config: { writeEnabled: true, allowRepos: [], dryRun: false }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
@@ -156,7 +156,7 @@ test('milestones lists milestones with progress', async () => {
 })
 
 test('invalid arguments return friendly errors instead of throwing', async () => {
-  const tool = createProjectHubTool({ get: () => null }, {})
+  const tool = createTrackerTool({ get: () => null }, {})
   const out = await tool.execute({ action: 'nope' }, {})
   assert.match(out, /错误 \(invalid\)/)
   const out2 = await tool.execute({ action: 'issues' }, {})
@@ -200,8 +200,8 @@ test('apply registers the tool when tools service is present and unwinds on disp
   apply(ctx, {})
   assert.deepEqual(injected, [['tools'], ['skills']])
   assert.equal(registered.length, 1)
-  assert.equal(registered[0].name, 'project_hub')
-  assert.ok(effects.some((e) => e.label === 'dsh-project-hub: tool'))
+  assert.equal(registered[0].name, 'tracker')
+  assert.ok(effects.some((e) => e.label === 'dsh-tracker: tool'))
 })
 
 test('apply still installs routes when ctx.inject is absent', () => {
@@ -235,8 +235,8 @@ test('pull_checks and pull_review_comments expose CI and inline comments read-on
   assert.ok(calls.every((c) => c.method === 'GET'))
 })
 
-test('apply registers a runtime project-hub skill when the skills service is present', async () => {
-  const { registerProjectHubSkill, SKILL_NAME } = await import('../lib/skill.js')
+test('apply registers a runtime tracker skill when the skills service is present', async () => {
+  const { registerTrackerSkill, SKILL_NAME } = await import('../lib/skill.js')
   const registered = []
   const connection = { fetch: { register: () => () => {} } }
   const ctx = {
@@ -258,17 +258,17 @@ test('apply registers a runtime project-hub skill when the skills service is pre
   apply(ctx, {})
   assert.equal(registered.length, 1)
   assert.equal(registered[0].name, SKILL_NAME)
-  assert.equal(registered[0].name, 'project-hub')
-  assert.equal(registered[0].provider, 'dsh-project-hub')
+  assert.equal(registered[0].name, 'tracker')
+  assert.equal(registered[0].provider, 'dsh-tracker')
   assert.match(registered[0].content, /pull_checks/)
   assert.match(registered[0].content, /cordis\.patch\.yml/)
-  assert.equal(typeof registerProjectHubSkill, 'function')
+  assert.equal(typeof registerTrackerSkill, 'function')
 })
 
 async function writeRun(args, config, exec = { agent: { id: 'session-test' }, callId: 'call-1' }) {
   calls.length = 0
   try {
-    return await runProjectHub(args, exec, {
+    return await runTracker(args, exec, {
       ctx: { get: () => null },
       config,
       loadAccounts: async () => [{ platform: 'github', token: 't' }],
@@ -366,31 +366,31 @@ test('status reports agentWrites on/off separately from writeEnabled', async () 
 })
 
 test('ticket actions are gated by ticketsEnabled and ticket_create/list work with the tool', async () => {
-  const state = process.env.PROJECT_HUB_STATE_DIR + '-tool-tickets'
+  const state = process.env.TRACKER_STATE_DIR + '-tool-tickets'
   const fs = await import('node:fs')
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
   const base = { ticketsEnabled: true }
-  const out = await runProjectHub({ action: 'tickets' }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
+  const out = await runTracker({ action: 'tickets' }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
   assert.match(out, /工单队列/)
   assert.match(out, /工单引擎: 已开启/)
   assert.match(out, /\(空\)/)
-  const created = await runProjectHub(
+  const created = await runTracker(
     { action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'Tool ticket', body: 'do it' },
     {},
     { ctx, config: base, loadAccounts: async () => [], fetchImpl }
   )
   assert.match(created, /ticket_create · 已创建/)
   const id = /ticketId: (tkt-[^\s]+)/.exec(created)[1]
-  const read = await runProjectHub({ action: 'ticket', ticketId: id }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
+  const read = await runTracker({ action: 'ticket', ticketId: id }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
   assert.match(read, /# 工单 tkt-/)
   assert.match(read, /Tool ticket/)
-  const listed = await runProjectHub({ action: 'tickets' }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
+  const listed = await runTracker({ action: 'tickets' }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
   assert.match(listed, new RegExp(id))
   // default off: forbidden
   let off = ''
   try {
-    off = await runProjectHub({ action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'x' }, {}, { ctx, config: {}, loadAccounts: async () => [], fetchImpl })
+    off = await runTracker({ action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'x' }, {}, { ctx, config: {}, loadAccounts: async () => [], fetchImpl })
   } catch (error) {
     off = '错误 (' + error.code + '): ' + error.message
   }
@@ -398,12 +398,12 @@ test('ticket actions are gated by ticketsEnabled and ticket_create/list work wit
 })
 
 test('ticket_create with run=true queues a background worker and ticket shows the outcome', async () => {
-  const state = process.env.PROJECT_HUB_STATE_DIR + '-tool-ticket-run'
+  const state = process.env.TRACKER_STATE_DIR + '-tool-ticket-run'
   const fs = await import('node:fs')
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
   // No sessionController ⇒ running the ticket should fail with a clear message, not hang.
-  const created = await runProjectHub(
+  const created = await runTracker(
     { action: 'ticket_create', platform: 'github', project: 'no/repo-here', title: 'Will fail', run: true },
     {},
     { ctx, config: { ticketsEnabled: true, localRoots: [process.env.TEMP || '.'] }, loadAccounts: async () => [], fetchImpl }

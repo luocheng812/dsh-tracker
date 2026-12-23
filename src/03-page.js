@@ -26,29 +26,29 @@
     else if (name === 'review') kids = [h('circle', { key: 1, cx: 12, cy: 12, r: 8.2 }), h('path', { key: 2, d: 'M8.2 12.3l2.6 2.6 5-5.2' })]
     else if (name === 'merge') kids = [h('circle', { key: 1, cx: 6.5, cy: 6, r: 2.2 }), h('circle', { key: 2, cx: 6.5, cy: 18, r: 2.2 }), h('circle', { key: 3, cx: 17.5, cy: 18, r: 2.2 }), h('path', { key: 4, d: 'M6.5 8.2v7.6M17.5 15.8V9.5a3.5 3.5 0 0 0-3.5-3.5h-4' }), h('path', { key: 5, d: 'M12 3.5L9.5 6 12 8.5' })]
     else if (name === 'check') kids = [h('path', { key: 1, d: 'M4.5 12.5l4.6 4.6L19.5 6.6' })]
-    return h('svg', { className: 'dph-glyph', viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' }, kids)
+    return h('svg', { className: 'dtr-glyph', viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' }, kids)
   }
 
   /** Empty / loading placeholder. Loading gets a spinner; empty gets a quiet icon. */
   function Empty(props) {
-    if (props.loading) return h('div', { className: 'dph-empty dph-loading', role: 'status' }, h('span', { className: 'dph-spinner', 'aria-hidden': 'true' }), h('span', { className: 'dph-empty-text' }, props.children))
-    return h('div', { className: 'dph-empty' },
-      h('span', { className: 'dph-empty-icon', 'aria-hidden': 'true' }, h(Glyph, { name: props.icon || 'inbox', size: 20 })),
-      h('span', { className: 'dph-empty-text' }, props.children))
+    if (props.loading) return h('div', { className: 'dtr-empty dtr-loading', role: 'status' }, h('span', { className: 'dtr-spinner', 'aria-hidden': 'true' }), h('span', { className: 'dtr-empty-text' }, props.children))
+    return h('div', { className: 'dtr-empty' },
+      h('span', { className: 'dtr-empty-icon', 'aria-hidden': 'true' }, h(Glyph, { name: props.icon || 'inbox', size: 20 })),
+      h('span', { className: 'dtr-empty-text' }, props.children))
   }
 
   /** State label with a quiet status dot, tone-driven by the state value. */
   function StateMark(props) {
-    return h('span', { className: 'dph-state s-' + String(props.state || 'idle').toLowerCase() }, h('span', { className: 'dph-state-dot', 'aria-hidden': 'true' }), props.children)
+    return h('span', { className: 'dtr-state s-' + String(props.state || 'idle').toLowerCase() }, h('span', { className: 'dtr-state-dot', 'aria-hidden': 'true' }), props.children)
   }
 
   function Badge(props) {
-    return h('span', { className: 'dph-badge ' + (props.tone || '') }, props.children)
+    return h('span', { className: 'dtr-badge ' + (props.tone || '') }, props.children)
   }
 
   function ErrorBanner(props) {
     if (!props.error) return null
-    return h('div', { className: 'dph-error', role: 'alert' }, String(props.error.message || props.error))
+    return h('div', { className: 'dtr-error', role: 'alert' }, String(props.error.message || props.error))
   }
 
   function PlatformBadge(props) {
@@ -57,9 +57,9 @@
 
   /** A tiny segmented filter: [{value,label,active}], onChange(value). */
   function Segmented(props) {
-    return h('div', { className: 'dph-tabs', role: 'tablist' },
+    return h('div', { className: 'dtr-tabs', role: 'tablist' },
       props.options.map(function (opt) {
-        return h('button', { key: opt.value, type: 'button', role: 'tab', 'aria-selected': opt.active, disabled: props.busy, className: 'dph-tab' + (opt.active ? ' active' : ''), onClick: function () { props.onChange(opt.value) } }, opt.label)
+        return h('button', { key: opt.value, type: 'button', role: 'tab', 'aria-selected': opt.active, disabled: props.busy, className: 'dtr-tab' + (opt.active ? ' active' : ''), onClick: function () { props.onChange(opt.value) } }, opt.label)
       }))
   }
 
@@ -74,10 +74,10 @@
     var pg = props.page || { number: 1, nextPage: null }
     var num = pg.number || 1
     if (num <= 1 && !pg.nextPage) return null
-    return h('div', { className: 'dph-pager' },
-      h('button', { type: 'button', className: 'dph-btn', disabled: props.busy || num <= 1, onClick: function () { props.onPage(num - 1) } }, '← ' + t('page.prev')),
-      h('span', { className: 'dph-pageinfo' }, pageLabel(num) + (pg.total !== null && pg.total !== undefined ? ' · ' + pg.total : '')),
-      h('button', { type: 'button', className: 'dph-btn', disabled: props.busy || !pg.nextPage, onClick: function () { props.onPage(num + 1) } }, t('page.next') + ' →'))
+    return h('div', { className: 'dtr-pager' },
+      h('button', { type: 'button', className: 'dtr-btn', disabled: props.busy || num <= 1, onClick: function () { props.onPage(num - 1) } }, '← ' + t('page.prev')),
+      h('span', { className: 'dtr-pageinfo' }, pageLabel(num) + (pg.total !== null && pg.total !== undefined ? ' · ' + pg.total : '')),
+      h('button', { type: 'button', className: 'dtr-btn', disabled: props.busy || !pg.nextPage, onClick: function () { props.onPage(num + 1) } }, t('page.next') + ' →'))
   }
 
   /** Conversation comments for an issue or a pull request, with load-more paging. */
@@ -109,21 +109,21 @@
     React.useEffect(function () { setData(null); load(1, false) }, [load, props.reloadToken])
 
     if (props.caps && !hasCap(props.caps, props.kind === 'pull' ? 'pulls' : 'issues', 'comments')) return null
-    return h('div', { className: 'dph-comments' },
+    return h('div', { className: 'dtr-comments' },
       h('h3', { style: { fontSize: '13px', margin: '14px 0 8px' } }, h(Glyph, { name: 'comment', size: 14 }), ' ', t('comments') + (typeof props.count === 'number' ? ' (' + props.count + ')' : '')),
       h(ErrorBanner, { error: error }),
       data && data.items.length === 0 ? h(Empty, { icon: 'comment' }, t('comments.empty')) : null,
       data ? data.items.map(function (c) {
-        return h('div', { key: c.id, className: 'dph-comment' },
-          h('div', { className: 'dph-kv' },
+        return h('div', { key: c.id, className: 'dtr-comment' },
+          h('div', { className: 'dtr-kv' },
             c.author ? h('span', { style: { fontWeight: 600 } }, c.author.login) : null,
             c.createdAt ? h('span', null, shortTime(c.createdAt)) : null,
             c.path ? h('span', null, c.path) : null,
             c.webUrl ? h('a', { href: c.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 13 })) : null),
-          h('div', { className: 'dph-prose' }, c.body))
+          h('div', { className: 'dtr-prose' }, c.body))
       }) : null,
-      data && data.page.nextPage ? h('div', { className: 'dph-row-actions' },
-        h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { load(data.page.nextPage, true) } }, t('comments.more'))) : null)
+      data && data.page.nextPage ? h('div', { className: 'dtr-row-actions' },
+        h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { load(data.page.nextPage, true) } }, t('comments.more'))) : null)
   }
 
   /** Issues tab: paged list, search, create, detail, edit, comments. */
@@ -275,72 +275,72 @@
 
     if (selected !== null) {
       var issue = detail || list && list.items.find(function (i) { return i.number === selected }) || null
-      return h('div', { className: 'dph-detail dph-issue-detail' },
-        h('div', { className: 'dph-detail-head' },
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setSelected(null); setDetail(null); setEditing(false); setError(null) } }, h(Glyph, { name: 'back' }), t('issues.detail')),
+      return h('div', { className: 'dtr-detail dtr-issue-detail' },
+        h('div', { className: 'dtr-detail-head' },
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setSelected(null); setDetail(null); setEditing(false); setError(null) } }, h(Glyph, { name: 'back' }), t('issues.detail')),
           issue ? h(PlatformBadge, { platform: platform }) : null,
           issue ? h(StateMark, { state: issue.state }, t('issues.state.' + issue.state) || issue.state) : null),
         h(ErrorBanner, { error: error }),
-        issue ? h('div', { className: 'dph-detail-title' }, '#' + issue.number + ' ' + issue.title) : h(Empty, { loading: true }, t('loading')),
-        issue ? h('div', { className: 'dph-kv' },
+        issue ? h('div', { className: 'dtr-detail-title' }, '#' + issue.number + ' ' + issue.title) : h(Empty, { loading: true }, t('loading')),
+        issue ? h('div', { className: 'dtr-kv' },
           issue.author ? h('span', null, issue.author.login) : null,
           issue.createdAt ? h('span', null, shortTime(issue.createdAt)) : null,
           issue.milestone ? h('span', null, t('issues.milestone.label') + ' ' + issue.milestone.title) : null,
           typeof issue.commentCount === 'number' ? h('span', null, t('comments') + ': ' + issue.commentCount) : null,
-          (issue.labels || []).map(function (l, i) { return h('span', { key: i, className: 'dph-chip' }, l.name) }),
+          (issue.labels || []).map(function (l, i) { return h('span', { key: i, className: 'dtr-chip' }, l.name) }),
           issue.webUrl ? h('a', { href: issue.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null) : null,
-        issue && issue.body ? h('div', { className: 'dph-prose' }, issue.body) : null,
-        props.writeEnabled && issue && !editing ? h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn', onClick: startEdit, disabled: busy }, t('edit'))) : null,
-        editing ? h('div', { className: 'dph-form' },
+        issue && issue.body ? h('div', { className: 'dtr-prose' }, issue.body) : null,
+        props.writeEnabled && issue && !editing ? h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn', onClick: startEdit, disabled: busy }, t('edit'))) : null,
+        editing ? h('div', { className: 'dtr-form' },
           h('h3', { style: { margin: '0 0 8px', fontSize: '13px' } }, t('issues.edit')),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dph-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.body')), h('textarea', { className: 'dph-textarea', value: editDraft.body, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.state.open') + ' / ' + t('issues.state.closed')), h('select', { className: 'dph-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dtr-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.body')), h('textarea', { className: 'dtr-textarea', value: editDraft.body, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.state.open') + ' / ' + t('issues.state.closed')), h('select', { className: 'dtr-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
             h('option', { value: 'open' }, t('issues.state.open')), issue && issue.rawState === 'progressing' ? h('option', { value: 'progressing' }, t('issues.state.progressing')) : null, h('option', { value: 'closed' }, t('issues.state.closed')))),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.labels')), h('input', { className: 'dph-input', value: editDraft.labels, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { labels: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.assignee')), h('input', { className: 'dph-input', value: editDraft.assignee, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { assignee: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.milestone')), h('input', { className: 'dph-input', value: editDraft.milestone, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { milestone: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-row-actions' },
-            h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitEdit }, t('save')),
-            h('button', { type: 'button', className: 'dph-btn', onClick: function () { setEditing(false) } }, t('cancel')))) : null,
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.labels')), h('input', { className: 'dtr-input', value: editDraft.labels, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { labels: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.assignee')), h('input', { className: 'dtr-input', value: editDraft.assignee, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { assignee: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.milestone')), h('input', { className: 'dtr-input', value: editDraft.milestone, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { milestone: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-row-actions' },
+            h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: submitEdit }, t('save')),
+            h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setEditing(false) } }, t('cancel')))) : null,
         h(Comments, { platform: platform, project: path, kind: 'issue', number: selected, caps: caps, count: issue ? issue.commentCount : null, reloadToken: reloadToken }),
-        props.writeEnabled ? h('div', { className: 'dph-comment-box' },
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.comment')), h('textarea', { className: 'dph-textarea', placeholder: t('issues.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
-          h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn primary', disabled: busy || !comment.trim(), onClick: submitComment }, t('issues.comment.send')))) : h('div', { className: 'dph-note' }, t('write.disabled')))
+        props.writeEnabled ? h('div', { className: 'dtr-comment-box' },
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.comment')), h('textarea', { className: 'dtr-textarea', placeholder: t('issues.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
+          h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy || !comment.trim(), onClick: submitComment }, t('issues.comment.send')))) : h('div', { className: 'dtr-note' }, t('write.disabled')))
     }
 
     return h('div', null,
-      h('div', { className: 'dph-toolbar' },
+      h('div', { className: 'dtr-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('issues.open'), active: state === 'open' }, { value: 'all', label: t('issues.all'), active: state === 'all' }], onChange: function (v) { setState(v); setPage(1) } }),
-        h('input', { className: 'dph-input', style: { maxWidth: '240px' }, placeholder: t('issues.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, onKeyDown: function (e) { if (e.key === 'Enter') { setQuery(search.trim()); setPage(1) } } }),
-        h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { setQuery(search.trim()); setPage(1) } }, h(Glyph, { name: 'search' }), t('search')),
+        h('input', { className: 'dtr-input', style: { maxWidth: '240px' }, placeholder: t('issues.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, onKeyDown: function (e) { if (e.key === 'Enter') { setQuery(search.trim()); setPage(1) } } }),
+        h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { setQuery(search.trim()); setPage(1) } }, h(Glyph, { name: 'search' }), t('search')),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
-        props.writeEnabled ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('issues.new')) : null),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled ? h('button', { type: 'button', className: 'dtr-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('issues.new')) : null),
       h(ErrorBanner, { error: error }),
-      showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dph-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.body')), h('textarea', { className: 'dph-textarea', value: draft.body, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.labels')), h('input', { className: 'dph-input', value: draft.labels, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { labels: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.assignee')), h('input', { className: 'dph-input', value: draft.assignee, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { assignee: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.milestone')), h('input', { className: 'dph-input', value: draft.milestone, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { milestone: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitCreate }, t('issues.create')),
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setShowForm(false) } }, t('issues.cancel')))) : null,
+      showForm && props.writeEnabled ? h('div', { className: 'dtr-form' },
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dtr-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.body')), h('textarea', { className: 'dtr-textarea', value: draft.body, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.labels')), h('input', { className: 'dtr-input', value: draft.labels, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { labels: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.assignee')), h('input', { className: 'dtr-input', value: draft.assignee, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { assignee: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.milestone')), h('input', { className: 'dtr-input', value: draft.milestone, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { milestone: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: submitCreate }, t('issues.create')),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setShowForm(false) } }, t('issues.cancel')))) : null,
       list && list.items.length === 0 ? h(Empty, { icon: 'issue' }, t('issues.empty')) : null,
-      list ? h('div', { className: 'dph-list' }, list.items.map(function (item) {
-        return h('button', { key: item.id, type: 'button', className: 'dph-row', onClick: function () { openIssue(item) } },
+      list ? h('div', { className: 'dtr-list' }, list.items.map(function (item) {
+        return h('button', { key: item.id, type: 'button', className: 'dtr-row', onClick: function () { openIssue(item) } },
           h('span', { className: 'num' }, '#' + item.number),
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title),
             h('div', { className: 'meta' },
               h(StateMark, { state: item.state }, stateLabel(item.state)),
-              item.author ? h('span', { className: 'dph-author' }, item.author.login) : null,
-              item.milestone ? h('span', { className: 'dph-milestone' }, h(Glyph, { name: 'milestone', size: 12 }), item.milestone.title) : null,
-              typeof item.commentCount === 'number' ? h('span', { className: 'dph-count' }, h(Glyph, { name: 'comment', size: 12 }), item.commentCount) : null,
-              item.labels.length ? h('span', { className: 'dph-tags' }, item.labels.map(function (l, i) { return h('span', { key: i, className: 'dph-tag' }, l.name) })) : null,
-              h('span', { className: 'dph-time' }, shortTime(item.updatedAt)))))
+              item.author ? h('span', { className: 'dtr-author' }, item.author.login) : null,
+              item.milestone ? h('span', { className: 'dtr-milestone' }, h(Glyph, { name: 'milestone', size: 12 }), item.milestone.title) : null,
+              typeof item.commentCount === 'number' ? h('span', { className: 'dtr-count' }, h(Glyph, { name: 'comment', size: 12 }), item.commentCount) : null,
+              item.labels.length ? h('span', { className: 'dtr-tags' }, item.labels.map(function (l, i) { return h('span', { key: i, className: 'dtr-tag' }, l.name) })) : null,
+              h('span', { className: 'dtr-time' }, shortTime(item.updatedAt)))))
       })) : null,
       list ? h(Pager, { page: { number: page, nextPage: list.page && list.page.nextPage, total: list.page && list.page.total }, onPage: setPage, busy: busy }) : null)
   }
@@ -419,47 +419,47 @@
     }
 
     return h('div', null,
-      h('div', { className: 'dph-toolbar' },
+      h('div', { className: 'dtr-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('milestones.open'), active: state === 'open' }, { value: 'all', label: t('milestones.all'), active: state === 'all' }], onChange: setState }),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
-        props.writeEnabled ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('milestones.new')) : null),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled ? h('button', { type: 'button', className: 'dtr-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('milestones.new')) : null),
       h(ErrorBanner, { error: error }),
-      showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dph-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dph-input', type: 'date', value: draft.due, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dph-textarea', value: draft.description, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: create }, t('milestones.create')),
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
-      editingId !== null && props.writeEnabled ? h('div', { className: 'dph-form' },
+      showForm && props.writeEnabled ? h('div', { className: 'dtr-form' },
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dtr-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dtr-input', type: 'date', value: draft.due, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dtr-textarea', value: draft.description, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: create }, t('milestones.create')),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
+      editingId !== null && props.writeEnabled ? h('div', { className: 'dtr-form' },
         h('h3', { style: { margin: '0 0 8px', fontSize: '13px' } }, t('milestones.edit')),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dph-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dph-input', type: 'date', value: editDraft.due, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dph-textarea', value: editDraft.description, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.state')), h('select', { className: 'dph-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dtr-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dtr-input', type: 'date', value: editDraft.due, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dtr-textarea', value: editDraft.description, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.state')), h('select', { className: 'dtr-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
           h('option', { value: 'open' }, t('milestones.open')), h('option', { value: 'closed' }, t('issues.closed')))),
-        h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: saveEdit }, t('save')),
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setEditingId(null) } }, t('cancel')))) : null,
+        h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: saveEdit }, t('save')),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setEditingId(null) } }, t('cancel')))) : null,
       list && list.length === 0 ? h(Empty, { icon: 'milestone' }, t('milestones.empty')) : null,
-      list ? h('div', { className: 'dph-list dph-ms-list' }, list.map(function (ms) {
+      list ? h('div', { className: 'dtr-list dtr-ms-list' }, list.map(function (ms) {
         var total = (ms.openIssues || 0) + (ms.closedIssues || 0)
         var pct = total > 0 ? Math.round((ms.closedIssues / total) * 100) : 0
-        return h('div', { key: ms.id, className: 'dph-card dph-ms-card' },
-          h('div', { className: 'dph-ms-body' },
-            h('div', { className: 'dph-ms-head' },
-              h('div', { className: 'dph-ms-icon', 'aria-hidden': 'true' }, h(Glyph, { name: 'milestone', size: 16 })),
-              h('div', { className: 'dph-ms-title' }, ms.title),
+        return h('div', { key: ms.id, className: 'dtr-card dtr-ms-card' },
+          h('div', { className: 'dtr-ms-body' },
+            h('div', { className: 'dtr-ms-head' },
+              h('div', { className: 'dtr-ms-icon', 'aria-hidden': 'true' }, h(Glyph, { name: 'milestone', size: 16 })),
+              h('div', { className: 'dtr-ms-title' }, ms.title),
               h(StateMark, { state: ms.state }, t('issues.state.' + ms.state) || ms.state)),
-            ms.description ? h('div', { className: 'dph-ms-desc' }, ms.description) : null,
-            h('div', { className: 'dph-kv dph-ms-meta' },
-              ms.dueOn ? h('span', { className: 'dph-due' }, h(Glyph, { name: 'milestone', size: 12 }), t('milestones.due.short') + ' ' + shortTime(ms.dueOn)) : null,
-              h('span', { className: 'dph-progress-label' }, t('milestones.progress') + ' ' + (ms.closedIssues || 0) + '/' + total + ' · ' + pct + '%')),
-            h('div', { className: 'dph-bar', role: 'progressbar', 'aria-valuenow': pct }, h('span', { style: { width: pct + '%' } }))),
-          props.writeEnabled ? h('div', { className: 'dph-row-actions', style: { margin: 0 } },
-            h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { startEdit(ms) } }, t('edit')),
-            h('button', { type: 'button', className: 'dph-btn danger', disabled: busy, onClick: function () { remove(ms) } }, t('milestones.delete'))) : null)
+            ms.description ? h('div', { className: 'dtr-ms-desc' }, ms.description) : null,
+            h('div', { className: 'dtr-kv dtr-ms-meta' },
+              ms.dueOn ? h('span', { className: 'dtr-due' }, h(Glyph, { name: 'milestone', size: 12 }), t('milestones.due.short') + ' ' + shortTime(ms.dueOn)) : null,
+              h('span', { className: 'dtr-progress-label' }, t('milestones.progress') + ' ' + (ms.closedIssues || 0) + '/' + total + ' · ' + pct + '%')),
+            h('div', { className: 'dtr-bar', role: 'progressbar', 'aria-valuenow': pct }, h('span', { style: { width: pct + '%' } }))),
+          props.writeEnabled ? h('div', { className: 'dtr-row-actions', style: { margin: 0 } },
+            h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { startEdit(ms) } }, t('edit')),
+            h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { remove(ms) } }, t('milestones.delete'))) : null)
       })) : null)
   }
 
@@ -657,133 +657,133 @@
       var canReopen = props.writeEnabled && !!pull && pull.state === 'closed' && hasCap(caps, 'pulls', 'reopen')
       var canComment = props.writeEnabled && hasCap(caps, 'pulls', 'comment')
       var verdicts = platform === 'gitee' ? [['force', t('pulls.review.force')]] : [['approve', t('pulls.review.approve')], ['request_changes', t('pulls.review.request_changes')], ['comment', t('pulls.review.comment')]]
-      return h('div', { className: 'dph-detail dph-pull-detail' },
-        h('div', { className: 'dph-detail-head' },
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setSelected(null); setDetail(null); setDiff(null); setError(null); setNotice(null) } }, h(Glyph, { name: 'back' }), t('pulls.detail')),
+      return h('div', { className: 'dtr-detail dtr-pull-detail' },
+        h('div', { className: 'dtr-detail-head' },
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setSelected(null); setDetail(null); setDiff(null); setError(null); setNotice(null) } }, h(Glyph, { name: 'back' }), t('pulls.detail')),
           h(PlatformBadge, { platform: platform }),
           pull ? h(StateMark, { state: pull.state }, t('pulls.' + (pull.state === 'open' ? 'open' : pull.state === 'closed' ? 'closed' : 'merged')) || pull.state) : null,
           pull && pull.isDraft ? h(Badge, null, t('pulls.draft')) : null),
         h(ErrorBanner, { error: error }),
-        notice ? h('div', { className: 'dph-note' }, notice) : null,
-        pull ? h('div', { className: 'dph-detail-title' }, '#' + pull.number + ' ' + pull.title) : h(Empty, { loading: true }, t('loading')),
-        pull ? h('div', { className: 'dph-kv' },
+        notice ? h('div', { className: 'dtr-note' }, notice) : null,
+        pull ? h('div', { className: 'dtr-detail-title' }, '#' + pull.number + ' ' + pull.title) : h(Empty, { loading: true }, t('loading')),
+        pull ? h('div', { className: 'dtr-kv' },
           pull.author ? h('span', null, pull.author.login) : null,
-          h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 13 }), pull.head.ref + ' → ' + pull.base.ref),
+          h('span', { className: 'dtr-branch' }, h(Glyph, { name: 'branch', size: 13 }), pull.head.ref + ' → ' + pull.base.ref),
           pull.createdAt ? h('span', null, shortTime(pull.createdAt)) : null,
           pull.webUrl ? h('a', { href: pull.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null) : null,
-        pull && pull.body ? h('div', { className: 'dph-prose' }, pull.body) : null,
-        props.writeEnabled && pull && (canClose || canReopen) ? h('div', { className: 'dph-row-actions' },
-          canClose ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
-          canReopen ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
-        !props.writeEnabled && pull ? h('div', { className: 'dph-note' }, t('write.disabled')) : null,
-        hasCap(caps, 'pulls', 'checks') ? h('div', { className: 'dph-checks' },
+        pull && pull.body ? h('div', { className: 'dtr-prose' }, pull.body) : null,
+        props.writeEnabled && pull && (canClose || canReopen) ? h('div', { className: 'dtr-row-actions' },
+          canClose ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
+          canReopen ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
+        !props.writeEnabled && pull ? h('div', { className: 'dtr-note' }, t('write.disabled')) : null,
+        hasCap(caps, 'pulls', 'checks') ? h('div', { className: 'dtr-checks' },
           h('h3', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.checks'),
-            checks && checks.state ? h('span', { className: 'dph-badge ' + (checks.state === 'success' ? 'ok' : checks.state === 'failure' ? 'bad' : 'muted') }, t('pulls.checks.state.' + checks.state) || checks.state) : null,
-            h('button', { type: 'button', className: 'dph-btn', style: { marginLeft: 'auto' }, onClick: function () { if (selected !== null) openPull({ number: selected }) } }, h(Glyph, { name: 'refresh', size: 12 }), t('pulls.checks.refresh'))),
-          checks && checks.error ? h('div', { className: 'dph-note' }, String(checks.error)) : null,
+            checks && checks.state ? h('span', { className: 'dtr-badge ' + (checks.state === 'success' ? 'ok' : checks.state === 'failure' ? 'bad' : 'muted') }, t('pulls.checks.state.' + checks.state) || checks.state) : null,
+            h('button', { type: 'button', className: 'dtr-btn', style: { marginLeft: 'auto' }, onClick: function () { if (selected !== null) openPull({ number: selected }) } }, h(Glyph, { name: 'refresh', size: 12 }), t('pulls.checks.refresh'))),
+          checks && checks.error ? h('div', { className: 'dtr-note' }, String(checks.error)) : null,
           !checks ? h(Empty, { loading: true }, t('loading')) : checks.checks.length === 0 ? h(Empty, { icon: 'review' }, t('pulls.checks.none')) :
-          h('ul', { className: 'dph-check-list' }, checks.checks.map(function (c, i) {
+          h('ul', { className: 'dtr-check-list' }, checks.checks.map(function (c, i) {
             var tone = c.status !== 'completed' || c.conclusion === 'pending' ? 'pending' : c.conclusion === 'success' || c.conclusion === 'neutral' || c.conclusion === 'skipped' ? 'success' : 'failure'
-            return h('li', { key: (c.id || c.name || 'check') + '-' + i, className: 'dph-check' },
-              h('span', { className: 'dph-check-dot ' + tone }),
-              h('span', { className: 'dph-check-name' }, c.name || t('pulls.checks')),
-              h('span', { className: 'dph-check-state ' + tone }, c.conclusion || c.status || ''),
+            return h('li', { key: (c.id || c.name || 'check') + '-' + i, className: 'dtr-check' },
+              h('span', { className: 'dtr-check-dot ' + tone }),
+              h('span', { className: 'dtr-check-name' }, c.name || t('pulls.checks')),
+              h('span', { className: 'dtr-check-state ' + tone }, c.conclusion || c.status || ''),
               c.url ? h('a', { href: c.url, target: '_blank', rel: 'noreferrer' }, t('pulls.checks.open') + ' ↗') : null)
           })),
-          checks && checks.sha ? h('div', { className: 'dph-note', style: { marginTop: '6px' } }, t('pulls.checks.sha') + ' ' + String(checks.sha).slice(0, 12)) : null) : null,
-        hasCap(caps, 'pulls', 'reviews') ? h('div', { className: 'dph-reviews' },
+          checks && checks.sha ? h('div', { className: 'dtr-note', style: { marginTop: '6px' } }, t('pulls.checks.sha') + ' ' + String(checks.sha).slice(0, 12)) : null) : null,
+        hasCap(caps, 'pulls', 'reviews') ? h('div', { className: 'dtr-reviews' },
           h('h3', null, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.reviews')),
-          !reviews ? null : reviews.error ? h('div', { className: 'dph-note' }, String(reviews.error)) : reviews.items.length === 0 ? h('p', { className: 'dph-lzero' }, t('pulls.reviews.none')) :
-          h('ul', { className: 'dph-review-list' }, reviews.items.map(function (r) {
-            return h('li', { key: r.id, className: 'dph-review' },
-              h('span', { className: 'dph-badge ' + (r.state === 'APPROVED' || r.state === 'approved' ? 'ok' : r.state === 'CHANGES_REQUESTED' || r.state === 'changes_requested' ? 'bad' : 'muted') }, r.state || '?'),
-              r.author ? h('span', { className: 'dph-review-author' }, r.author.login) : null,
-              r.body ? h('span', { className: 'dph-review-body' }, String(r.body).slice(0, 300)) : null,
-              r.submittedAt ? h('span', { className: 'dph-commit-meta' }, shortTime(r.submittedAt)) : null)
+          !reviews ? null : reviews.error ? h('div', { className: 'dtr-note' }, String(reviews.error)) : reviews.items.length === 0 ? h('p', { className: 'dtr-lzero' }, t('pulls.reviews.none')) :
+          h('ul', { className: 'dtr-review-list' }, reviews.items.map(function (r) {
+            return h('li', { key: r.id, className: 'dtr-review' },
+              h('span', { className: 'dtr-badge ' + (r.state === 'APPROVED' || r.state === 'approved' ? 'ok' : r.state === 'CHANGES_REQUESTED' || r.state === 'changes_requested' ? 'bad' : 'muted') }, r.state || '?'),
+              r.author ? h('span', { className: 'dtr-review-author' }, r.author.login) : null,
+              r.body ? h('span', { className: 'dtr-review-body' }, String(r.body).slice(0, 300)) : null,
+              r.submittedAt ? h('span', { className: 'dtr-commit-meta' }, shortTime(r.submittedAt)) : null)
           }))) : null,
         h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
         h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
-        diff && diff.error ? h('div', { className: 'dph-error', role: 'alert' }, String(diff.error)) : null,
-        diff && diff.truncated ? h('div', { className: 'dph-note' }, t('pulls.diff.truncated')) : null,
-        diff ? (diff.patch ? h('pre', { className: 'dph-pre' }, diff.patch) : diff.error ? null : h(Empty, { icon: 'pull' }, t('pulls.no.diff'))) : h(Empty, { loading: true }, t('loading')),
-        hasCap(caps, 'pulls', 'reviewComments') ? h('div', { className: 'dph-inline-reviews' },
+        diff && diff.error ? h('div', { className: 'dtr-error', role: 'alert' }, String(diff.error)) : null,
+        diff && diff.truncated ? h('div', { className: 'dtr-note' }, t('pulls.diff.truncated')) : null,
+        diff ? (diff.patch ? h('pre', { className: 'dtr-pre' }, diff.patch) : diff.error ? null : h(Empty, { icon: 'pull' }, t('pulls.no.diff'))) : h(Empty, { loading: true }, t('loading')),
+        hasCap(caps, 'pulls', 'reviewComments') ? h('div', { className: 'dtr-inline-reviews' },
           h('h3', null, h(Glyph, { name: 'comment', size: 14 }), ' ', t('pulls.reviewComments')),
-          reviewComments && reviewComments.error ? h('div', { className: 'dph-note' }, String(reviewComments.error)) : null,
+          reviewComments && reviewComments.error ? h('div', { className: 'dtr-note' }, String(reviewComments.error)) : null,
           !reviewComments ? h(Empty, { loading: true }, t('loading')) : reviewComments.items.length === 0 ? h(Empty, { icon: 'comment' }, t('pulls.reviewComments.none')) :
-          h('ul', { className: 'dph-review-comments' }, reviewComments.items.map(function (rc) {
-            return h('li', { key: rc.id, className: 'dph-review-comment' },
-              h('div', { className: 'dph-kv' },
+          h('ul', { className: 'dtr-review-comments' }, reviewComments.items.map(function (rc) {
+            return h('li', { key: rc.id, className: 'dtr-review-comment' },
+              h('div', { className: 'dtr-kv' },
                 rc.author ? h('span', { style: { fontWeight: 600 } }, rc.author.login) : null,
-                rc.path ? h('span', { className: 'dph-inline-path' }, rc.path + (rc.line ? ' : ' + rc.line : '')) : null,
-                rc.resolved === true ? h('span', { className: 'dph-badge ok' }, t('pulls.reviewComments.resolved')) : rc.resolved === false ? h('span', { className: 'dph-badge muted' }, t('pulls.reviewComments.unresolved')) : null,
+                rc.path ? h('span', { className: 'dtr-inline-path' }, rc.path + (rc.line ? ' : ' + rc.line : '')) : null,
+                rc.resolved === true ? h('span', { className: 'dtr-badge ok' }, t('pulls.reviewComments.resolved')) : rc.resolved === false ? h('span', { className: 'dtr-badge muted' }, t('pulls.reviewComments.unresolved')) : null,
                 rc.createdAt ? h('span', null, shortTime(rc.createdAt)) : null),
-              h('div', { className: 'dph-comment-body' }, String(rc.body || '').slice(0, 2000)))
+              h('div', { className: 'dtr-comment-body' }, String(rc.body || '').slice(0, 2000)))
           })),
-          props.writeEnabled && hasCap(caps, 'pulls', 'reviewComment') ? h('div', { className: 'dph-inline-form' },
-            h('div', { className: 'dph-note' }, platform === 'gitee' ? t('pulls.reviewComments.giteeHint') : t('pulls.reviewComments.githubHint')),
-            h('div', { className: 'dph-row-actions' },
-              h('input', { className: 'dph-input', placeholder: t('pulls.reviewComments.path.placeholder'), value: inlinePath, 'aria-label': t('pulls.reviewComments.path'), onChange: function (e) { setInlinePath(fieldValue(e)) }, style: { flex: '2' } }),
-              h('input', { className: 'dph-input', type: 'number', min: 1, placeholder: t('pulls.reviewComments.line.placeholder'), value: inlineLine, 'aria-label': t('pulls.reviewComments.line'), onChange: function (e) { setInlineLine(fieldValue(e)) }, style: { width: '130px' } })),
-            h('div', { className: 'dph-field', style: { marginTop: '8px' } }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.reviewComments.body'), value: inlineBody, onChange: function (e) { setInlineBody(fieldValue(e)) } })),
-            h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', disabled: busy || !inlineBody.trim() || !inlinePath.trim() || !inlineLine, onClick: submitInline }, t('pulls.reviewComments.add')))) : null) : null,
+          props.writeEnabled && hasCap(caps, 'pulls', 'reviewComment') ? h('div', { className: 'dtr-inline-form' },
+            h('div', { className: 'dtr-note' }, platform === 'gitee' ? t('pulls.reviewComments.giteeHint') : t('pulls.reviewComments.githubHint')),
+            h('div', { className: 'dtr-row-actions' },
+              h('input', { className: 'dtr-input', placeholder: t('pulls.reviewComments.path.placeholder'), value: inlinePath, 'aria-label': t('pulls.reviewComments.path'), onChange: function (e) { setInlinePath(fieldValue(e)) }, style: { flex: '2' } }),
+              h('input', { className: 'dtr-input', type: 'number', min: 1, placeholder: t('pulls.reviewComments.line.placeholder'), value: inlineLine, 'aria-label': t('pulls.reviewComments.line'), onChange: function (e) { setInlineLine(fieldValue(e)) }, style: { width: '130px' } })),
+            h('div', { className: 'dtr-field', style: { marginTop: '8px' } }, h('textarea', { className: 'dtr-textarea', placeholder: t('pulls.reviewComments.body'), value: inlineBody, onChange: function (e) { setInlineBody(fieldValue(e)) } })),
+            h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn', disabled: busy || !inlineBody.trim() || !inlinePath.trim() || !inlineLine, onClick: submitInline }, t('pulls.reviewComments.add')))) : null) : null,
         h(Comments, { platform: platform, project: path, kind: 'pull', number: selected, caps: caps, count: null, reloadToken: reloadToken }),
-        canComment ? h('div', { className: 'dph-comment-box' },
-          h('div', { className: 'dph-field' }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
-          h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', disabled: busy || !comment.trim(), onClick: submitComment }, t('pulls.comment')))) : null,
-        canReview ? h('div', { className: 'dph-action-panel' },
+        canComment ? h('div', { className: 'dtr-comment-box' },
+          h('div', { className: 'dtr-field' }, h('textarea', { className: 'dtr-textarea', placeholder: t('pulls.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
+          h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn', disabled: busy || !comment.trim(), onClick: submitComment }, t('pulls.comment')))) : null,
+        canReview ? h('div', { className: 'dtr-action-panel' },
           h('h3', null, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.review')),
-          platform === 'github' ? h('div', { className: 'dph-field' }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.review.body'), value: reviewBody, onChange: function (e) { setReviewBody(fieldValue(e)) } })) : null,
-          h('div', { className: 'dph-row-actions' },
+          platform === 'github' ? h('div', { className: 'dtr-field' }, h('textarea', { className: 'dtr-textarea', placeholder: t('pulls.review.body'), value: reviewBody, onChange: function (e) { setReviewBody(fieldValue(e)) } })) : null,
+          h('div', { className: 'dtr-row-actions' },
             verdicts.map(function (v) {
-              return h('button', { key: v[0], type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/review', { verdict: v[0], body: platform === 'github' ? reviewBody : '', force: v[0] === 'force' }, null) } }, v[1])
+              return h('button', { key: v[0], type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/review', { verdict: v[0], body: platform === 'github' ? reviewBody : '', force: v[0] === 'force' }, null) } }, v[1])
             }))) : null,
-        canMerge ? h('div', { className: 'dph-action-panel dph-merge-panel' },
+        canMerge ? h('div', { className: 'dtr-action-panel dtr-merge-panel' },
           h('h3', null, h(Glyph, { name: 'merge', size: 14 }), ' ', t('pulls.merge')),
-          h('div', { className: 'dph-row-actions' },
-            h('select', { className: 'dph-select', style: { width: '150px' }, value: method, onChange: function (e) { setMethod(fieldValue(e)) }, 'aria-label': t('pulls.merge.method') },
+          h('div', { className: 'dtr-row-actions' },
+            h('select', { className: 'dtr-select', style: { width: '150px' }, value: method, onChange: function (e) { setMethod(fieldValue(e)) }, 'aria-label': t('pulls.merge.method') },
               ['merge', 'squash', 'rebase'].map(function (m) { return h('option', { key: m, value: m }, m) })),
             h('label', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center', fontSize: '12px' } },
               h('input', { type: 'checkbox', checked: deleteBranch, onChange: function (e) { setDeleteBranch(!!fieldChecked(e)) } }),
               t('pulls.delete.branch')),
-            h('button', { type: 'button', className: 'dph-btn primary', disabled: busy || headMissing, onClick: function () { runAction('pull/merge', { method: method, expectedHeadSha: pull && pull.head ? pull.head.sha : '', deleteBranch: deleteBranch === true }, t('pulls.merge.confirm')) } }, t('pulls.merge'))),
-          headMissing ? h('div', { className: 'dph-note' }, t('pulls.no.sha')) : null) : null,
-        pull && pull.state === 'open' && props.writeEnabled && !canMerge ? h('div', { className: 'dph-note' }, t('pulls.only.open.merge')) : null,
-        pull && pull.state === 'merged' ? h('div', { className: 'dph-note' }, t('pulls.merged')) : null)
+            h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy || headMissing, onClick: function () { runAction('pull/merge', { method: method, expectedHeadSha: pull && pull.head ? pull.head.sha : '', deleteBranch: deleteBranch === true }, t('pulls.merge.confirm')) } }, t('pulls.merge'))),
+          headMissing ? h('div', { className: 'dtr-note' }, t('pulls.no.sha')) : null) : null,
+        pull && pull.state === 'open' && props.writeEnabled && !canMerge ? h('div', { className: 'dtr-note' }, t('pulls.only.open.merge')) : null,
+        pull && pull.state === 'merged' ? h('div', { className: 'dtr-note' }, t('pulls.merged')) : null)
     }
 
     return h('div', null,
-      h('div', { className: 'dph-toolbar' },
+      h('div', { className: 'dtr-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('pulls.open'), active: state === 'open' }, { value: 'closed', label: t('pulls.closed'), active: state === 'closed' }, { value: 'all', label: t('pulls.all'), active: state === 'all' }], onChange: function (v) { setState(v); setPage(1) } }),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
-        props.writeEnabled && hasCap(caps, 'pulls', 'create') ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: createDraft.base || project.defaultBranch || '' }) }); setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('pulls.new')) : null),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled && hasCap(caps, 'pulls', 'create') ? h('button', { type: 'button', className: 'dtr-btn primary', onClick: function () { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: createDraft.base || project.defaultBranch || '' }) }); setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('pulls.new')) : null),
       h(ErrorBanner, { error: error }),
-      showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
-        h('div', { className: 'dph-field' }, h('label', null, t('pulls.title') + ' *'), h('input', { className: 'dph-input', value: createDraft.title, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('pulls.head') + ' *'), h('input', { className: 'dph-input', value: createDraft.head, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { head: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('pulls.base') + ' *'), h('input', { className: 'dph-input', value: createDraft.base, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('pulls.body')), h('textarea', { className: 'dph-textarea', value: createDraft.body, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
+      showForm && props.writeEnabled ? h('div', { className: 'dtr-form' },
+        h('div', { className: 'dtr-field' }, h('label', null, t('pulls.title') + ' *'), h('input', { className: 'dtr-input', value: createDraft.title, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('pulls.head') + ' *'), h('input', { className: 'dtr-input', value: createDraft.head, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { head: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('pulls.base') + ' *'), h('input', { className: 'dtr-input', value: createDraft.base, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('pulls.body')), h('textarea', { className: 'dtr-textarea', value: createDraft.body, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
         h('label', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center', fontSize: '12px', marginBottom: '10px' } }, h('input', { type: 'checkbox', checked: createDraft.draft === true, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { draft: !!fieldChecked(e) }) }) } }), t('pulls.draft.option')),
-        h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitCreate }, t('pulls.create')),
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
+        h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: submitCreate }, t('pulls.create')),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
       list && list.items.length === 0 ? h(Empty, { icon: 'pull' }, t('pulls.empty')) : null,
-      list ? h('div', { className: 'dph-list' }, list.items.map(function (item) {
-        return h('button', { key: item.id, type: 'button', className: 'dph-row', onClick: function () { openPull(item) } },
+      list ? h('div', { className: 'dtr-list' }, list.items.map(function (item) {
+        return h('button', { key: item.id, type: 'button', className: 'dtr-row', onClick: function () { openPull(item) } },
           h('span', { className: 'num' }, '#' + item.number),
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title, item.isDraft ? h(Badge, null, t('pulls.draft')) : null),
             h('div', { className: 'meta' },
               h(StateMark, { state: item.state }, stateLabel(item.state)),
-              h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 12 }), item.head.ref + ' → ' + item.base.ref),
-              item.author ? h('span', { className: 'dph-author' }, item.author.login) : null,
-              h('span', { className: 'dph-time' }, shortTime(item.updatedAt)))))
+              h('span', { className: 'dtr-branch' }, h(Glyph, { name: 'branch', size: 12 }), item.head.ref + ' → ' + item.base.ref),
+              item.author ? h('span', { className: 'dtr-author' }, item.author.login) : null,
+              h('span', { className: 'dtr-time' }, shortTime(item.updatedAt)))))
       })) : null,
       list ? h(Pager, { page: { number: page, nextPage: list.page && list.page.nextPage, total: list.page && list.page.total }, onPage: setPage, busy: busy }) : null)
   }
 
   /** The main page: account status + repository list + one detail column. */
-  function ProjectHubPage() {
+  function TrackerPage() {
     var statusHook = React.useState(null)
     var status = statusHook[0]
     var setStatus = statusHook[1]
@@ -882,58 +882,58 @@
       setMode('remote')
       setTab('issues')
     }
-    return h('div', { className: 'dph-root' },
+    return h('div', { className: 'dtr-root' },
       h('style', null, CSS),
-      h('div', { className: 'dph-shell' },
-        h('div', { className: 'dph-header' },
-          h('div', { className: 'dph-heading' },
-            h('span', { className: 'dph-brand', 'aria-hidden': 'true' }, h(EntryIcon, { size: 24 })),
+      h('div', { className: 'dtr-shell' },
+        h('div', { className: 'dtr-header' },
+          h('div', { className: 'dtr-heading' },
+            h('span', { className: 'dtr-brand', 'aria-hidden': 'true' }, h(EntryIcon, { size: 24 })),
             h('div', null,
-              h('div', { className: 'dph-eyebrow' }, 'DSH · Project Board'),
-              h('h2', { className: 'dph-title' }, t('page.title')),
-              h('div', { className: 'dph-subtitle' }, t('page.subtitle')))),
-          h('div', { className: 'dph-header-actions' },
-            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local' || mode === 'tickets') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
-        h('div', { className: 'dph-modebar', role: 'tablist' },
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dph-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dph-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote')),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dph-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets'))),
+              h('div', { className: 'dtr-eyebrow' }, 'DSH · Project tracker'),
+              h('h2', { className: 'dtr-title' }, t('page.title')),
+              h('div', { className: 'dtr-subtitle' }, t('page.subtitle')))),
+          h('div', { className: 'dtr-header-actions' },
+            h('button', { type: 'button', className: 'dtr-btn', onClick: function () { if (mode === 'local' || mode === 'tickets') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+        h('div', { className: 'dtr-modebar', role: 'tablist' },
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dtr-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dtr-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets'))),
         mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
-        h('div', { className: 'dph-status' },
+        h('div', { className: 'dtr-status' },
           status ? status.accounts.map(function (a) {
-            return h('span', { key: a.platform, className: 'dph-chip ' + (a.authenticated ? 'ok' : 'bad') },
+            return h('span', { key: a.platform, className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad') },
               h('span', { className: 'dot' }),
               a.platform === 'github' ? 'GitHub' : 'Gitee',
               a.authenticated ? (a.login ? ' · ' + a.login : ' ' + t('accounts.ok')) : ' ' + t('accounts.fail'))
           }) : null,
-          status && status.accounts.length === 0 ? h('span', { className: 'dph-chip bad' }, h('span', { className: 'dot' }), t('accounts.none')) : null,
-          h('span', { className: 'dph-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly')),
-          policy.writeEnabled && policy.dryRun ? h('span', { className: 'dph-chip warn' }, t('policy.dryrun')) : null),
+          status && status.accounts.length === 0 ? h('span', { className: 'dtr-chip bad' }, h('span', { className: 'dot' }), t('accounts.none')) : null,
+          h('span', { className: 'dtr-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly')),
+          policy.writeEnabled && policy.dryRun ? h('span', { className: 'dtr-chip warn' }, t('policy.dryrun')) : null),
         h(ErrorBanner, { error: error }),
-        h('div', { className: 'dph-grid' },
-          h('div', { className: 'dph-card dph-repos-card' },
+        h('div', { className: 'dtr-grid' },
+          h('div', { className: 'dtr-card dtr-repos-card' },
             h('h3', null, t('projects')),
-            h('input', { className: 'dph-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, 'aria-label': t('projects.search'), style: { marginBottom: '10px' } }),
+            h('input', { className: 'dtr-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, 'aria-label': t('projects.search'), style: { marginBottom: '10px' } }),
             h(Segmented, { options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }, { value: 'github', label: 'GitHub', active: platformFilter === 'github' }, { value: 'gitee', label: 'Gitee', active: platformFilter === 'gitee' }], onChange: setPlatformFilter }),
-            projectsNote ? h('div', { className: 'dph-note' }, projectsNote) : null,
-            projects === null ? error ? h(Empty, { icon: 'inbox' }, t('projects.failed')) : h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dph-repos' },
+            projectsNote ? h('div', { className: 'dtr-note' }, projectsNote) : null,
+            projects === null ? error ? h(Empty, { icon: 'inbox' }, t('projects.failed')) : h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dtr-repos' },
               filtered.map(function (p) {
                 var active = selected && projectKey(selected) === projectKey(p)
-                return h('button', { key: projectKey(p), type: 'button', className: 'dph-repo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { setSelected(p); setError(null) } },
+                return h('button', { key: projectKey(p), type: 'button', className: 'dtr-repo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { setSelected(p); setError(null) } },
                   h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
-                  h('div', { className: 'meta' }, h('span', { className: 'dph-badge ' + p.platform }, p.platform === 'github' ? 'GitHub' : 'Gitee'), h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 12 }), p.defaultBranch || '')))
+                  h('div', { className: 'meta' }, h('span', { className: 'dtr-badge ' + p.platform }, p.platform === 'github' ? 'GitHub' : 'Gitee'), h('span', { className: 'dtr-branch' }, h(Glyph, { name: 'branch', size: 12 }), p.defaultBranch || '')))
               }),
-              projectMore ? h('button', { type: 'button', className: 'dph-btn', onClick: loadMore, disabled: busy, style: { marginTop: '10px' } }, t('projects.more')) : null)),
-          h('div', { className: 'dph-card dph-main' },
+              projectMore ? h('button', { type: 'button', className: 'dtr-btn', onClick: loadMore, disabled: busy, style: { marginTop: '10px' } }, t('projects.more')) : null)),
+          h('div', { className: 'dtr-card dtr-main' },
             selected ? h('div', null,
-              h('div', { className: 'dph-detail-head dph-repo-head' },
-                h('div', { className: 'dph-repo-title' }, selected.path),
+              h('div', { className: 'dtr-detail-head dtr-repo-head' },
+                h('div', { className: 'dtr-repo-title' }, selected.path),
                 h(PlatformBadge, { platform: selected.platform }),
                 selected.webUrl ? h('a', { href: selected.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null),
-              !policy.writeEnabled ? h('div', { className: 'dph-note' }, t('write.disabled')) : !selectedWritable ? h('div', { className: 'dph-note' }, t('write.not.allowed')) : null,
-              h('div', { className: 'dph-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
+              !policy.writeEnabled ? h('div', { className: 'dtr-note' }, t('write.disabled')) : !selectedWritable ? h('div', { className: 'dtr-note' }, t('write.not.allowed')) : null,
+              h('div', { className: 'dtr-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
                 [['issues', t('tabs.issues'), 'issue'], ['milestones', t('tabs.milestones'), 'milestone'], ['pulls', t('tabs.pulls'), 'pull']].map(function (item) {
-                  return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dph-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
+                  return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dtr-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
                 })),
               tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.select')))))))
   }
@@ -950,11 +950,11 @@
           return ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 41, label: function () { return t('entry.label') }, locale: NS }, EntryIcon)
         }))
         disposers.push(ctx.slots.inject('main', function () {
-          return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, ProjectHubPage)
+          return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, TrackerPage)
         }))
         // One page in the official DSH Settings shell: tokens and governance policy.
         disposers.push(ctx.slots.inject('settings.section', function () {
-          return ctx.slots.register({ name: 'settings.section', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, HubSettingsSection)
+          return ctx.slots.register({ name: 'settings.section', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, TrackerSettingsSection)
         }))
         disposers.push(ctx.slots.inject('settings.section.icon', function () {
           return ctx.slots.register({ name: 'settings.section.icon', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, EntryIcon)
@@ -963,7 +963,7 @@
           return function () {
             for (var i = 0; i < disposers.length; i++) { try { disposers[i]() } catch (err) {} }
           }
-        }, 'dsh-project-hub: slots')
+        }, 'dsh-tracker: slots')
       }
     }
   }

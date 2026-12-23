@@ -1,10 +1,10 @@
-# Project board (dsh-project-hub)
+# Project tracker (dsh-tracker)
 
-> Source: https://github.com/luocheng812/dsh-project-hub · Issues: https://github.com/luocheng812/dsh-project-hub/issues
+> Source: https://github.com/luocheng812/dsh-tracker · Issues: https://github.com/luocheng812/dsh-tracker/issues
 
 Browse and manage issues, milestones and pull requests for **GitHub and Gitee** repositories from one DeepSeek Harness (DSH) panel.
 
-Current version: **0.3.3**. After installation, open it from the DSH sidebar entry **Project board** (Chinese UI: 「项目看板」). The default page is **My projects** (local git repositories); the **Remote issues / PRs** tab is the GitHub/Gitee issue milestone PR layer.
+Current version: **0.4.0**. After installation, open it from the DSH sidebar entry **Project tracker** (Chinese UI: 「项目追踪」). The default page is **My projects** (local git repositories); the **Remote issues / PRs** tab is the GitHub/Gitee issue milestone PR layer.
 
 > Writes are off by default. The plugin is read-only until you explicitly set `writeEnabled: true` in the profile's `cordis.patch.yml` (subject to `allowRepos`). In read-only mode the panel hides every write control and the Host's write routes answer `forbidden`.
 
@@ -28,7 +28,7 @@ Current version: **0.3.3**. After installation, open it from the DSH sidebar ent
 
 ![Main page (dark)](docs/screenshots/home-dark.png)
 
-![DSH Settings → Project board](docs/screenshots/settings-light.png)
+![DSH Settings → Project tracker](docs/screenshots/settings-light.png)
 
 > Rendered from the real `client.js` (React + jsdom + mocked Host API) and headless Chrome by `scripts/preview-ui.mjs`. More: `docs/screenshots/` (`home-narrow.png`, `milestones-light.png`, `pull-detail-light.png`, `settings-dark.png`).
 
@@ -39,7 +39,7 @@ The first screen is **local git state**, not a remote issue table (read-only):
 - Five stat cards: local repos, needs you (dirty or unpushed), uncommitted, unpushed, no upstream.
 - Left list: defaults to "Needs attention" (dirty / ahead) with All / Uncommitted / Unpushed filters; each row shows repo name, branch, platform, dirty/ahead/behind counts, last commit date and subject. Filter by name, path or owner/repo.
 - Right detail: uncommitted changes (per file M/A/D/R/NEW + add/remove line counts), unpushed commits, recent commits, branches and the remote URL. "Open remote issues / PRs" switches to the Remote tab and selects the same owner/repo when connected.
-- `localRoots` setting (DSH Settings → Project board → Local scan roots): one absolute directory per line; empty means auto-discover from the DSH workspace list and their parent directories. Scanning is one level deep; never recursive over the disk.
+- `localRoots` setting (DSH Settings → Project tracker → Local scan roots): one absolute directory per line; empty means auto-discover from the DSH workspace list and their parent directories. Scanning is one level deep; never recursive over the disk.
 - **No network by default**: GitHub / Gitee APIs (`/status`, `/projects`) are only called after you open the "Remote issues / PRs" tab; "My projects" reads local git only, so slow networks or a dead token cannot hold up the local view.
 - **Errors are surfaced**: a failed remote load shows "Could not load repositories — click Refresh to retry" in the list area; with no repository selected the detail pane says "Choose a repository on the left…".
 - On 2026-12-23 01:00 this machine auto-discovered **20 repos** from DSH workspaces (3 dirty, 2 ahead, 2 without upstream); with localRoots configured it showed all **24** (including the DSH plugin repos and Obsidian vaults). The `local-home-*` screenshots render those real repositories.
@@ -51,61 +51,61 @@ This is a DSH bundle: `package.json` declares `dsh.bundle.patch`, `cordis.patch.
 1. Keep this directory at a stable location (the desktop app records local directories as a `link:` dependency in the `desktop` profile; moving or deleting the directory uninstalls it).
 2. In DSH's Plugin Manager, add this directory as a **local directory** bundle to the `desktop` profile (or use `plugin_manager` `install_bundle` with the absolute directory as `target`).
 3. Restart DSH so the Host and Client load.
-4. Open **Project board** in the DSH sidebar and check the account status and the read-only / writable indicator at the top.
-5. Open **DSH Settings → Project board** to enter GitHub / Gitee tokens and set the write policy.
+4. Open **Project tracker** in the DSH sidebar and check the account status and the read-only / writable indicator at the top.
+5. Open **DSH Settings → Project tracker** to enter GitHub / Gitee tokens and set the write policy.
 
-The plugin's bundled `cordis.patch.yml` only contains an insert row (`id: dsh-project-hub`, `name: dsh-project-hub`, no `config`). To configure it, override the row by `id` in your **profile's** `cordis.patch.yml` — see below.
+The plugin's bundled `cordis.patch.yml` only contains an insert row (`id: dsh-tracker`, `name: dsh-tracker`, no `config`). To configure it, override the row by `id` in your **profile's** `cordis.patch.yml` — see below.
 
 ## Settings page (inside DSH Settings)
 
 There are two entry points to the same configuration page:
 
-1. **Plugins → (Installed) dsh-project-hub → "Configure dsh-project-hub"** — the Configure control on the plugin's official page;
-2. **DSH Settings (Ctrl+, or the "Settings" control at the bottom of the sidebar) → "Project board"** in the left navigation.
+1. **Plugins → (Installed) dsh-tracker → "Configure dsh-tracker"** — the Configure control on the plugin's official page;
+2. **DSH Settings (Ctrl+, or the "Settings" control at the bottom of the sidebar) → "Project tracker"** in the left navigation.
 
 That page is the plugin's complete configuration surface:
 
-- **Account tokens**: one password field each for GitHub and Gitee. Saving stores the value in the **DSH credential store** (default refs `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`). The page only shows configured / not configured, the source (DSH credential store / environment) and the provider's masked preview (`ghp_…abcd`); the full token is never echoed and the field is cleared after saving. **Clear token** removes the stored value (an environment fallback may then apply again).
+- **Account tokens**: one password field each for GitHub and Gitee. Saving stores the value in the **DSH credential store** (default refs `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN`). The page only shows configured / not configured, the source (DSH credential store / environment) and the provider's masked preview (`ghp_…abcd`); the full token is never echoed and the field is cleared after saving. **Clear token** removes the stored value (an environment fallback may then apply again).
 - **Write policy**: `writeEnabled` (off by default), `dryRun`, `allowRepos` (one `owner/repo` per line, empty = unlimited) and `allowHosts` (one hostname per line).
 - **Local scan roots (`localRoots`)**: one absolute directory per line; empty = DSH workspaces auto-discovery.
 - **Advanced** (collapsed): `github.enabled` / `gitee.enabled`, `github.tokenRef` / `gitee.tokenRef`, `github.apiBase` / `gitee.apiBase` and `github.ghCommand`.
 - **Saving**: policy fields are written back to the profile through the official `configEditor.edit()` (never by hand-editing YAML) and the plugin reloads with the new policy. Saving only a token never triggers a config reload. Every save appends a `settings.update` audit entry with field names only.
-- You can still write the same values by hand in the profile's `cordis.patch.yml` (next section). `stateDir` is not editable from the page; use the `PROJECT_HUB_STATE_DIR` environment variable or the config block.
+- You can still write the same values by hand in the profile's `cordis.patch.yml` (next section). `stateDir` is not editable from the page; use the `TRACKER_STATE_DIR` environment variable or the config block.
 
-| Field                                | Default                                                | Meaning                                               | Editable in Settings                 |
-| ------------------------------------ | ------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------ |
-| `writeEnabled`                       | `false`                                                | Allow write operations                                | yes                                  |
-| `dryRun`                             | `false`                                                | Writes only return a plan                             | yes                                  |
-| `allowRepos`                         | `[]`                                                   | Writable repositories allowlist                       | yes                                  |
-| `allowHosts`                         | `[]`                                                   | Extra API host allowlist                              | yes                                  |
-| `github.enabled` / `gitee.enabled`   | `true`                                                 | Enable a platform                                     | yes                                  |
-| `github.tokenRef` / `gitee.tokenRef` | `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN` | Credential reference names                            | yes                                  |
-| `github.apiBase` / `gitee.apiBase`   | official API                                           | Custom API base                                       | yes                                  |
-| `github.ghCommand`                   | auto-detected                                          | Executable for the `gh auth token` fallback           | yes                                  |
-| `localRoots`                         | `[]`                                                   | Local project scan roots (one absolute path per line) | yes                                  |
-| `ticketsEnabled`                     | `false`                                                | Enable the M2 ticket engine                           | yes                                  |
-| `ticketAutoRun`                      | `false`                                                | Start the worker as soon as a trigger queues a ticket | yes                                  |
-| `ticketAutoPr`                       | `false`                                                | Push the ticket branch and open a draft PR            | yes                                  |
-| `ticketLabels`                       | `[]`                                                   | Label triggers                                        | yes                                  |
-| `ticketMentions`                     | `[]`                                                   | @mention triggers                                     | yes                                  |
-| `ticketRepos`                        | `[]`                                                   | Repos scanned for triggers                            | yes                                  |
-| `ticketPreset`                       | `standard`                                             | Worker session preset                                 | yes                                  |
-| `ticketTimeoutSec`                   | `1200`                                                 | Worker timeout in seconds                             | yes                                  |
-| `stateDir`                           | `%LOCALAPPDATA%\\dsh-project-hub`                      | Audit / idempotency directory                         | no (yaml or `PROJECT_HUB_STATE_DIR`) |
+| Field                                | Default                                        | Meaning                                               | Editable in Settings             |
+| ------------------------------------ | ---------------------------------------------- | ----------------------------------------------------- | -------------------------------- |
+| `writeEnabled`                       | `false`                                        | Allow write operations                                | yes                              |
+| `dryRun`                             | `false`                                        | Writes only return a plan                             | yes                              |
+| `allowRepos`                         | `[]`                                           | Writable repositories allowlist                       | yes                              |
+| `allowHosts`                         | `[]`                                           | Extra API host allowlist                              | yes                              |
+| `github.enabled` / `gitee.enabled`   | `true`                                         | Enable a platform                                     | yes                              |
+| `github.tokenRef` / `gitee.tokenRef` | `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN` | Credential reference names                            | yes                              |
+| `github.apiBase` / `gitee.apiBase`   | official API                                   | Custom API base                                       | yes                              |
+| `github.ghCommand`                   | auto-detected                                  | Executable for the `gh auth token` fallback           | yes                              |
+| `localRoots`                         | `[]`                                           | Local project scan roots (one absolute path per line) | yes                              |
+| `ticketsEnabled`                     | `false`                                        | Enable the M2 ticket engine                           | yes                              |
+| `ticketAutoRun`                      | `false`                                        | Start the worker as soon as a trigger queues a ticket | yes                              |
+| `ticketAutoPr`                       | `false`                                        | Push the ticket branch and open a draft PR            | yes                              |
+| `ticketLabels`                       | `[]`                                           | Label triggers                                        | yes                              |
+| `ticketMentions`                     | `[]`                                           | @mention triggers                                     | yes                              |
+| `ticketRepos`                        | `[]`                                           | Repos scanned for triggers                            | yes                              |
+| `ticketPreset`                       | `standard`                                     | Worker session preset                                 | yes                              |
+| `ticketTimeoutSec`                   | `1200`                                         | Worker timeout in seconds                             | yes                              |
+| `stateDir`                           | `%LOCALAPPDATA%\\dsh-tracker`                  | Audit / idempotency directory                         | no (yaml or `TRACKER_STATE_DIR`) |
 
-## `project_hub` agent tool (read + optional gated writes)
+## `tracker` agent tool (read + optional gated writes)
 
-The plugin registers `project_hub` in DSH's agent tool registry (when the composition provides a `tools` service). `status` reports connected accounts and the write policy. Read actions are always available; **write actions additionally require `agentWrites: true`** (off by default) in addition to `writeEnabled: true`, and remain bounded by `allowRepos`, `dryRun` and the local audit log.
+The plugin registers `tracker` in DSH's agent tool registry (when the composition provides a `tools` service). `status` reports connected accounts and the write policy. Read actions are always available; **write actions additionally require `agentWrites: true`** (off by default) in addition to `writeEnabled: true`, and remain bounded by `allowRepos`, `dryRun` and the local audit log.
 
 Read actions: `status`, `projects`, `issues`, `issue`, `pulls`, `pull`, `pull_checks`, `pull_review_comments`, `milestones`, `local`, `local_repo` (same parameters as before).
 
 Write actions (off unless `writeEnabled` **and** `agentWrites` are both true): `issue_create`, `issue_update`, `issue_comment`, `pull_create`, `pull_comment`, `pull_review_comment`, `pull_review`, `pull_merge`, `pull_close`, `milestone_create`, `milestone_update`, `milestone_delete`. Each one maps to the **same HTTP route the UI calls**, so validation, `writeEnabled`/`allowRepos`, `dryRun`, idempotency and audit are implemented once. Pass `dryRun: true` to see the plan without an upstream write, and `idempotencyKey` to make retries replay the first result instead of writing twice. Audit entries for agent writes carry `via: "agent"`, the session id and the `callId`. The tool never runs git commit/push.
 
-Example: `project_hub({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`. Errors come back as `错误 (code): message` instead of throwing. The tool uses the same accounts as the UI (credential store → env → GitHub `gh` fallback) and respects `allowHosts`.
+Example: `tracker({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`. Errors come back as `错误 (code): message` instead of throwing. The tool uses the same accounts as the UI (credential store → env → GitHub `gh` fallback) and respects `allowHosts`.
 
 ## M2 ticket engine (`ticketsEnabled`, off by default)
 
-A **ticket** is a durable work order. With `ticketsEnabled: true`, `project_hub` can create one (`ticket_create`), then `ticket_run` starts an **independent DSH worker session** (`ticketPreset`, default `standard`) whose cwd is a dedicated **git worktree** (`<stateDir>/worktrees/<ticketId>`, branch `ticket/<ticketId>`). The worker edits only that worktree; the engine then commits (`git add -A && commit`), optionally pushes and opens a **draft PR** (`ticketAutoPr`), and comments the worker summary back on the source issue.
+A **ticket** is a durable work order. With `ticketsEnabled: true`, `tracker` can create one (`ticket_create`), then `ticket_run` starts an **independent DSH worker session** (`ticketPreset`, default `standard`) whose cwd is a dedicated **git worktree** (`<stateDir>/worktrees/<ticketId>`, branch `ticket/<ticketId>`). The worker edits only that worktree; the engine then commits (`git add -A && commit`), optionally pushes and opens a **draft PR** (`ticketAutoPr`), and comments the worker summary back on the source issue.
 
 - Queue: `<stateDir>/tickets.json` (`queued / running / done / failed / cancelled / skipped` + history, session id, worktree, PR, summary, error, diffstat). `triggerKey` dedupes; up to 500 tickets are kept. One ticket runs at a time per process.
 - **Off by default**: with `ticketsEnabled` not true, all 7 ticket actions and 7 `/ticket*` routes return `forbidden`.
@@ -122,18 +122,18 @@ A **ticket** is a durable work order. With `ticketsEnabled: true`, `project_hub`
 Override the row in the `desktop` profile's `cordis.patch.yml` (its top level is an array of patch entries):
 
 ```yaml
-- id: dsh-project-hub
-  name: dsh-project-hub
+- id: dsh-tracker
+  name: dsh-tracker
   config:
     writeEnabled: false # must be exactly true to allow any write; default false
     allowRepos: [] # e.g. ["owner/repo"]; empty means all visible repositories
     dryRun: false # true: every write returns a plan only; per-request dryRun:true also works
     allowHosts: [] # optional extra apiBase hostnames besides api.github.com / gitee.com
     github:
-      tokenRef: PROJECT_HUB_GITHUB_TOKEN
+      tokenRef: TRACKER_GITHUB_TOKEN
       # apiBase: https://api.github.com
     gitee:
-      tokenRef: PROJECT_HUB_GITEE_TOKEN
+      tokenRef: TRACKER_GITEE_TOKEN
       # apiBase: https://gitee.com/api/v5
 ```
 
@@ -142,8 +142,8 @@ Override the row in the `desktop` profile's `cordis.patch.yml` (its top level is
 - `allowRepos` (default `[]`): write allowlist of `owner/repo` entries. An empty array allows writes to any visible repository; when non-empty, only the listed repositories may be written to. It **only restricts writes** and does not restrict which repositories you can read. Repositories outside the allowlist remain readable in the panel, but write controls are hidden and a read-only note is shown.
 - `dryRun` (default `false`): when true every write only validates and returns `{dryRun:true, executed:false, plan}` without any upstream write; a single POST may also carry `dryRun:true`.
 - `allowHosts` (default `[]`): extra allowed apiBase hostnames. The built-in API hosts (`api.github.com`, `gitee.com`) are always allowed; a custom `github.apiBase` / `gitee.apiBase` host must be listed here or the platform is skipped and reported as `forbidden` in `/status` problems / `/projects` failures.
-- **Write governance**: write routes append to a local audit log (`%LOCALAPPDATA%\\dsh-project-hub\\audit.jsonl`, override dir with `PROJECT_HUB_STATE_DIR`), fields `{at,action,platform,project,number,outcome,code?,summary?,ms?,idempotencyKey?}`; read it via `GET /api/dsh-project-hub/audit?limit=200`. A POST write may carry `idempotencyKey`: a key already completed successfully within 24h returns the previous result with `replayed:true` instead of creating a duplicate issue/comment. Dry-run previews are audited (`outcome:dry_run`); failed writes do not poison a key (retry allowed).
-- `github.tokenRef` / `gitee.tokenRef`: DSH credentials entry names; defaults are `PROJECT_HUB_GITHUB_TOKEN` and `PROJECT_HUB_GITEE_TOKEN`.
+- **Write governance**: write routes append to a local audit log (`%LOCALAPPDATA%\\dsh-tracker\\audit.jsonl`, override dir with `TRACKER_STATE_DIR`), fields `{at,action,platform,project,number,outcome,code?,summary?,ms?,idempotencyKey?}`; read it via `GET /api/dsh-tracker/audit?limit=200`. A POST write may carry `idempotencyKey`: a key already completed successfully within 24h returns the previous result with `replayed:true` instead of creating a duplicate issue/comment. Dry-run previews are audited (`outcome:dry_run`); failed writes do not poison a key (retry allowed).
+- `github.tokenRef` / `gitee.tokenRef`: DSH credentials entry names; defaults are `TRACKER_GITHUB_TOKEN` and `TRACKER_GITEE_TOKEN`.
 - `github.apiBase` / `gitee.apiBase` (optional): override the API base URL; defaults are `https://api.github.com` and `https://gitee.com/api/v5`.
 - `github.enabled: false` / `gitee.enabled: false` (optional) skips a platform.
 - **Plaintext token fields in plugin config are no longer accepted** (the old `github.token` / `gitee.token` fields are ignored and never read). Tokens are resolved in this order:
@@ -176,7 +176,7 @@ Paging: issue and PR lists show 25 per page with Previous / Next (the current pa
 
 ### HTTP routes (for API use)
 
-Panel-backed Host routes live under the `/api/dsh-project-hub` prefix on DSH's owner-authenticated channel (you need the DSH login; no separate plugin token). Responses are `{ "ok": true, "value": ... }` or `{ "ok": false, "error": { "code", "message" } }`, with `cache-control: no-store`.
+Panel-backed Host routes live under the `/api/dsh-tracker` prefix on DSH's owner-authenticated channel (you need the DSH login; no separate plugin token). Responses are `{ "ok": true, "value": ... }` or `{ "ok": false, "error": { "code", "message" } }`, with `cache-control: no-store`.
 
 | Method | Path                | Purpose                                                                                                                                                                                        | Write? |
 | ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -226,7 +226,7 @@ Every write route first checks `writeEnabled === true`, then `allowRepos` (when 
 - Parameter validation: `state` accepts only `open` / `closed` / `all`; any other value returns 400 `invalid`. Path validation: `project` must be exactly `owner/repo`, each segment limited to letters, digits, `_ . -` (rejecting `\`, `?`, `#`, whitespace, `%` and other URL-escaping characters — WHATWG URL treats `\` as `/`, so `a\..\..\victim/repo` could escape the repo path). `number` accepts only letters, digits, `_` and `-` (1–64 chars; Gitee string ids such as `IL00OX` work). A `number` containing `/`, `.`, whitespace or other characters returns 400 `invalid` before any upstream call — blocking traversal out of the project path through the URL (`number=1/../../../../repos/...` was reproduced in a smoke test).
 - Tokens come only from DSH credentials (`tokenRef`), process environment variables, or the GitHub-only `gh auth token` fallback. They are never written to logs or UI text, and error messages are redacted.
 - Writes are never retried (to avoid duplicate comments or issues). GET requests retry at most twice on retryable network/rate-limit failures; each request has a 20 s timeout. GitHub rate limits expressed as HTTP 403 (`x-ratelimit-remaining: 0`, a `Retry-After` header, or a message containing "rate limit") are classified as `rate_limited` (HTTP 429) and retried for GET; ordinary 403 permission errors remain `forbidden` and are not retried.
-- The client only calls this plugin's own `/api/dsh-project-hub/*` routes. It does not read other plugins' DOM, inject external scripts, or write `localStorage`.
+- The client only calls this plugin's own `/api/dsh-tracker/*` routes. It does not read other plugins' DOM, inject external scripts, or write `localStorage`.
 
 ## Development
 

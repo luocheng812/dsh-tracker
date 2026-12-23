@@ -1,10 +1,10 @@
   /* ---- Local-first "My projects" view: read-only git state of local repositories ---- */
 
   function LocalStat(props) {
-    return h('div', { className: 'dph-stat' + (props.alert ? ' alert' : '') },
-      h('div', { className: 'dph-stat-num' }, props.value),
-      h('div', { className: 'dph-stat-label' }, props.label),
-      props.hint ? h('div', { className: 'dph-stat-hint' }, props.hint) : null)
+    return h('div', { className: 'dtr-stat' + (props.alert ? ' alert' : '') },
+      h('div', { className: 'dtr-stat-num' }, props.value),
+      h('div', { className: 'dtr-stat-label' }, props.label),
+      props.hint ? h('div', { className: 'dtr-stat-hint' }, props.hint) : null)
   }
 
   function changeTone(code) {
@@ -99,59 +99,59 @@
     function pick(repo) { setSelected(repo.dir) }
 
     if (loading && !snap) {
-      return h('div', { className: 'dph-card dph-main' }, h(Empty, { loading: true }, t('local.loading')))
+      return h('div', { className: 'dtr-card dtr-main' }, h(Empty, { loading: true }, t('local.loading')))
     }
     if (error && !snap) {
-      return h('div', { className: 'dph-card dph-main' }, h(ErrorBanner, { error: error }),
-        h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', onClick: function () { load(true) } }, t('refresh'))))
+      return h('div', { className: 'dtr-card dtr-main' }, h(ErrorBanner, { error: error }),
+        h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn', onClick: function () { load(true) } }, t('refresh'))))
     }
     var counts = (snap && snap.counts) || { total: 0, dirty: 0, ahead: 0, noUpstream: 0, noCommits: 0 }
     if (!snap) return null
 
-    return h('div', { className: 'dph-local' },
-      h('div', { className: 'dph-stats' },
+    return h('div', { className: 'dtr-local' },
+      h('div', { className: 'dtr-stats' },
         h(LocalStat, { value: counts.total, label: t('local.stat.total'), hint: snap.roots && snap.roots.length ? snap.source === 'config' ? t('local.scope') + ': localRoots' : t('local.scope') + ': DSH workspaces' : t('local.empty.all') }),
         h(LocalStat, { value: attention.length, label: t('local.stat.attention'), alert: attention.length > 0 }),
         h(LocalStat, { value: counts.dirty, label: t('local.stat.dirty') }),
         h(LocalStat, { value: counts.ahead, label: t('local.stat.ahead') }),
         h(LocalStat, { value: counts.noUpstream, label: t('local.stat.noupstream') })),
       error ? h(ErrorBanner, { error: error }) : null,
-      repoCountIsZero(snap) ? h('div', { className: 'dph-card dph-main' },
+      repoCountIsZero(snap) ? h('div', { className: 'dtr-card dtr-main' },
         h(Empty, { icon: 'inbox' }, t('local.empty.all')),
-        h('p', { className: 'dph-set-hint', style: { textAlign: 'center', margin: '0 auto 6px', maxWidth: '560px' } }, t('local.empty.hint'))) :
-      h('div', { className: 'dph-lgrid' },
-        h('div', { className: 'dph-card dph-lside' },
-          h('div', { className: 'dph-lside-head' },
+        h('p', { className: 'dtr-set-hint', style: { textAlign: 'center', margin: '0 auto 6px', maxWidth: '560px' } }, t('local.empty.hint'))) :
+      h('div', { className: 'dtr-lgrid' },
+        h('div', { className: 'dtr-card dtr-lside' },
+          h('div', { className: 'dtr-lside-head' },
             h('h3', null, t('mode.local')),
-            h('span', { className: 'dph-lcount' }, visible.length + ' / ' + repos.length)),
-          h('input', { className: 'dph-input', placeholder: t('local.search'), value: q, 'aria-label': t('local.search'), onChange: function (e) { setQ(fieldValue(e)) }, style: { marginBottom: '10px' } }),
-          h('div', { className: 'dph-lfilter', role: 'tablist' },
+            h('span', { className: 'dtr-lcount' }, visible.length + ' / ' + repos.length)),
+          h('input', { className: 'dtr-input', placeholder: t('local.search'), value: q, 'aria-label': t('local.search'), onChange: function (e) { setQ(fieldValue(e)) }, style: { marginBottom: '10px' } }),
+          h('div', { className: 'dtr-lfilter', role: 'tablist' },
             [['attention', t('local.filter.attention') + ' ' + attention.length], ['all', t('local.filter.all') + ' ' + repos.length], ['dirty', t('local.filter.dirty') + ' ' + counts.dirty], ['ahead', t('local.filter.ahead') + ' ' + counts.ahead]].map(function (item) {
-              return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': filter === item[0], className: 'dph-lfilter-btn' + (filter === item[0] ? ' active' : ''), onClick: function () { setFilter(item[0]) } }, item[1])
+              return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': filter === item[0], className: 'dtr-lfilter-btn' + (filter === item[0] ? ' active' : ''), onClick: function () { setFilter(item[0]) } }, item[1])
             })),
           visible.length === 0 ? h(Empty, { icon: 'inbox' }, filter === 'attention' ? t('local.empty.attention') : t('local.empty.all')) :
-          h('div', { className: 'dph-lrepos' }, visible.map(function (repo) {
+          h('div', { className: 'dtr-lrepos' }, visible.map(function (repo) {
             var active = selected === repo.dir
             var flags = []
-            if (repo.changed.length) flags.push(h('span', { key: 'd', className: 'dph-lbadge dirty' }, t('local.dirty') + ' ' + repo.changed.length))
-            if (repo.ahead) flags.push(h('span', { key: 'a', className: 'dph-lbadge ahead' }, t('local.ahead') + ' ' + repo.ahead))
-            if (repo.behind) flags.push(h('span', { key: 'b', className: 'dph-lbadge muted' }, t('local.behind') + ' ' + repo.behind))
-            if (!repo.upstream) flags.push(h('span', { key: 'n', className: 'dph-lbadge muted' }, t('local.noUpstream')))
-            return h('button', { key: repo.dir, type: 'button', className: 'dph-lrepo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { pick(repo) } },
-              h('div', { className: 'dph-lrepo-top' },
-                h('span', { className: 'dph-lrepo-name' }, repo.name),
-                h('span', { className: 'dph-lrepo-date' }, repo.lastCommit && repo.lastCommit.date ? repo.lastCommit.date : t('local.noCommits'))),
-              h('div', { className: 'dph-lrepo-meta' },
-                h('span', { className: 'dph-lrepo-branch' }, h(Glyph, { name: 'branch', size: 12 }), repo.branch),
-                repo.platform ? h('span', { className: 'dph-lrepo-host' }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null),
-              flags.length ? h('div', { className: 'dph-lrepo-flags' }, flags) : h('div', { className: 'dph-lrepo-flags' }, h('span', { className: 'dph-lbadge clean' }, t('local.clean'))),
-              repo.lastCommit && repo.lastCommit.subject ? h('div', { className: 'dph-lrepo-subject' }, repo.lastCommit.subject) : null)
+            if (repo.changed.length) flags.push(h('span', { key: 'd', className: 'dtr-lbadge dirty' }, t('local.dirty') + ' ' + repo.changed.length))
+            if (repo.ahead) flags.push(h('span', { key: 'a', className: 'dtr-lbadge ahead' }, t('local.ahead') + ' ' + repo.ahead))
+            if (repo.behind) flags.push(h('span', { key: 'b', className: 'dtr-lbadge muted' }, t('local.behind') + ' ' + repo.behind))
+            if (!repo.upstream) flags.push(h('span', { key: 'n', className: 'dtr-lbadge muted' }, t('local.noUpstream')))
+            return h('button', { key: repo.dir, type: 'button', className: 'dtr-lrepo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { pick(repo) } },
+              h('div', { className: 'dtr-lrepo-top' },
+                h('span', { className: 'dtr-lrepo-name' }, repo.name),
+                h('span', { className: 'dtr-lrepo-date' }, repo.lastCommit && repo.lastCommit.date ? repo.lastCommit.date : t('local.noCommits'))),
+              h('div', { className: 'dtr-lrepo-meta' },
+                h('span', { className: 'dtr-lrepo-branch' }, h(Glyph, { name: 'branch', size: 12 }), repo.branch),
+                repo.platform ? h('span', { className: 'dtr-lrepo-host' }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null),
+              flags.length ? h('div', { className: 'dtr-lrepo-flags' }, flags) : h('div', { className: 'dtr-lrepo-flags' }, h('span', { className: 'dtr-lbadge clean' }, t('local.clean'))),
+              repo.lastCommit && repo.lastCommit.subject ? h('div', { className: 'dtr-lrepo-subject' }, repo.lastCommit.subject) : null)
           }))),
-        h('div', { className: 'dph-card dph-main dph-ldetail' },
+        h('div', { className: 'dtr-card dtr-main dtr-ldetail' },
           !selected ? h(Empty, { icon: 'inbox' }, t('local.detail.none')) : detailLoading && (!detail || detail.dir !== selected) ? h(Empty, { loading: true }, t('local.loading')) :
           detailError ? h('div', null, h(ErrorBanner, { error: detailError })) :
           detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote }) : null)),
-      h('p', { className: 'dph-lnote' }, t('local.readonly')))
+      h('p', { className: 'dtr-lnote' }, t('local.readonly')))
   }
 
   function repoCountIsZero(snap) {
@@ -165,52 +165,52 @@
     var stats = {}
     ;(repo.numstat || []).forEach(function (n) { stats[n.file] = n; if (n.add !== null) totalAdd += n.add; if (n.del !== null) totalDel += n.del })
     var codeLabel = { '??': 'NEW', M: 'MOD', A: 'ADD', D: 'DEL', R: 'REN', C: 'COPY', U: 'CONFLICT' }
-    return h('div', { className: 'dph-ldetail-body' },
-      h('div', { className: 'dph-ldetail-head' },
-        h('div', { className: 'dph-ldetail-title' },
-          h('h3', { className: 'dph-ldetail-name' }, repo.name),
-          repo.platform ? h('span', { className: 'dph-badge ' + repo.platform }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null,
-          repo.private ? h('span', { className: 'dph-badge' }, t('projects.private')) : null),
-        h('div', { className: 'dph-ldetail-path' }, repo.dir)),
-      h('div', { className: 'dph-ldetail-chips' },
-        h('span', { className: 'dph-lbadge muted' }, h(Glyph, { name: 'branch', size: 12 }), ' ' + repo.branch),
-        repo.upstream ? h('span', { className: 'dph-lbadge muted' }, repo.upstream) : h('span', { className: 'dph-lbadge muted' }, t('local.noUpstream')),
-        repo.ahead ? h('span', { className: 'dph-lbadge ahead' }, '↑ ' + repo.ahead + ' ' + t('local.ahead')) : null,
-        repo.behind ? h('span', { className: 'dph-lbadge dirty' }, '↓ ' + repo.behind + ' ' + t('local.behind')) : null,
-        repo.slug ? h('span', { className: 'dph-ldetail-slug' }, repo.slug) : null),
-      repo.slug && props.onOpenRemote ? h('div', { className: 'dph-ldetail-actions' },
-        h('button', { type: 'button', className: 'dph-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')),
-        h('span', { className: 'dph-ldetail-remote-hint' }, t('local.remote.hint'))) : null,
-      h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' },
+    return h('div', { className: 'dtr-ldetail-body' },
+      h('div', { className: 'dtr-ldetail-head' },
+        h('div', { className: 'dtr-ldetail-title' },
+          h('h3', { className: 'dtr-ldetail-name' }, repo.name),
+          repo.platform ? h('span', { className: 'dtr-badge ' + repo.platform }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null,
+          repo.private ? h('span', { className: 'dtr-badge' }, t('projects.private')) : null),
+        h('div', { className: 'dtr-ldetail-path' }, repo.dir)),
+      h('div', { className: 'dtr-ldetail-chips' },
+        h('span', { className: 'dtr-lbadge muted' }, h(Glyph, { name: 'branch', size: 12 }), ' ' + repo.branch),
+        repo.upstream ? h('span', { className: 'dtr-lbadge muted' }, repo.upstream) : h('span', { className: 'dtr-lbadge muted' }, t('local.noUpstream')),
+        repo.ahead ? h('span', { className: 'dtr-lbadge ahead' }, '↑ ' + repo.ahead + ' ' + t('local.ahead')) : null,
+        repo.behind ? h('span', { className: 'dtr-lbadge dirty' }, '↓ ' + repo.behind + ' ' + t('local.behind')) : null,
+        repo.slug ? h('span', { className: 'dtr-ldetail-slug' }, repo.slug) : null),
+      repo.slug && props.onOpenRemote ? h('div', { className: 'dtr-ldetail-actions' },
+        h('button', { type: 'button', className: 'dtr-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')),
+        h('span', { className: 'dtr-ldetail-remote-hint' }, t('local.remote.hint'))) : null,
+      h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' },
           h('h4', null, t('local.changed')),
-          h('span', { className: 'dph-lsec-count' }, (repo.changed || []).length ? (repo.changed.length + (repo.numstat && repo.numstat.length ? ' · +' + totalAdd + ' −' + totalDel : '')) : '0')),
-        (repo.changed || []).length === 0 ? h('p', { className: 'dph-lzero' }, t('local.clean')) :
-        h('ul', { className: 'dph-filelist' }, repo.changed.map(function (c) {
+          h('span', { className: 'dtr-lsec-count' }, (repo.changed || []).length ? (repo.changed.length + (repo.numstat && repo.numstat.length ? ' · +' + totalAdd + ' −' + totalDel : '')) : '0')),
+        (repo.changed || []).length === 0 ? h('p', { className: 'dtr-lzero' }, t('local.clean')) :
+        h('ul', { className: 'dtr-filelist' }, repo.changed.map(function (c) {
           var st = stats[c.file] || {}
-          return h('li', { key: c.file, className: 'dph-file' },
-            h('span', { className: 'dph-codechip ' + changeTone(c.code) }, codeLabel[c.code] || c.code || '?'),
-            h('span', { className: 'dph-file-name' }, c.file),
-            st.add !== undefined ? h('span', { className: 'dph-filediff' }, h('span', { className: 'plus' }, '+' + st.add), h('span', { className: 'minus' }, '−' + st.del)) : null)
+          return h('li', { key: c.file, className: 'dtr-file' },
+            h('span', { className: 'dtr-codechip ' + changeTone(c.code) }, codeLabel[c.code] || c.code || '?'),
+            h('span', { className: 'dtr-file-name' }, c.file),
+            st.add !== undefined ? h('span', { className: 'dtr-filediff' }, h('span', { className: 'plus' }, '+' + st.add), h('span', { className: 'minus' }, '−' + st.del)) : null)
         }))),
-      (repo.unpushed && repo.unpushed.length) ? h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.unpushed')), h('span', { className: 'dph-lsec-count' }, repo.unpushed.length)),
-        h('ul', { className: 'dph-commits' }, repo.unpushed.map(function (c) {
-          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dph-commit-subject' }, c.subject), h('span', { className: 'dph-commit-meta' }, c.date))
+      (repo.unpushed && repo.unpushed.length) ? h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.unpushed')), h('span', { className: 'dtr-lsec-count' }, repo.unpushed.length)),
+        h('ul', { className: 'dtr-commits' }, repo.unpushed.map(function (c) {
+          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dtr-commit-subject' }, c.subject), h('span', { className: 'dtr-commit-meta' }, c.date))
         }))) : null,
-      h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.recent')), h('span', { className: 'dph-lsec-count' }, (repo.commits || []).length)),
-        (repo.commits || []).length === 0 ? h('p', { className: 'dph-lzero' }, t('local.noCommits')) :
-        h('ul', { className: 'dph-commits' }, repo.commits.slice(0, 8).map(function (c) {
-          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dph-commit-subject' }, c.subject), h('span', { className: 'dph-commit-meta' }, c.date))
+      h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.recent')), h('span', { className: 'dtr-lsec-count' }, (repo.commits || []).length)),
+        (repo.commits || []).length === 0 ? h('p', { className: 'dtr-lzero' }, t('local.noCommits')) :
+        h('ul', { className: 'dtr-commits' }, repo.commits.slice(0, 8).map(function (c) {
+          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dtr-commit-subject' }, c.subject), h('span', { className: 'dtr-commit-meta' }, c.date))
         }))),
-      h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.branches')), h('span', { className: 'dph-lsec-count' }, (repo.branches || []).length)),
-        h('div', { className: 'dph-branch-chips' }, (repo.branches || []).map(function (b) {
-          return h('span', { key: b.name, className: 'dph-branchchip' + (b.name === repo.branch ? ' current' : '') }, b.name === repo.branch ? '● ' : '', b.name)
+      h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.branches')), h('span', { className: 'dtr-lsec-count' }, (repo.branches || []).length)),
+        h('div', { className: 'dtr-branch-chips' }, (repo.branches || []).map(function (b) {
+          return h('span', { key: b.name, className: 'dtr-branchchip' + (b.name === repo.branch ? ' current' : '') }, b.name === repo.branch ? '● ' : '', b.name)
         }))),
-      h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.remote'))),
-        repo.remote ? h('code', { className: 'dph-remoteurl' }, repo.remote) : h('p', { className: 'dph-lzero' }, t('local.remote.none'))))
+      h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.remote'))),
+        repo.remote ? h('code', { className: 'dtr-remoteurl' }, repo.remote) : h('p', { className: 'dtr-lzero' }, t('local.remote.none'))))
   }
 

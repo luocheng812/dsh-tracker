@@ -1,6 +1,6 @@
 /**
- * 项目看板 — browser half. Registers one sidebar entry, one keyed main page and the DSH Settings section.
- * Talks only to this package's owner-authenticated Host routes under /api/dsh-project-hub.
+ * 项目追踪 — browser half. Registers one sidebar entry, one keyed main page and the DSH Settings section.
+ * Talks only to this package's owner-authenticated Host routes under /api/dsh-tracker.
  * Delivered through the DSH client module loader; the only runtime import is react.
  */
 (function () {
@@ -9,10 +9,10 @@
   var React = null
   var h = null
 
-  var PACKAGE = 'dsh-project-hub'
-  var PANEL_ID = 'dsh-project-hub'
-  var NS = 'dshProjectHub'
-  var API_BASE = 'api/dsh-project-hub/'
+  var PACKAGE = 'dsh-tracker'
+  var PANEL_ID = 'dsh-tracker'
+  var NS = 'dshTracker'
+  var API_BASE = 'api/dsh-tracker/'
 
 
   function t(key) {
@@ -98,8 +98,8 @@
 
   /** Dictionaries. zh is the default; en covers core labels. */
   var ZH = {
-    'entry.label': '项目看板',
-    'page.title': '项目看板',
+    'entry.label': '项目追踪',
+    'page.title': '项目追踪',
     'page.subtitle': '先看本地 git 状态；远端 Issue、PR 需要时再下钻',
     'refresh': '刷新',
     'loading': '读取中…',
@@ -201,8 +201,8 @@
     'pulls.merged': '已合并',
     'pulls.no.diff': '没有变更内容',
     'pulls.too.big': '变更较大，已截断显示',
-    'write.disabled': '写操作已关闭：在 DSH 设置 →「项目看板」→ 可写策略里打开「允许写操作」后生效',
-    'write.not.allowed': '只读此仓库：它不在 allowRepos 写白名单中（可在 设置 →「项目看板」里添加）',
+    'write.disabled': '写操作已关闭：在 DSH 设置 →「项目追踪」→ 可写策略里打开「允许写操作」后生效',
+    'write.not.allowed': '只读此仓库：它不在 allowRepos 写白名单中（可在 设置 →「项目追踪」里添加）',
     'error': '出错',
     'confirm': '确认',
     'saved': '已完成',
@@ -244,8 +244,8 @@
     'pulls.only.closed.reopen': '只有已关闭的 PR 可以重新打开',
     'pulls.no.sha': '缺少 head SHA，已禁用合并',
     'pulls.diff.truncated': 'Gitee 的 files 接口最多返回 100 个文件，当前 diff 可能不完整',
-    'settings.nav': '项目看板',
-    'settings.title': '项目看板设置',
+    'settings.nav': '项目追踪',
+    'settings.title': '项目追踪设置',
     'settings.sub': '管理 GitHub 与 Gitee 的账号令牌、可写策略与高级连接。令牌只保存进 DSH 凭据库，页面不会回显。',
     'settings.loading': '读取设置中…',
     'settings.tokens': '账号令牌',
@@ -265,8 +265,8 @@
     'settings.policy.hint': 'writeEnabled 默认关闭；只有显式开启后，界面和 Host 才允许写操作。',
     'settings.writeEnabled': '允许写操作（writeEnabled）',
     'settings.writeEnabled.hint': '开启后可在界面新建/编辑 Issue、PR、Milestone 等；仍受 allowRepos 与 allowHosts 限制。',
-    'settings.agentWrites': '允许 DSH agent 通过 project_hub 写操作（agentWrites）',
-    'settings.agentWrites.hint': '默认关闭。开启后模型可调用 project_hub 的写 action（发评论、建 issue、评审等），同样受 writeEnabled、allowRepos、dryRun 与审计约束；每次写都会留在审计日志。',
+    'settings.agentWrites': '允许 DSH agent 通过 tracker 写操作（agentWrites）',
+    'settings.agentWrites.hint': '默认关闭。开启后模型可调用 tracker 的写 action（发评论、建 issue、评审等），同样受 writeEnabled、allowRepos、dryRun 与审计约束；每次写都会留在审计日志。',
     'settings.dryRun': 'dry-run：只预览、不写入（dryRun）',
     'settings.dryRun.hint': '开启后所有写操作只返回计划与审计记录，不会发往 GitHub / Gitee。',
     'settings.allowRepos': '可写仓库白名单（allowRepos）',
@@ -276,7 +276,7 @@
     'settings.advanced': '高级：平台与连接',
     'settings.enabled': '启用 {platform} 平台',
     'settings.tokenRef': '凭据引用名（tokenRef）',
-    'settings.tokenRef.hint': 'DSH 凭据库 / 环境变量中的键名；默认 PROJECT_HUB_{P}_TOKEN 与 {ENV}。',
+    'settings.tokenRef.hint': 'DSH 凭据库 / 环境变量中的键名；默认 TRACKER_{P}_TOKEN 与 {ENV}。',
     'settings.apiBase': 'API 基地址（apiBase）',
     'settings.apiBase.hint': '留空使用默认地址 默认：{url}',
     'settings.ghCommand': 'GitHub CLI 路径（ghCommand）',
@@ -292,7 +292,7 @@
     'settings.changed': '已修改：',
     'settings.save.tokens.first': '请先保存或清除令牌。',
     'settings.more': '其余配置',
-    'settings.more.body': '还可通过 profile 的 cordis.patch.yml 配置 stateDir（审计与幂等缓存的目录，默认 %LOCALAPPDATA%\\dsh-project-hub，或用环境变量 PROJECT_HUB_STATE_DIR）。令牌不接受明文写入配置文件；旧字段 github.token / gitee.token 会被忽略。界面保存会写回 profile patch，并热重载本插件。',
+    'settings.more.body': '还可通过 profile 的 cordis.patch.yml 配置 stateDir（审计与幂等缓存的目录，默认 %LOCALAPPDATA%\\dsh-tracker，或用环境变量 TRACKER_STATE_DIR）。令牌不接受明文写入配置文件；旧字段 github.token / gitee.token 会被忽略。界面保存会写回 profile patch，并热重载本插件。',
     'settings.localRoots': '本地扫描目录（localRoots）',
     'settings.localRoots.hint': '「我的项目」页要扫描的本地项目根目录：每行一个绝对路径。留空时自动使用 DSH 工作区列表及其父目录，不需要这里配置。',
     'settings.localRoots.example': '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
@@ -361,7 +361,7 @@
     'settings.ticketPreset.hint': 'worker 会话使用的 DSH agent preset，默认 standard。',
     'settings.ticketTimeoutSec': 'Worker 超时（秒，ticketTimeoutSec）',
     'settings.ticketTimeoutSec.hint': '单张工单最长运行时间，30–3600 秒，默认 1200。超时会取消该 worker 并标失败。',
-    'settings.back': '返回项目看板',
+    'settings.back': '返回项目追踪',
     'mode.local': '我的项目',
     'mode.remote': '远端 Issue / PR',
     'local.loading': '正在读取本地 git 状态…',
@@ -377,7 +377,7 @@
     'local.search': '筛选本地仓库（名字 / 路径 / 远端）…',
     'local.empty.attention': '全部干净，没有需要处理的仓库',
     'local.empty.all': '还没有发现本地 git 仓库',
-    'local.empty.hint': '到 DSH 设置 →「项目看板」→「本地扫描目录（localRoots）」里添加项目根目录，例如 D:\\Projects；留空时自动读取 DSH 工作区及其父目录。',
+    'local.empty.hint': '到 DSH 设置 →「项目追踪」→「本地扫描目录（localRoots）」里添加项目根目录，例如 D:\\Projects；留空时自动读取 DSH 工作区及其父目录。',
     'local.detail.none': '从左侧选一个仓库',
     'local.clean': '工作区干净',
     'local.changed': '未提交的改动',
@@ -399,8 +399,8 @@
   }
 
   var EN = {
-    'entry.label': 'Project board',
-    'page.title': 'Project board',
+    'entry.label': 'Project tracker',
+    'page.title': 'Project tracker',
     'page.subtitle': 'Local git state first; drill down to remote issues and PRs when needed',
     'refresh': 'Refresh',
     'loading': 'Loading…',
@@ -502,8 +502,8 @@
     'pulls.merged': 'Merged',
     'pulls.no.diff': 'No changes',
     'pulls.too.big': 'Large change, truncated',
-    'write.disabled': 'Writes are off: turn on writeEnabled in DSH Settings → Project board → Write policy',
-    'write.not.allowed': 'Read-only: add this repository to allowRepos in Settings → Project board',
+    'write.disabled': 'Writes are off: turn on writeEnabled in DSH Settings → Project tracker → Write policy',
+    'write.not.allowed': 'Read-only: add this repository to allowRepos in Settings → Project tracker',
     'error': 'Error',
     'confirm': 'Confirm',
     'saved': 'Done',
@@ -545,8 +545,8 @@
     'pulls.only.closed.reopen': 'Only closed pull requests can be reopened',
     'pulls.no.sha': 'Head SHA is missing; merge is disabled',
     'pulls.diff.truncated': 'Gitee returns at most 100 files from this endpoint; the diff may be incomplete',
-    'settings.nav': 'Project board',
-    'settings.title': 'Project board settings',
+    'settings.nav': 'Project tracker',
+    'settings.title': 'Project tracker settings',
     'settings.sub': 'Manage GitHub / Gitee account tokens, write policy, local scan roots and advanced connections. Tokens are stored in the DSH credential store and never shown again.',
     'settings.loading': 'Loading settings…',
     'settings.tokens': 'Account tokens',
@@ -566,8 +566,8 @@
     'settings.policy.hint': 'writeEnabled is off by default; writes are allowed only after you turn it on explicitly.',
     'settings.writeEnabled': 'Allow writes (writeEnabled)',
     'settings.writeEnabled.hint': 'Enables create/edit Issue, PR, Milestone in the UI; still constrained by allowRepos and allowHosts.',
-    'settings.agentWrites': 'Allow DSH agents to write through project_hub (agentWrites)',
-    'settings.agentWrites.hint': 'Off by default. When on, the model can call project_hub write actions (comment, create issue, review…), still bounded by writeEnabled, allowRepos, dryRun and audited.',
+    'settings.agentWrites': 'Allow DSH agents to write through tracker (agentWrites)',
+    'settings.agentWrites.hint': 'Off by default. When on, the model can call tracker write actions (comment, create issue, review…), still bounded by writeEnabled, allowRepos, dryRun and audited.',
     'settings.dryRun': 'dry-run: preview only (dryRun)',
     'settings.dryRun.hint': 'Every write returns a plan and an audit record without calling GitHub or Gitee.',
     'settings.allowRepos': 'Writable repositories allowlist (allowRepos)',
@@ -577,7 +577,7 @@
     'settings.advanced': 'Advanced: platforms and connections',
     'settings.enabled': 'Enable the {platform} platform',
     'settings.tokenRef': 'Credential reference (tokenRef)',
-    'settings.tokenRef.hint': 'Key in the DSH credential store / environment; defaults to PROJECT_HUB_{P}_TOKEN and {ENV}.',
+    'settings.tokenRef.hint': 'Key in the DSH credential store / environment; defaults to TRACKER_{P}_TOKEN and {ENV}.',
     'settings.apiBase': 'API base URL (apiBase)',
     'settings.apiBase.hint': 'Leave empty for the default {url}',
     'settings.ghCommand': 'GitHub CLI path (ghCommand)',
@@ -593,8 +593,8 @@
     'settings.changed': 'Changed: ',
     'settings.save.tokens.first': 'Save or clear the token fields first.',
     'settings.more': 'Other configuration',
-    'settings.more.body': 'You can also set stateDir via the profile cordis.patch.yml (audit and idempotency cache directory; defaults to %LOCALAPPDATA%\\dsh-project-hub, or PROJECT_HUB_STATE_DIR). Plaintext tokens are not accepted in config; legacy github.token / gitee.token fields are ignored. Saving here writes the profile patch and hot-reloads this plugin.',
-    'settings.back': 'Back to Project board',
+    'settings.more.body': 'You can also set stateDir via the profile cordis.patch.yml (audit and idempotency cache directory; defaults to %LOCALAPPDATA%\\dsh-tracker, or TRACKER_STATE_DIR). Plaintext tokens are not accepted in config; legacy github.token / gitee.token fields are ignored. Saving here writes the profile patch and hot-reloads this plugin.',
+    'settings.back': 'Back to Project tracker',
     'mode.local': 'My projects',
     'mode.remote': 'Remote issues / PRs',
     'local.loading': 'Reading local git state…',
@@ -701,537 +701,537 @@
 
   var CSS = `
 /* ─────────────────────────────────────────────────────────────
-   项目看板 · dsh-project-hub — visual system
-   Scoped to .dph-root (hub) and .dph-set-root (DSH Settings).
+   项目追踪 · dsh-tracker — visual system
+   Scoped to .dtr-root (hub) and .dtr-set-root (DSH Settings).
    All colours resolve from DSH alias tokens so light / dark both hold.
    ───────────────────────────────────────────────────────────── */
-.dph-root {
-  --dph-bg: var(--dsw-alias-bg-base, #ffffff);
-  --dph-surface: var(--dsw-alias-bg-layer-1, #ffffff);
-  --dph-well: color-mix(in srgb, var(--dph-text) 4.5%, transparent);
-  --dph-well-strong: color-mix(in srgb, var(--dph-text) 8%, transparent);
-  --dph-line: var(--dsw-alias-border-l2, rgba(20, 30, 50, 0.1));
-  --dph-line-soft: var(--dsw-alias-border-l1, rgba(20, 30, 50, 0.05));
-  --dph-line-strong: var(--dsw-alias-border-l3, rgba(20, 30, 50, 0.15));
-  --dph-text: var(--dsw-alias-label-primary, #0f1115);
-  --dph-text-2: var(--dsw-alias-label-secondary, #5d6675);
-  --dph-text-3: var(--dsw-alias-label-tertiary, #81858c);
-  --dph-accent: var(--dsw-alias-state-business-primary, #4176e6);
-  --dph-accent-soft: color-mix(in srgb, var(--dph-accent) 9%, transparent);
-  --dph-accent-line: color-mix(in srgb, var(--dph-accent) 34%, transparent);
-  --dph-ok: var(--dsw-alias-state-success-primary, #22c55e);
-  --dph-warn: var(--dsw-alias-state-warn-primary, #f59e0b);
-  --dph-err: var(--dsw-alias-state-error-primary, #ec1313);
-  --dph-idle: var(--dsw-alias-state-idle-primary, #adb2b8);
-  --dph-merged: #8a63d2;
-  --dph-ok-ink: color-mix(in srgb, var(--dph-ok) 56%, var(--dph-text));
-  --dph-warn-ink: color-mix(in srgb, var(--dph-warn) 58%, var(--dph-text));
-  --dph-err-ink: color-mix(in srgb, var(--dph-err) 58%, var(--dph-text));
-  --dph-merged-ink: color-mix(in srgb, var(--dph-merged) 62%, var(--dph-text));
-  --dph-primary-fill: var(--dsw-alias-button-primary-fill, #0f1115);
-  --dph-primary-hover: var(--dsw-alias-button-primary-hover, #43454a);
-  --dph-on-primary: var(--dsw-alias-label-primary-inverted, #ffffff);
-  --dph-hover: var(--dsw-alias-interactive-bg-hover, rgba(38, 49, 72, 0.06));
-  --dph-tab-active: color-mix(in srgb, var(--dph-surface) 86%, var(--dph-text));
-  --dph-mono: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  --dph-font: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif);
-  --dph-radius-card: 16px;
-  --dph-radius: 12px;
-  --dph-shadow-sm: 0 1px 2px rgba(15, 17, 21, 0.04), 0 2px 8px -4px rgba(15, 17, 21, 0.06);
-  --dph-shadow-md: 0 1px 2px rgba(15, 17, 21, 0.04), 0 18px 40px -24px rgba(15, 17, 21, 0.22);
+.dtr-root {
+  --dtr-bg: var(--dsw-alias-bg-base, #ffffff);
+  --dtr-surface: var(--dsw-alias-bg-layer-1, #ffffff);
+  --dtr-well: color-mix(in srgb, var(--dtr-text) 4.5%, transparent);
+  --dtr-well-strong: color-mix(in srgb, var(--dtr-text) 8%, transparent);
+  --dtr-line: var(--dsw-alias-border-l2, rgba(20, 30, 50, 0.1));
+  --dtr-line-soft: var(--dsw-alias-border-l1, rgba(20, 30, 50, 0.05));
+  --dtr-line-strong: var(--dsw-alias-border-l3, rgba(20, 30, 50, 0.15));
+  --dtr-text: var(--dsw-alias-label-primary, #0f1115);
+  --dtr-text-2: var(--dsw-alias-label-secondary, #5d6675);
+  --dtr-text-3: var(--dsw-alias-label-tertiary, #81858c);
+  --dtr-accent: var(--dsw-alias-state-business-primary, #4176e6);
+  --dtr-accent-soft: color-mix(in srgb, var(--dtr-accent) 9%, transparent);
+  --dtr-accent-line: color-mix(in srgb, var(--dtr-accent) 34%, transparent);
+  --dtr-ok: var(--dsw-alias-state-success-primary, #22c55e);
+  --dtr-warn: var(--dsw-alias-state-warn-primary, #f59e0b);
+  --dtr-err: var(--dsw-alias-state-error-primary, #ec1313);
+  --dtr-idle: var(--dsw-alias-state-idle-primary, #adb2b8);
+  --dtr-merged: #8a63d2;
+  --dtr-ok-ink: color-mix(in srgb, var(--dtr-ok) 56%, var(--dtr-text));
+  --dtr-warn-ink: color-mix(in srgb, var(--dtr-warn) 58%, var(--dtr-text));
+  --dtr-err-ink: color-mix(in srgb, var(--dtr-err) 58%, var(--dtr-text));
+  --dtr-merged-ink: color-mix(in srgb, var(--dtr-merged) 62%, var(--dtr-text));
+  --dtr-primary-fill: var(--dsw-alias-button-primary-fill, #0f1115);
+  --dtr-primary-hover: var(--dsw-alias-button-primary-hover, #43454a);
+  --dtr-on-primary: var(--dsw-alias-label-primary-inverted, #ffffff);
+  --dtr-hover: var(--dsw-alias-interactive-bg-hover, rgba(38, 49, 72, 0.06));
+  --dtr-tab-active: color-mix(in srgb, var(--dtr-surface) 86%, var(--dtr-text));
+  --dtr-mono: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  --dtr-font: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif);
+  --dtr-radius-card: 16px;
+  --dtr-radius: 12px;
+  --dtr-shadow-sm: 0 1px 2px rgba(15, 17, 21, 0.04), 0 2px 8px -4px rgba(15, 17, 21, 0.06);
+  --dtr-shadow-md: 0 1px 2px rgba(15, 17, 21, 0.04), 0 18px 40px -24px rgba(15, 17, 21, 0.22);
   position: relative;
   height: 100%;
   overflow: auto;
   box-sizing: border-box;
   padding: 0;
   background:
-    radial-gradient(1100px 420px at 12% -10%, color-mix(in srgb, var(--dph-accent) 9%, transparent), transparent 72%),
-    radial-gradient(900px 380px at 94% -14%, color-mix(in srgb, var(--dph-accent) 6%, transparent), transparent 70%),
-    var(--dph-bg);
-  color: var(--dph-text);
-  font-family: var(--dph-font);
+    radial-gradient(1100px 420px at 12% -10%, color-mix(in srgb, var(--dtr-accent) 9%, transparent), transparent 72%),
+    radial-gradient(900px 380px at 94% -14%, color-mix(in srgb, var(--dtr-accent) 6%, transparent), transparent 70%),
+    var(--dtr-bg);
+  color: var(--dtr-text);
+  font-family: var(--dtr-font);
   font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-.dph-root *, .dph-root *::before, .dph-root *::after { box-sizing: border-box; }
-.dph-root button, .dph-root input, .dph-root select, .dph-root textarea { font-family: inherit; }
-.dph-root button { -webkit-tap-highlight-color: transparent; }
-.dph-root a { color: var(--dph-accent); text-decoration: none; }
-.dph-root a:hover { text-decoration: underline; }
-.dph-root :focus-visible { outline: 2px solid var(--dph-accent); outline-offset: 2px; }
-.dph-root ::selection { background: color-mix(in srgb, var(--dph-accent) 24%, transparent); }
-.dph-root ::-webkit-scrollbar { width: 10px; height: 10px; }
-.dph-root ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dph-text) 16%, transparent); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
-.dph-root ::-webkit-scrollbar-track { background: transparent; }
+.dtr-root *, .dtr-root *::before, .dtr-root *::after { box-sizing: border-box; }
+.dtr-root button, .dtr-root input, .dtr-root select, .dtr-root textarea { font-family: inherit; }
+.dtr-root button { -webkit-tap-highlight-color: transparent; }
+.dtr-root a { color: var(--dtr-accent); text-decoration: none; }
+.dtr-root a:hover { text-decoration: underline; }
+.dtr-root :focus-visible { outline: 2px solid var(--dtr-accent); outline-offset: 2px; }
+.dtr-root ::selection { background: color-mix(in srgb, var(--dtr-accent) 24%, transparent); }
+.dtr-root ::-webkit-scrollbar { width: 10px; height: 10px; }
+.dtr-root ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dtr-text) 16%, transparent); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
+.dtr-root ::-webkit-scrollbar-track { background: transparent; }
 
 /* ── Shell ─────────────────────────────────────────────────── */
-.dph-shell { width: 100%; max-width: 1300px; margin: 0 auto; padding: 28px 32px 52px; }
+.dtr-shell { width: 100%; max-width: 1300px; margin: 0 auto; padding: 28px 32px 52px; }
 
 /* ── Header ────────────────────────────────────────────────── */
-.dph-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
-.dph-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.dph-brand {
+.dtr-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
+.dtr-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.dtr-brand {
   flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
-  color: var(--dph-accent);
-  background: linear-gradient(155deg, color-mix(in srgb, var(--dph-accent) 16%, var(--dph-surface)), color-mix(in srgb, var(--dph-accent) 5%, var(--dph-surface)));
-  border: 1px solid color-mix(in srgb, var(--dph-accent) 22%, var(--dph-line));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), var(--dph-shadow-sm);
+  color: var(--dtr-accent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--dtr-accent) 16%, var(--dtr-surface)), color-mix(in srgb, var(--dtr-accent) 5%, var(--dtr-surface)));
+  border: 1px solid color-mix(in srgb, var(--dtr-accent) 22%, var(--dtr-line));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), var(--dtr-shadow-sm);
 }
-.dph-eyebrow { font-size: 10.5px; font-weight: 650; letter-spacing: 0.11em; text-transform: uppercase; color: var(--dph-text-3); margin: 0 0 3px; }
-.dph-title { font-size: 28px; line-height: 1.16; font-weight: 700; letter-spacing: -0.025em; margin: 0; color: var(--dph-text); }
-.dph-subtitle { color: var(--dph-text-2); font-size: 13px; line-height: 1.5; margin-top: 4px; }
-.dph-header-actions { display: flex; align-items: center; gap: 8px; flex: none; padding-top: 4px; }
+.dtr-eyebrow { font-size: 10.5px; font-weight: 650; letter-spacing: 0.11em; text-transform: uppercase; color: var(--dtr-text-3); margin: 0 0 3px; }
+.dtr-title { font-size: 28px; line-height: 1.16; font-weight: 700; letter-spacing: -0.025em; margin: 0; color: var(--dtr-text); }
+.dtr-subtitle { color: var(--dtr-text-2); font-size: 13px; line-height: 1.5; margin-top: 4px; }
+.dtr-header-actions { display: flex; align-items: center; gap: 8px; flex: none; padding-top: 4px; }
 
 /* ── Buttons ───────────────────────────────────────────────── */
-.dph-btn {
+.dtr-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 13px;
-  border-radius: 10px; border: 1px solid var(--dph-line); background: var(--dph-surface); color: var(--dph-text);
+  border-radius: 10px; border: 1px solid var(--dtr-line); background: var(--dtr-surface); color: var(--dtr-text);
   font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer;
-  box-shadow: var(--dph-shadow-sm);
+  box-shadow: var(--dtr-shadow-sm);
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 }
-.dph-btn:hover { background: color-mix(in srgb, var(--dph-text) 4%, var(--dph-surface)); border-color: var(--dph-line-strong); }
-.dph-btn:active { transform: translateY(0.5px); }
-.dph-btn.primary { background: var(--dph-primary-fill); border-color: var(--dph-primary-fill); color: var(--dph-on-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 17, 21, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
-.dph-btn.primary:hover { background: var(--dph-primary-hover); border-color: var(--dph-primary-hover); color: var(--dph-on-primary); }
-.dph-btn.danger { color: var(--dph-err-ink); border-color: color-mix(in srgb, var(--dph-err) 30%, var(--dph-line)); background: transparent; box-shadow: none; }
-.dph-btn.danger:hover { background: color-mix(in srgb, var(--dph-err) 9%, transparent); border-color: color-mix(in srgb, var(--dph-err) 46%, var(--dph-line)); color: var(--dph-err-ink); }
-.dph-btn:disabled, .dph-btn:disabled:hover { opacity: 0.42; cursor: default; background: var(--dph-surface); border-color: var(--dph-line); color: var(--dph-text); box-shadow: none; transform: none; }
-.dph-btn.primary:disabled, .dph-btn.primary:disabled:hover { background: var(--dph-primary-fill); border-color: var(--dph-primary-fill); color: var(--dph-on-primary); }
-.dph-btn.danger:disabled { background: transparent; color: var(--dph-err-ink); border-color: color-mix(in srgb, var(--dph-err) 30%, var(--dph-line)); }
-.dph-btn .dph-glyph { flex: none; }
-.dph-glyph { display: inline-block; vertical-align: -2px; flex: none; }
+.dtr-btn:hover { background: color-mix(in srgb, var(--dtr-text) 4%, var(--dtr-surface)); border-color: var(--dtr-line-strong); }
+.dtr-btn:active { transform: translateY(0.5px); }
+.dtr-btn.primary { background: var(--dtr-primary-fill); border-color: var(--dtr-primary-fill); color: var(--dtr-on-primary); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 17, 21, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.dtr-btn.primary:hover { background: var(--dtr-primary-hover); border-color: var(--dtr-primary-hover); color: var(--dtr-on-primary); }
+.dtr-btn.danger { color: var(--dtr-err-ink); border-color: color-mix(in srgb, var(--dtr-err) 30%, var(--dtr-line)); background: transparent; box-shadow: none; }
+.dtr-btn.danger:hover { background: color-mix(in srgb, var(--dtr-err) 9%, transparent); border-color: color-mix(in srgb, var(--dtr-err) 46%, var(--dtr-line)); color: var(--dtr-err-ink); }
+.dtr-btn:disabled, .dtr-btn:disabled:hover { opacity: 0.42; cursor: default; background: var(--dtr-surface); border-color: var(--dtr-line); color: var(--dtr-text); box-shadow: none; transform: none; }
+.dtr-btn.primary:disabled, .dtr-btn.primary:disabled:hover { background: var(--dtr-primary-fill); border-color: var(--dtr-primary-fill); color: var(--dtr-on-primary); }
+.dtr-btn.danger:disabled { background: transparent; color: var(--dtr-err-ink); border-color: color-mix(in srgb, var(--dtr-err) 30%, var(--dtr-line)); }
+.dtr-btn .dtr-glyph { flex: none; }
+.dtr-glyph { display: inline-block; vertical-align: -2px; flex: none; }
 
 /* ── Status chips ──────────────────────────────────────────── */
-.dph-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
-.dph-chip {
+.dtr-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.dtr-chip {
   display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px;
-  border: 1px solid var(--dph-line); background: color-mix(in srgb, var(--dph-surface) 72%, transparent);
-  font-size: 11.5px; font-weight: 500; color: var(--dph-text-2); white-space: nowrap;
+  border: 1px solid var(--dtr-line); background: color-mix(in srgb, var(--dtr-surface) 72%, transparent);
+  font-size: 11.5px; font-weight: 500; color: var(--dtr-text-2); white-space: nowrap;
   backdrop-filter: blur(6px);
 }
-.dph-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dph-idle); flex: none; }
-.dph-chip.ok .dot { background: var(--dph-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dph-ok) 16%, transparent); }
-.dph-chip.bad .dot { background: var(--dph-err); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dph-err) 16%, transparent); }
-.dph-chip.warn .dot { background: var(--dph-warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dph-warn) 16%, transparent); }
-.dph-chip.ok { color: color-mix(in srgb, var(--dph-ok) 42%, var(--dph-text)); }
-.dph-chip.bad { color: var(--dph-err-ink); }
+.dtr-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dtr-idle); flex: none; }
+.dtr-chip.ok .dot { background: var(--dtr-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dtr-ok) 16%, transparent); }
+.dtr-chip.bad .dot { background: var(--dtr-err); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dtr-err) 16%, transparent); }
+.dtr-chip.warn .dot { background: var(--dtr-warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dtr-warn) 16%, transparent); }
+.dtr-chip.ok { color: color-mix(in srgb, var(--dtr-ok) 42%, var(--dtr-text)); }
+.dtr-chip.bad { color: var(--dtr-err-ink); }
 
 /* ── Layout / cards ────────────────────────────────────────── */
-.dph-grid { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 20px; align-items: start; }
-.dph-card {
-  background: var(--dph-surface); border: 1px solid var(--dph-line); border-radius: var(--dph-radius-card);
-  padding: 16px; min-width: 0; box-shadow: var(--dph-shadow-md);
+.dtr-grid { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 20px; align-items: start; }
+.dtr-card {
+  background: var(--dtr-surface); border: 1px solid var(--dtr-line); border-radius: var(--dtr-radius-card);
+  padding: 16px; min-width: 0; box-shadow: var(--dtr-shadow-md);
 }
-.dph-card > h3 { margin: 2px 2px 11px; font-size: 11.5px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dph-text-3); }
-.dph-root h3 { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dph-text-3); margin: 22px 0 10px; }
-.dph-root .dph-form > h3 { font-size: 13px; letter-spacing: -0.005em; text-transform: none; color: var(--dph-text); margin: 0 0 12px; }
-.dph-root .dph-ms-head h3 { margin: 0; }
-.dph-main { padding: 20px 22px 22px; }
+.dtr-card > h3 { margin: 2px 2px 11px; font-size: 11.5px; font-weight: 650; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dtr-text-3); }
+.dtr-root h3 { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dtr-text-3); margin: 22px 0 10px; }
+.dtr-root .dtr-form > h3 { font-size: 13px; letter-spacing: -0.005em; text-transform: none; color: var(--dtr-text); margin: 0 0 12px; }
+.dtr-root .dtr-ms-head h3 { margin: 0; }
+.dtr-main { padding: 20px 22px 22px; }
 
 /* ── Repositories sidebar ──────────────────────────────────── */
-.dph-repo {
+.dtr-repo {
   position: relative; display: block; width: 100%; text-align: left; border: 1px solid transparent; background: transparent;
-  color: var(--dph-text); padding: 9px 11px; border-radius: 12px; cursor: pointer; margin-bottom: 2px;
+  color: var(--dtr-text); padding: 9px 11px; border-radius: 12px; cursor: pointer; margin-bottom: 2px;
   transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.dph-repo:hover { background: var(--dph-hover); }
-.dph-repo.active {
-  background: var(--dph-accent-soft); border-color: var(--dph-accent-line);
-  box-shadow: inset 2px 0 0 var(--dph-accent);
+.dtr-repo:hover { background: var(--dtr-hover); }
+.dtr-repo.active {
+  background: var(--dtr-accent-soft); border-color: var(--dtr-accent-line);
+  box-shadow: inset 2px 0 0 var(--dtr-accent);
 }
-.dph-repo .name { font-weight: 600; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
-.dph-repo.active .name { color: var(--dph-text); }
-.dph-repo .meta { font-size: 11.5px; color: var(--dph-text-3); margin-top: 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; }
+.dtr-repo .name { font-weight: 600; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.dtr-repo.active .name { color: var(--dtr-text); }
+.dtr-repo .meta { font-size: 11.5px; color: var(--dtr-text-3); margin-top: 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; }
 
 /* ── Badges ────────────────────────────────────────────────── */
-.dph-badge {
+.dtr-badge {
   display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 550; padding: 0 7px; height: 19px; line-height: 1;
-  border-radius: 6px; background: var(--dph-well); color: var(--dph-text-2); margin-left: 6px; vertical-align: middle; letter-spacing: 0.005em;
+  border-radius: 6px; background: var(--dtr-well); color: var(--dtr-text-2); margin-left: 6px; vertical-align: middle; letter-spacing: 0.005em;
 }
-.dph-badge.github, .dph-badge.gitee { background: var(--dph-well); color: var(--dph-text-2); font-weight: 550; }
-.dph-badge.github::before, .dph-badge.gitee::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--dph-text-2); }
-.dph-badge.gitee::before { background: var(--dph-err); }
-.dph-badge.open { background: color-mix(in srgb, var(--dph-ok) 13%, transparent); color: var(--dph-ok-ink); }
-.dph-badge.closed { background: var(--dph-well); color: var(--dph-text-2); }
-.dph-badge.merged { background: color-mix(in srgb, var(--dph-merged) 15%, transparent); color: var(--dph-merged-ink); }
-.dph-repo .dph-badge { margin-left: 2px; }
-.dph-repo .meta .dph-badge { margin-left: 0; }
+.dtr-badge.github, .dtr-badge.gitee { background: var(--dtr-well); color: var(--dtr-text-2); font-weight: 550; }
+.dtr-badge.github::before, .dtr-badge.gitee::before { content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--dtr-text-2); }
+.dtr-badge.gitee::before { background: var(--dtr-err); }
+.dtr-badge.open { background: color-mix(in srgb, var(--dtr-ok) 13%, transparent); color: var(--dtr-ok-ink); }
+.dtr-badge.closed { background: var(--dtr-well); color: var(--dtr-text-2); }
+.dtr-badge.merged { background: color-mix(in srgb, var(--dtr-merged) 15%, transparent); color: var(--dtr-merged-ink); }
+.dtr-repo .dtr-badge { margin-left: 2px; }
+.dtr-repo .meta .dtr-badge { margin-left: 0; }
 
 /* ── Tabs (segmented) ──────────────────────────────────────── */
-.dph-tabs {
+.dtr-tabs {
   display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px;
-  border: 1px solid var(--dph-line); background: color-mix(in srgb, var(--dph-text) 4.5%, transparent);
+  border: 1px solid var(--dtr-line); background: color-mix(in srgb, var(--dtr-text) 4.5%, transparent);
   margin-bottom: 12px; max-width: 100%; overflow-x: auto;
 }
-.dph-tab {
+.dtr-tab {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 14px; border: 0; border-radius: 9px;
-  background: transparent; color: var(--dph-text-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  background: transparent; color: var(--dtr-text-2); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.dph-tab:hover { color: var(--dph-text); }
-.dph-tab.active {
-  background: var(--dph-tab-active); color: var(--dph-text); font-weight: 600;
-  box-shadow: 0 1px 2px rgba(15, 17, 21, 0.12), 0 0 0 1px var(--dph-line-soft);
+.dtr-tab:hover { color: var(--dtr-text); }
+.dtr-tab.active {
+  background: var(--dtr-tab-active); color: var(--dtr-text); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 17, 21, 0.12), 0 0 0 1px var(--dtr-line-soft);
 }
-.dph-tab .dph-glyph { opacity: 0.75; }
-.dph-tab.active .dph-glyph { color: var(--dph-accent); opacity: 1; }
+.dtr-tab .dtr-glyph { opacity: 0.75; }
+.dtr-tab.active .dtr-glyph { color: var(--dtr-accent); opacity: 1; }
 
 /* ── Toolbar ───────────────────────────────────────────────── */
-.dph-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.dph-toolbar .grow { flex: 1 1 auto; }
-.dph-toolbar .dph-tabs { margin-bottom: 0; }
-.dph-toolbar .dph-input { width: 236px; max-width: 100%; height: 32px; flex: 0 1 236px; }
+.dtr-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.dtr-toolbar .grow { flex: 1 1 auto; }
+.dtr-toolbar .dtr-tabs { margin-bottom: 0; }
+.dtr-toolbar .dtr-input { width: 236px; max-width: 100%; height: 32px; flex: 0 1 236px; }
 
 /* ── Inputs ────────────────────────────────────────────────── */
-.dph-input, .dph-select, .dph-textarea {
-  width: 100%; border: 1px solid var(--dph-line); border-radius: 10px; background: var(--dph-surface);
-  color: var(--dph-text); font-size: 13px; padding: 8px 10px; line-height: 1.4;
+.dtr-input, .dtr-select, .dtr-textarea {
+  width: 100%; border: 1px solid var(--dtr-line); border-radius: 10px; background: var(--dtr-surface);
+  color: var(--dtr-text); font-size: 13px; padding: 8px 10px; line-height: 1.4;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
-.dph-input::placeholder, .dph-textarea::placeholder { color: var(--dph-text-3); opacity: 1; }
-.dph-input:hover, .dph-select:hover, .dph-textarea:hover { border-color: var(--dph-line-strong); }
-.dph-input:focus, .dph-select:focus, .dph-textarea:focus,
-.dph-input:focus-visible, .dph-select:focus-visible, .dph-textarea:focus-visible {
-  outline: none; border-color: var(--dph-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dph-accent) 18%, transparent);
-  background: var(--dph-surface);
+.dtr-input::placeholder, .dtr-textarea::placeholder { color: var(--dtr-text-3); opacity: 1; }
+.dtr-input:hover, .dtr-select:hover, .dtr-textarea:hover { border-color: var(--dtr-line-strong); }
+.dtr-input:focus, .dtr-select:focus, .dtr-textarea:focus,
+.dtr-input:focus-visible, .dtr-select:focus-visible, .dtr-textarea:focus-visible {
+  outline: none; border-color: var(--dtr-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dtr-accent) 18%, transparent);
+  background: var(--dtr-surface);
 }
-.dph-input:disabled, .dph-select:disabled, .dph-textarea:disabled { opacity: 0.55; cursor: not-allowed; }
-.dph-textarea { min-height: 104px; resize: vertical; line-height: 1.6; padding: 9px 11px; }
-.dph-select { appearance: none; padding-right: 28px; cursor: pointer;
-  background-image: linear-gradient(45deg, transparent 50%, var(--dph-text-3) 50%), linear-gradient(135deg, var(--dph-text-3) 50%, transparent 50%);
+.dtr-input:disabled, .dtr-select:disabled, .dtr-textarea:disabled { opacity: 0.55; cursor: not-allowed; }
+.dtr-textarea { min-height: 104px; resize: vertical; line-height: 1.6; padding: 9px 11px; }
+.dtr-select { appearance: none; padding-right: 28px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--dtr-text-3) 50%), linear-gradient(135deg, var(--dtr-text-3) 50%, transparent 50%);
   background-position: calc(100% - 14px) calc(50% - 2px), calc(100% - 10px) calc(50% - 2px); background-size: 4px 4px, 4px 4px; background-repeat: no-repeat; }
-.dph-field { margin-bottom: 13px; }
-.dph-field > label { display: block; font-size: 12px; font-weight: 600; color: var(--dph-text-2); margin-bottom: 5px; letter-spacing: 0.005em; }
-.dph-field .dph-textarea { min-height: 120px; }
+.dtr-field { margin-bottom: 13px; }
+.dtr-field > label { display: block; font-size: 12px; font-weight: 600; color: var(--dtr-text-2); margin-bottom: 5px; letter-spacing: 0.005em; }
+.dtr-field .dtr-textarea { min-height: 120px; }
 
 /* ── List / rows ───────────────────────────────────────────── */
-.dph-list { display: flex; flex-direction: column; gap: 8px; }
-.dph-row {
-  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--dph-line); border-radius: 14px;
-  background: var(--dph-surface); cursor: pointer; text-align: left; width: 100%; color: inherit; font-size: 13px;
+.dtr-list { display: flex; flex-direction: column; gap: 8px; }
+.dtr-row {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--dtr-line); border-radius: 14px;
+  background: var(--dtr-surface); cursor: pointer; text-align: left; width: 100%; color: inherit; font-size: 13px;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
-.dph-row:hover { border-color: var(--dph-accent-line); background: color-mix(in srgb, var(--dph-accent) 3%, var(--dph-surface)); box-shadow: var(--dph-shadow-sm); }
-.dph-row:focus-visible { outline-offset: 1px; }
-.dph-row::after { content: '›'; align-self: center; flex: none; font-size: 19px; line-height: 1; color: var(--dph-text-3); opacity: 0.6; margin-left: 2px; transition: transform 0.15s ease, color 0.15s ease, opacity 0.15s ease; }
-.dph-row:hover::after { color: var(--dph-accent); opacity: 1; transform: translateX(2px); }
-.dph-row .num {
+.dtr-row:hover { border-color: var(--dtr-accent-line); background: color-mix(in srgb, var(--dtr-accent) 3%, var(--dtr-surface)); box-shadow: var(--dtr-shadow-sm); }
+.dtr-row:focus-visible { outline-offset: 1px; }
+.dtr-row::after { content: '›'; align-self: center; flex: none; font-size: 19px; line-height: 1; color: var(--dtr-text-3); opacity: 0.6; margin-left: 2px; transition: transform 0.15s ease, color 0.15s ease, opacity 0.15s ease; }
+.dtr-row:hover::after { color: var(--dtr-accent); opacity: 1; transform: translateX(2px); }
+.dtr-row .num {
   flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 24px; padding: 0 8px;
-  border-radius: 8px; border: 1px solid var(--dph-line-soft); background: var(--dph-well); color: var(--dph-text-2);
-  font-family: var(--dph-mono); font-size: 11.5px; font-weight: 500; letter-spacing: -0.02em; margin-top: 1px; font-variant-numeric: tabular-nums;
+  border-radius: 8px; border: 1px solid var(--dtr-line-soft); background: var(--dtr-well); color: var(--dtr-text-2);
+  font-family: var(--dtr-mono); font-size: 11.5px; font-weight: 500; letter-spacing: -0.02em; margin-top: 1px; font-variant-numeric: tabular-nums;
 }
-.dph-row .title { font-weight: 600; font-size: 14px; line-height: 1.42; letter-spacing: -0.006em; overflow-wrap: anywhere; color: var(--dph-text); }
-.dph-row .meta { color: var(--dph-text-3); font-size: 12px; line-height: 1.5; margin-top: 5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.dph-row .meta .dph-tag { color: var(--dph-text-2); background: var(--dph-well); border: 1px solid var(--dph-line-soft); border-radius: 6px; padding: 0 6px; height: 19px; display: inline-flex; align-items: center; font-size: 11px; font-weight: 500; }
-.dph-row .meta .dph-count { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-.dph-row .meta .dph-count .dph-glyph { opacity: 0.8; }
-.dph-state { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
-.dph-state-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dph-idle); flex: none; }
-.dph-state.s-open { color: var(--dph-ok-ink); }
-.dph-state.s-open .dph-state-dot { background: var(--dph-ok); }
-.dph-state.s-closed .dph-state-dot { background: var(--dph-idle); }
-.dph-state.s-merged { color: var(--dph-merged-ink); }
-.dph-state.s-merged .dph-state-dot { background: var(--dph-merged); }
+.dtr-row .title { font-weight: 600; font-size: 14px; line-height: 1.42; letter-spacing: -0.006em; overflow-wrap: anywhere; color: var(--dtr-text); }
+.dtr-row .meta { color: var(--dtr-text-3); font-size: 12px; line-height: 1.5; margin-top: 5px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.dtr-row .meta .dtr-tag { color: var(--dtr-text-2); background: var(--dtr-well); border: 1px solid var(--dtr-line-soft); border-radius: 6px; padding: 0 6px; height: 19px; display: inline-flex; align-items: center; font-size: 11px; font-weight: 500; }
+.dtr-row .meta .dtr-count { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.dtr-row .meta .dtr-count .dtr-glyph { opacity: 0.8; }
+.dtr-state { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.dtr-state-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dtr-idle); flex: none; }
+.dtr-state.s-open { color: var(--dtr-ok-ink); }
+.dtr-state.s-open .dtr-state-dot { background: var(--dtr-ok); }
+.dtr-state.s-closed .dtr-state-dot { background: var(--dtr-idle); }
+.dtr-state.s-merged { color: var(--dtr-merged-ink); }
+.dtr-state.s-merged .dtr-state-dot { background: var(--dtr-merged); }
 
 /* ── Row metadata details ─────────────────────────────────── */
-.dph-repos { display: flex; flex-direction: column; gap: 2px; }
-.dph-branch { display: inline-flex; align-items: center; gap: 4px; color: var(--dph-text-3); font-size: 11.5px; }
-.dph-branch .dph-glyph { opacity: 0.7; }
-.dph-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.dph-time { color: var(--dph-text-3); font-size: 11.5px; font-variant-numeric: tabular-nums; margin-left: auto; }
-.dph-milestone { display: inline-flex; align-items: center; gap: 4px; color: var(--dph-text-2); font-size: 12px; }
-.dph-milestone .dph-glyph { opacity: 0.7; }
-.dph-author { color: var(--dph-text-2); font-size: 12px; font-weight: 500; }
-.dph-repo .dph-branch { font-size: 11.5px; }
+.dtr-repos { display: flex; flex-direction: column; gap: 2px; }
+.dtr-branch { display: inline-flex; align-items: center; gap: 4px; color: var(--dtr-text-3); font-size: 11.5px; }
+.dtr-branch .dtr-glyph { opacity: 0.7; }
+.dtr-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.dtr-time { color: var(--dtr-text-3); font-size: 11.5px; font-variant-numeric: tabular-nums; margin-left: auto; }
+.dtr-milestone { display: inline-flex; align-items: center; gap: 4px; color: var(--dtr-text-2); font-size: 12px; }
+.dtr-milestone .dtr-glyph { opacity: 0.7; }
+.dtr-author { color: var(--dtr-text-2); font-size: 12px; font-weight: 500; }
+.dtr-repo .dtr-branch { font-size: 11.5px; }
 
 /* ── Milestone cards ──────────────────────────────────────── */
-.dph-ms-card { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 16px 18px; border-radius: 16px; box-shadow: var(--dph-shadow-sm); }
-.dph-ms-body { flex: 1 1 auto; min-width: 0; }
-.dph-ms-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dph-ms-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--dph-accent-soft); color: var(--dph-accent); flex: none; }
-.dph-ms-title { font-size: 14px; font-weight: 650; letter-spacing: -0.005em; line-height: 1.4; }
-.dph-ms-desc { color: var(--dph-text-2); font-size: 12.5px; line-height: 1.55; margin: 6px 0 0 36px; white-space: pre-wrap; }
-.dph-ms-meta { margin: 10px 0 8px 36px; gap: 4px 14px; }
-.dph-ms-card .dph-bar { margin-left: 36px; }
-.dph-ms-meta .dph-due { display: inline-flex; align-items: center; gap: 4px; }
-.dph-progress-label { font-variant-numeric: tabular-nums; }
+.dtr-ms-card { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 16px 18px; border-radius: 16px; box-shadow: var(--dtr-shadow-sm); }
+.dtr-ms-body { flex: 1 1 auto; min-width: 0; }
+.dtr-ms-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dtr-ms-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--dtr-accent-soft); color: var(--dtr-accent); flex: none; }
+.dtr-ms-title { font-size: 14px; font-weight: 650; letter-spacing: -0.005em; line-height: 1.4; }
+.dtr-ms-desc { color: var(--dtr-text-2); font-size: 12.5px; line-height: 1.55; margin: 6px 0 0 36px; white-space: pre-wrap; }
+.dtr-ms-meta { margin: 10px 0 8px 36px; gap: 4px 14px; }
+.dtr-ms-card .dtr-bar { margin-left: 36px; }
+.dtr-ms-meta .dtr-due { display: inline-flex; align-items: center; gap: 4px; }
+.dtr-progress-label { font-variant-numeric: tabular-nums; }
 
 /* ── Empty / loading ───────────────────────────────────────── */
-.dph-empty { color: var(--dph-text-3); padding: 30px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; }
-.dph-empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--dph-well); color: var(--dph-text-3); }
-.dph-empty-text { line-height: 1.5; }
-.dph-loading { flex-direction: row; gap: 8px; padding: 22px 12px; }
-.dph-spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--dph-well-strong); border-top-color: var(--dph-accent); animation: dph-spin 0.7s linear infinite; flex: none; }
-@keyframes dph-spin { to { transform: rotate(360deg); } }
+.dtr-empty { color: var(--dtr-text-3); padding: 30px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; }
+.dtr-empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--dtr-well); color: var(--dtr-text-3); }
+.dtr-empty-text { line-height: 1.5; }
+.dtr-loading { flex-direction: row; gap: 8px; padding: 22px 12px; }
+.dtr-spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--dtr-well-strong); border-top-color: var(--dtr-accent); animation: dtr-spin 0.7s linear infinite; flex: none; }
+@keyframes dtr-spin { to { transform: rotate(360deg); } }
 
 /* ── Banners ───────────────────────────────────────────────── */
-.dph-error { background: color-mix(in srgb, var(--dph-err) 8%, transparent); border: 1px solid color-mix(in srgb, var(--dph-err) 28%, transparent); color: var(--dph-err-ink); padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; white-space: pre-wrap; font-size: 12.5px; }
-.dph-note { background: color-mix(in srgb, var(--dph-warn) 8%, transparent); border: 1px solid color-mix(in srgb, var(--dph-warn) 26%, transparent); color: var(--dph-warn-ink); padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; font-size: 12.5px; line-height: 1.55; }
+.dtr-error { background: color-mix(in srgb, var(--dtr-err) 8%, transparent); border: 1px solid color-mix(in srgb, var(--dtr-err) 28%, transparent); color: var(--dtr-err-ink); padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; white-space: pre-wrap; font-size: 12.5px; }
+.dtr-note { background: color-mix(in srgb, var(--dtr-warn) 8%, transparent); border: 1px solid color-mix(in srgb, var(--dtr-warn) 26%, transparent); color: var(--dtr-warn-ink); padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; font-size: 12.5px; line-height: 1.55; }
 
 /* ── Detail surfaces ───────────────────────────────────────── */
-.dph-detail-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
-.dph-detail-head > .dph-btn:first-child {
-  background: transparent; border-color: transparent; box-shadow: none; padding: 0 8px 0 4px; margin-left: -4px; color: var(--dph-text-2); font-weight: 500;
+.dtr-detail-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.dtr-detail-head > .dtr-btn:first-child {
+  background: transparent; border-color: transparent; box-shadow: none; padding: 0 8px 0 4px; margin-left: -4px; color: var(--dtr-text-2); font-weight: 500;
 }
-.dph-detail-head > .dph-btn:first-child:hover { background: var(--dph-hover); color: var(--dph-text); }
-.dph-detail-head .dph-badge { margin-left: 0; }
-.dph-detail-head .dph-btn + .dph-badge { margin-left: 2px; }
-.dph-repo-head { gap: 8px; margin-bottom: 14px; }
-.dph-repo-title { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; overflow-wrap: anywhere; }
-.dph-repo-head .dph-badge { margin-left: 0; }
-.dph-repo-head > a { display: inline-flex; align-items: center; height: 24px; padding: 0 6px; border-radius: 7px; color: var(--dph-text-3); font-size: 12px; }
-.dph-repo-head > a:hover { background: var(--dph-hover); color: var(--dph-accent); text-decoration: none; }
-.dph-detail-title { font-size: 23px; line-height: 1.32; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 10px; overflow-wrap: anywhere; color: var(--dph-text); }
-.dph-prose { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--dph-well); border: 1px solid var(--dph-line-soft); border-radius: 14px; padding: 15px 17px; max-height: 42vh; overflow: auto; font-size: 13.5px; line-height: 1.72; color: var(--dph-text); }
-.dph-kv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--dph-text-2); font-size: 12px; margin: 8px 0 12px; }
-.dph-kv .dph-chip { height: 22px; padding: 0 8px; font-size: 11px; background: var(--dph-well); border-color: transparent; }
-.dph-comments > h3, .dph-root h3.dph-section-title { font-size: 12px !important; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dph-text-3); margin: 22px 0 10px !important; }
-.dph-comment { border: 1px solid var(--dph-line); border-radius: 14px; padding: 11px 14px; margin-bottom: 8px; background: var(--dph-surface); }
-.dph-comment .dph-kv { margin: 0 0 5px; gap: 4px 10px; font-size: 11.5px; color: var(--dph-text-3); }
-.dph-comment .dph-prose { border: 0; padding: 0; background: transparent; max-height: 40vh; font-size: 13px; line-height: 1.68; }
-.dph-pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--dph-well); border: 1px solid var(--dph-line); border-radius: 14px; padding: 14px 16px; font-family: var(--dph-mono); font-size: 12px; line-height: 1.6; max-height: 62vh; overflow: auto; margin: 0; }
-.dph-bar { height: 6px; border-radius: 999px; background: var(--dph-well-strong); overflow: hidden; margin: 8px 0 4px; }
-.dph-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--dph-ok) 72%, var(--dph-accent)), var(--dph-ok)); }
+.dtr-detail-head > .dtr-btn:first-child:hover { background: var(--dtr-hover); color: var(--dtr-text); }
+.dtr-detail-head .dtr-badge { margin-left: 0; }
+.dtr-detail-head .dtr-btn + .dtr-badge { margin-left: 2px; }
+.dtr-repo-head { gap: 8px; margin-bottom: 14px; }
+.dtr-repo-title { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; overflow-wrap: anywhere; }
+.dtr-repo-head .dtr-badge { margin-left: 0; }
+.dtr-repo-head > a { display: inline-flex; align-items: center; height: 24px; padding: 0 6px; border-radius: 7px; color: var(--dtr-text-3); font-size: 12px; }
+.dtr-repo-head > a:hover { background: var(--dtr-hover); color: var(--dtr-accent); text-decoration: none; }
+.dtr-detail-title { font-size: 23px; line-height: 1.32; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 10px; overflow-wrap: anywhere; color: var(--dtr-text); }
+.dtr-prose { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--dtr-well); border: 1px solid var(--dtr-line-soft); border-radius: 14px; padding: 15px 17px; max-height: 42vh; overflow: auto; font-size: 13.5px; line-height: 1.72; color: var(--dtr-text); }
+.dtr-kv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--dtr-text-2); font-size: 12px; margin: 8px 0 12px; }
+.dtr-kv .dtr-chip { height: 22px; padding: 0 8px; font-size: 11px; background: var(--dtr-well); border-color: transparent; }
+.dtr-comments > h3, .dtr-root h3.dtr-section-title { font-size: 12px !important; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dtr-text-3); margin: 22px 0 10px !important; }
+.dtr-comment { border: 1px solid var(--dtr-line); border-radius: 14px; padding: 11px 14px; margin-bottom: 8px; background: var(--dtr-surface); }
+.dtr-comment .dtr-kv { margin: 0 0 5px; gap: 4px 10px; font-size: 11.5px; color: var(--dtr-text-3); }
+.dtr-comment .dtr-prose { border: 0; padding: 0; background: transparent; max-height: 40vh; font-size: 13px; line-height: 1.68; }
+.dtr-pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--dtr-well); border: 1px solid var(--dtr-line); border-radius: 14px; padding: 14px 16px; font-family: var(--dtr-mono); font-size: 12px; line-height: 1.6; max-height: 62vh; overflow: auto; margin: 0; }
+.dtr-bar { height: 6px; border-radius: 999px; background: var(--dtr-well-strong); overflow: hidden; margin: 8px 0 4px; }
+.dtr-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--dtr-ok) 72%, var(--dtr-accent)), var(--dtr-ok)); }
 
 /* ── Forms ─────────────────────────────────────────────────── */
-.dph-form {
-  border: 1px solid var(--dph-line); border-radius: 16px; padding: 18px 18px 16px; margin-bottom: 14px;
-  background: color-mix(in srgb, var(--dph-accent) 3.5%, var(--dph-surface));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dph-surface) 70%, transparent);
+.dtr-form {
+  border: 1px solid var(--dtr-line); border-radius: 16px; padding: 18px 18px 16px; margin-bottom: 14px;
+  background: color-mix(in srgb, var(--dtr-accent) 3.5%, var(--dtr-surface));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dtr-surface) 70%, transparent);
 }
-.dph-form > h3 { font-size: 13px !important; font-weight: 650; letter-spacing: -0.005em; margin: 0 0 12px !important; color: var(--dph-text); }
-.dph-form .dph-row-actions { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--dph-line-soft); justify-content: flex-end; }
-.dph-form .dph-field:last-of-type { margin-bottom: 0; }
-.dph-row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
-.dph-root label { cursor: pointer; }
-.dph-root input[type='checkbox'] { accent-color: var(--dph-accent); width: 14px; height: 14px; cursor: pointer; }
+.dtr-form > h3 { font-size: 13px !important; font-weight: 650; letter-spacing: -0.005em; margin: 0 0 12px !important; color: var(--dtr-text); }
+.dtr-form .dtr-row-actions { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--dtr-line-soft); justify-content: flex-end; }
+.dtr-form .dtr-field:last-of-type { margin-bottom: 0; }
+.dtr-row-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+.dtr-root label { cursor: pointer; }
+.dtr-root input[type='checkbox'] { accent-color: var(--dtr-accent); width: 14px; height: 14px; cursor: pointer; }
 
 /* ── Detail action panels ─────────────────────────────────── */
-.dph-detail > .dph-prose { margin-bottom: 14px; }
-.dph-detail .dph-row-actions { margin: 10px 0 14px; }
-.dph-comment-box { margin-top: 16px; }
-.dph-comment-box .dph-row-actions { margin: 0; justify-content: flex-end; }
-.dph-action-panel { margin-top: 18px; padding-top: 2px; }
-.dph-action-panel.dph-merge-panel .dph-row-actions { padding: 10px 12px; border: 1px solid var(--dph-line); border-radius: 12px; background: var(--dph-well); margin-top: 8px; }
-.dph-detail > h3 .dph-glyph, .dph-comments > h3 .dph-glyph { margin-right: 2px; opacity: 0.85; }
-.dph-pull-detail .dph-pre { max-height: 40vh; }
+.dtr-detail > .dtr-prose { margin-bottom: 14px; }
+.dtr-detail .dtr-row-actions { margin: 10px 0 14px; }
+.dtr-comment-box { margin-top: 16px; }
+.dtr-comment-box .dtr-row-actions { margin: 0; justify-content: flex-end; }
+.dtr-action-panel { margin-top: 18px; padding-top: 2px; }
+.dtr-action-panel.dtr-merge-panel .dtr-row-actions { padding: 10px 12px; border: 1px solid var(--dtr-line); border-radius: 12px; background: var(--dtr-well); margin-top: 8px; }
+.dtr-detail > h3 .dtr-glyph, .dtr-comments > h3 .dtr-glyph { margin-right: 2px; opacity: 0.85; }
+.dtr-pull-detail .dtr-pre { max-height: 40vh; }
 
 /* ── Pager ─────────────────────────────────────────────────── */
-.dph-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; }
-.dph-pageinfo { color: var(--dph-text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
-.dph-pager .dph-btn { height: 30px; box-shadow: none; }
+.dtr-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 16px; }
+.dtr-pageinfo { color: var(--dtr-text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dtr-pager .dtr-btn { height: 30px; box-shadow: none; }
 
 /* ── Utilities ─────────────────────────────────────────────── */
-.dph-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dtr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ─────────────────────────────────────────────────────────────
    DSH Settings section (same tokens, calmer column)
    ───────────────────────────────────────────────────────────── */
-.dph-root.dph-set-root { max-width: 840px; margin: 0 auto; height: auto; overflow: visible; }
-.dph-set-shell { padding: 4px 2px 36px; }
-.dph-set-header { margin-bottom: 18px; }
-.dph-set-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 650; letter-spacing: 0.11em; text-transform: uppercase; color: var(--dph-text-3); margin-bottom: 6px; }
-.dph-set-title { font-size: 25px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; margin: 0 0 5px; color: var(--dph-text); }
-.dph-set-sub { font-size: 13px; line-height: 1.55; color: var(--dph-text-2); margin: 0; max-width: 640px; }
-.dph-set-section { margin-top: 24px; }
-.dph-set-section-title { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dph-text-3); margin: 0 0 5px; }
-.dph-set-section > .dph-set-hint { margin: 0 0 10px; }
-.dph-set-card {
-  background: var(--dph-surface); border: 1px solid var(--dph-line); border-radius: 16px; padding: 16px 18px;
-  box-shadow: var(--dph-shadow-sm); margin-top: 10px;
+.dtr-root.dtr-set-root { max-width: 840px; margin: 0 auto; height: auto; overflow: visible; }
+.dtr-set-shell { padding: 4px 2px 36px; }
+.dtr-set-header { margin-bottom: 18px; }
+.dtr-set-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 650; letter-spacing: 0.11em; text-transform: uppercase; color: var(--dtr-text-3); margin-bottom: 6px; }
+.dtr-set-title { font-size: 25px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; margin: 0 0 5px; color: var(--dtr-text); }
+.dtr-set-sub { font-size: 13px; line-height: 1.55; color: var(--dtr-text-2); margin: 0; max-width: 640px; }
+.dtr-set-section { margin-top: 24px; }
+.dtr-set-section-title { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dtr-text-3); margin: 0 0 5px; }
+.dtr-set-section > .dtr-set-hint { margin: 0 0 10px; }
+.dtr-set-card {
+  background: var(--dtr-surface); border: 1px solid var(--dtr-line); border-radius: 16px; padding: 16px 18px;
+  box-shadow: var(--dtr-shadow-sm); margin-top: 10px;
 }
-.dph-set-row { display: flex; gap: 18px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
-.dph-set-row-text { flex: 1 1 300px; min-width: 0; }
-.dph-set-label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dph-text); }
-.dph-set-hint { font-size: 12px; line-height: 1.6; color: var(--dph-text-2); margin-top: 3px; overflow-wrap: anywhere; }
-.dph-set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 4px; }
-.dph-set-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.dph-set-field > .dph-set-label { font-size: 12px; font-weight: 600; color: var(--dph-text-2); }
-.dph-set-field .dph-hint, .dph-set-field > .dph-set-hint { margin-top: 0; }
-.dph-set-card > .dph-set-field { margin-top: 14px; }
-.dph-set-card > .dph-set-grid + .dph-set-field { margin-top: 12px; }
-.dph-set-token-state { flex: 1 1 280px; max-width: 330px; min-width: 220px; display: flex; flex-direction: column; gap: 8px; }
-.dph-set-token-state .dph-set-field { gap: 0; }
-.dph-set-token-state .dph-set-actions { margin-top: 0; }
-.dph-set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-.dph-set-divider { height: 1px; background: var(--dph-line); margin: 16px 0; }
-.dph-set-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dph-text-2); cursor: pointer; margin-top: 12px; }
-.dph-set-row > .dph-set-toggle { margin-top: 2px; }
-.dph-set-check { width: 16px !important; height: 16px !important; accent-color: var(--dph-accent); cursor: pointer; flex: none; }
-.dph-set-msg { font-size: 12.5px; line-height: 1.55; padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; border: 1px solid var(--dph-line); background: var(--dph-well); color: var(--dph-text-2); overflow-wrap: anywhere; }
-.dph-set-msg.ok { background: color-mix(in srgb, var(--dph-ok) 9%, transparent); border-color: color-mix(in srgb, var(--dph-ok) 28%, transparent); color: var(--dph-ok-ink); }
-.dph-set-msg.err { background: color-mix(in srgb, var(--dph-err) 8%, transparent); border-color: color-mix(in srgb, var(--dph-err) 28%, transparent); color: var(--dph-err-ink); }
-.dph-set-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; background: var(--dph-well); color: var(--dph-text-2); }
-.dph-set-pill.ok { background: color-mix(in srgb, var(--dph-ok) 13%, transparent); color: var(--dph-ok-ink); }
-.dph-set-pill.muted { background: var(--dph-well); color: var(--dph-text-3); }
-.dph-set-code { font-family: var(--dph-mono); font-size: 11.5px; background: var(--dph-well); border: 1px solid var(--dph-line-soft); border-radius: 5px; padding: 1px 5px; color: var(--dph-text-2); overflow-wrap: anywhere; }
-.dph-set-textarea { min-height: 72px !important; resize: vertical; font-family: var(--dph-mono); font-size: 12px; line-height: 1.6; }
-.dph-set-root .dph-input { min-height: 34px; }
-.dph-set-root .dph-input:focus-visible { outline: none; border-color: var(--dph-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dph-accent) 18%, transparent); }
-.dph-set-toggle input[type='checkbox'] { accent-color: var(--dph-accent); }
+.dtr-set-row { display: flex; gap: 18px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.dtr-set-row-text { flex: 1 1 300px; min-width: 0; }
+.dtr-set-label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dtr-text); }
+.dtr-set-hint { font-size: 12px; line-height: 1.6; color: var(--dtr-text-2); margin-top: 3px; overflow-wrap: anywhere; }
+.dtr-set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 4px; }
+.dtr-set-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.dtr-set-field > .dtr-set-label { font-size: 12px; font-weight: 600; color: var(--dtr-text-2); }
+.dtr-set-field .dtr-hint, .dtr-set-field > .dtr-set-hint { margin-top: 0; }
+.dtr-set-card > .dtr-set-field { margin-top: 14px; }
+.dtr-set-card > .dtr-set-grid + .dtr-set-field { margin-top: 12px; }
+.dtr-set-token-state { flex: 1 1 280px; max-width: 330px; min-width: 220px; display: flex; flex-direction: column; gap: 8px; }
+.dtr-set-token-state .dtr-set-field { gap: 0; }
+.dtr-set-token-state .dtr-set-actions { margin-top: 0; }
+.dtr-set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.dtr-set-divider { height: 1px; background: var(--dtr-line); margin: 16px 0; }
+.dtr-set-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dtr-text-2); cursor: pointer; margin-top: 12px; }
+.dtr-set-row > .dtr-set-toggle { margin-top: 2px; }
+.dtr-set-check { width: 16px !important; height: 16px !important; accent-color: var(--dtr-accent); cursor: pointer; flex: none; }
+.dtr-set-msg { font-size: 12.5px; line-height: 1.55; padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; border: 1px solid var(--dtr-line); background: var(--dtr-well); color: var(--dtr-text-2); overflow-wrap: anywhere; }
+.dtr-set-msg.ok { background: color-mix(in srgb, var(--dtr-ok) 9%, transparent); border-color: color-mix(in srgb, var(--dtr-ok) 28%, transparent); color: var(--dtr-ok-ink); }
+.dtr-set-msg.err { background: color-mix(in srgb, var(--dtr-err) 8%, transparent); border-color: color-mix(in srgb, var(--dtr-err) 28%, transparent); color: var(--dtr-err-ink); }
+.dtr-set-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; background: var(--dtr-well); color: var(--dtr-text-2); }
+.dtr-set-pill.ok { background: color-mix(in srgb, var(--dtr-ok) 13%, transparent); color: var(--dtr-ok-ink); }
+.dtr-set-pill.muted { background: var(--dtr-well); color: var(--dtr-text-3); }
+.dtr-set-code { font-family: var(--dtr-mono); font-size: 11.5px; background: var(--dtr-well); border: 1px solid var(--dtr-line-soft); border-radius: 5px; padding: 1px 5px; color: var(--dtr-text-2); overflow-wrap: anywhere; }
+.dtr-set-textarea { min-height: 72px !important; resize: vertical; font-family: var(--dtr-mono); font-size: 12px; line-height: 1.6; }
+.dtr-set-root .dtr-input { min-height: 34px; }
+.dtr-set-root .dtr-input:focus-visible { outline: none; border-color: var(--dtr-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dtr-accent) 18%, transparent); }
+.dtr-set-toggle input[type='checkbox'] { accent-color: var(--dtr-accent); }
 
 /* ── Responsive ────────────────────────────────────────────── */
 @media (max-width: 980px) {
-  .dph-shell { padding: 22px 20px 44px; }
-  .dph-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .dph-header { flex-wrap: wrap; }
+  .dtr-shell { padding: 22px 20px 44px; }
+  .dtr-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .dtr-header { flex-wrap: wrap; }
 }
 @media (max-width: 640px) {
-  .dph-shell { padding: 18px 14px 36px; }
-  .dph-header { margin-bottom: 12px; }
-  .dph-heading { gap: 10px; }
-  .dph-brand { width: 38px; height: 38px; border-radius: 11px; }
-  .dph-title { font-size: 23px; }
-  .dph-subtitle { font-size: 12.5px; }
-  .dph-grid { gap: 12px; }
-  .dph-card { padding: 14px; border-radius: 14px; }
-  .dph-main { padding: 16px 14px 16px; }
-  .dph-detail-title { font-size: 20px; }
-  .dph-repo-title { font-size: 17px; }
-  .dph-toolbar .dph-input { flex: 1 1 100%; width: 100%; }
-  .dph-row { padding: 11px 12px; gap: 10px; }
-  .dph-row::after { display: none; }
-  .dph-row .num { min-width: 40px; }
-  .dph-set-grid { grid-template-columns: minmax(0, 1fr); }
-  .dph-set-title { font-size: 22px; }
-  .dph-set-token-state { max-width: none; flex-basis: 100%; }
-  .dph-form { padding: 14px 13px 13px; }
-  .dph-form .dph-row-actions { justify-content: stretch; }
-  .dph-form .dph-row-actions .dph-btn { flex: 1 1 auto; }
-  .dph-pager { gap: 8px; flex-wrap: wrap; }
+  .dtr-shell { padding: 18px 14px 36px; }
+  .dtr-header { margin-bottom: 12px; }
+  .dtr-heading { gap: 10px; }
+  .dtr-brand { width: 38px; height: 38px; border-radius: 11px; }
+  .dtr-title { font-size: 23px; }
+  .dtr-subtitle { font-size: 12.5px; }
+  .dtr-grid { gap: 12px; }
+  .dtr-card { padding: 14px; border-radius: 14px; }
+  .dtr-main { padding: 16px 14px 16px; }
+  .dtr-detail-title { font-size: 20px; }
+  .dtr-repo-title { font-size: 17px; }
+  .dtr-toolbar .dtr-input { flex: 1 1 100%; width: 100%; }
+  .dtr-row { padding: 11px 12px; gap: 10px; }
+  .dtr-row::after { display: none; }
+  .dtr-row .num { min-width: 40px; }
+  .dtr-set-grid { grid-template-columns: minmax(0, 1fr); }
+  .dtr-set-title { font-size: 22px; }
+  .dtr-set-token-state { max-width: none; flex-basis: 100%; }
+  .dtr-form { padding: 14px 13px 13px; }
+  .dtr-form .dtr-row-actions { justify-content: stretch; }
+  .dtr-form .dtr-row-actions .dtr-btn { flex: 1 1 auto; }
+  .dtr-pager { gap: 8px; flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dph-root *, .dph-root *::before, .dph-root *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
-  .dph-spinner { animation: none; border-top-color: var(--dph-accent); }
+  .dtr-root *, .dtr-root *::before, .dtr-root *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  .dtr-spinner { animation: none; border-top-color: var(--dtr-accent); }
 }
 
 /* ── Mode switch: local-first "My projects" ─────────────────── */
-.dph-modebar { display: inline-flex; gap: 3px; padding: 4px; margin: 2px 0 16px; border-radius: 12px;
-  background: color-mix(in srgb, var(--dph-text) 5%, transparent); border: 1px solid var(--dph-line-soft); }
-.dph-modebtn { appearance: none; border: 1px solid transparent; background: transparent; color: var(--dph-text-2);
+.dtr-modebar { display: inline-flex; gap: 3px; padding: 4px; margin: 2px 0 16px; border-radius: 12px;
+  background: color-mix(in srgb, var(--dtr-text) 5%, transparent); border: 1px solid var(--dtr-line-soft); }
+.dtr-modebtn { appearance: none; border: 1px solid transparent; background: transparent; color: var(--dtr-text-2);
   font-size: 12.5px; font-weight: 600; padding: 7px 15px; border-radius: 9px; cursor: pointer; white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
-.dph-modebtn:hover { color: var(--dph-text); }
-.dph-modebtn.active { background: var(--dph-surface); color: var(--dph-text); border-color: var(--dph-line);
-  box-shadow: var(--dph-shadow-sm); }
+.dtr-modebtn:hover { color: var(--dtr-text); }
+.dtr-modebtn.active { background: var(--dtr-surface); color: var(--dtr-text); border-color: var(--dtr-line);
+  box-shadow: var(--dtr-shadow-sm); }
 
 /* ── Local workbench ─────────────────────────────────────────── */
-.dph-local { display: flex; flex-direction: column; gap: 14px; }
-.dph-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-.dph-stat { background: var(--dph-surface); border: 1px solid var(--dph-line); border-radius: 14px; padding: 13px 15px 12px;
-  box-shadow: var(--dph-shadow-sm); min-width: 0; }
-.dph-stat.alert { border-color: color-mix(in srgb, var(--dph-warn) 36%, var(--dph-line));
-  background: color-mix(in srgb, var(--dph-warn) 5%, var(--dph-surface)); }
-.dph-stat-num { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--dph-text);
+.dtr-local { display: flex; flex-direction: column; gap: 14px; }
+.dtr-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.dtr-stat { background: var(--dtr-surface); border: 1px solid var(--dtr-line); border-radius: 14px; padding: 13px 15px 12px;
+  box-shadow: var(--dtr-shadow-sm); min-width: 0; }
+.dtr-stat.alert { border-color: color-mix(in srgb, var(--dtr-warn) 36%, var(--dtr-line));
+  background: color-mix(in srgb, var(--dtr-warn) 5%, var(--dtr-surface)); }
+.dtr-stat-num { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--dtr-text);
   font-variant-numeric: tabular-nums; }
-.dph-stat.alert .dph-stat-num { color: var(--dph-warn-ink); }
-.dph-stat-label { font-size: 11.5px; color: var(--dph-text-2); margin-top: 3px; font-weight: 550; }
-.dph-stat-hint { font-size: 10.5px; color: var(--dph-text-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dph-lgrid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
-.dph-lside { padding: 15px 14px 14px; }
-.dph-lside-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px 10px; }
-.dph-lside-head h3 { margin: 0; }
-.dph-lcount { font-size: 11px; color: var(--dph-text-3); font-variant-numeric: tabular-nums; }
-.dph-lfilter { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 9px; }
-.dph-lfilter-btn { appearance: none; border: 1px solid var(--dph-line); background: transparent; color: var(--dph-text-2);
+.dtr-stat.alert .dtr-stat-num { color: var(--dtr-warn-ink); }
+.dtr-stat-label { font-size: 11.5px; color: var(--dtr-text-2); margin-top: 3px; font-weight: 550; }
+.dtr-stat-hint { font-size: 10.5px; color: var(--dtr-text-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtr-lgrid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
+.dtr-lside { padding: 15px 14px 14px; }
+.dtr-lside-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px 10px; }
+.dtr-lside-head h3 { margin: 0; }
+.dtr-lcount { font-size: 11px; color: var(--dtr-text-3); font-variant-numeric: tabular-nums; }
+.dtr-lfilter { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 9px; }
+.dtr-lfilter-btn { appearance: none; border: 1px solid var(--dtr-line); background: transparent; color: var(--dtr-text-2);
   font-size: 11px; font-weight: 550; padding: 4px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
-.dph-lfilter-btn:hover { border-color: var(--dph-line-strong); color: var(--dph-text); }
-.dph-lfilter-btn.active { background: var(--dph-accent-soft); border-color: var(--dph-accent-line); color: var(--dph-text); }
-.dph-lrepos { display: flex; flex-direction: column; gap: 2px; }
-.dph-lrepo { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--dph-text);
+.dtr-lfilter-btn:hover { border-color: var(--dtr-line-strong); color: var(--dtr-text); }
+.dtr-lfilter-btn.active { background: var(--dtr-accent-soft); border-color: var(--dtr-accent-line); color: var(--dtr-text); }
+.dtr-lrepos { display: flex; flex-direction: column; gap: 2px; }
+.dtr-lrepo { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: transparent; color: var(--dtr-text);
   padding: 9px 10px; border-radius: 12px; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
-.dph-lrepo:hover { background: var(--dph-hover); }
-.dph-lrepo.active { background: var(--dph-accent-soft); border-color: var(--dph-accent-line); box-shadow: inset 2px 0 0 var(--dph-accent); }
-.dph-lrepo-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.dph-lrepo-name { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dph-lrepo-date { font-size: 10.5px; color: var(--dph-text-3); flex: none; font-variant-numeric: tabular-nums; }
-.dph-lrepo-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 11px; color: var(--dph-text-2); min-width: 0; }
-.dph-lrepo-branch { display: inline-flex; align-items: center; gap: 3px; font-family: var(--dph-mono); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dph-lrepo-host { color: var(--dph-text-3); font-size: 10.5px; flex: none; }
-.dph-lrepo-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-.dph-lrepo-subject { font-size: 11px; color: var(--dph-text-3); margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dph-lbadge { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 999px;
-  border: 1px solid var(--dph-line); color: var(--dph-text-2); background: color-mix(in srgb, var(--dph-surface) 70%, transparent); white-space: nowrap; }
-.dph-lbadge.clean { color: var(--dph-ok-ink); border-color: color-mix(in srgb, var(--dph-ok) 26%, var(--dph-line)); }
-.dph-lbadge.dirty { color: var(--dph-warn-ink); border-color: color-mix(in srgb, var(--dph-warn) 36%, var(--dph-line)); background: color-mix(in srgb, var(--dph-warn) 8%, transparent); }
-.dph-lbadge.ahead { color: color-mix(in srgb, var(--dph-accent) 60%, var(--dph-text)); border-color: var(--dph-accent-line); background: var(--dph-accent-soft); }
-.dph-lbadge.muted { color: var(--dph-text-2); }
-.dph-ldetail { padding: 20px 22px 22px; }
-.dph-ldetail-head { margin-bottom: 8px; }
-.dph-ldetail-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dph-ldetail-name { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-.dph-ldetail-path { margin-top: 3px; font-family: var(--dph-mono); font-size: 10.5px; color: var(--dph-text-3); overflow-wrap: anywhere; }
-.dph-ldetail-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
-.dph-ldetail-slug { font-family: var(--dph-mono); font-size: 11px; color: var(--dph-text-3); margin-left: 3px; }
-.dph-ldetail-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-.dph-ldetail-remote-hint { font-size: 11px; color: var(--dph-text-3); }
-.dph-lsec { border-top: 1px solid var(--dph-line-soft); margin-top: 16px; padding-top: 13px; }
-.dph-lsec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-.dph-lsec-head h4 { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dph-text-3); }
-.dph-lsec-count { font-size: 11px; color: var(--dph-text-3); font-variant-numeric: tabular-nums; }
-.dph-lzero { margin: 0; font-size: 12px; color: var(--dph-text-3); }
-.dph-filelist, .dph-commits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.dph-file { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 12px; min-width: 0; }
-.dph-file:hover { background: var(--dph-hover); }
-.dph-codechip { flex: none; font-family: var(--dph-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 5px; border-radius: 5px;
-  border: 1px solid var(--dph-line); color: var(--dph-text-2); min-width: 34px; text-align: center; }
-.dph-codechip.mod { color: var(--dph-warn-ink); border-color: color-mix(in srgb, var(--dph-warn) 32%, var(--dph-line)); }
-.dph-codechip.new { color: var(--dph-ok-ink); border-color: color-mix(in srgb, var(--dph-ok) 30%, var(--dph-line)); }
-.dph-codechip.del { color: var(--dph-err-ink); border-color: color-mix(in srgb, var(--dph-err) 30%, var(--dph-line)); }
-.dph-codechip.ren { color: color-mix(in srgb, var(--dph-accent) 60%, var(--dph-text)); border-color: var(--dph-accent-line); }
-.dph-file-name { flex: 1 1 auto; min-width: 0; font-family: var(--dph-mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dph-filediff { flex: none; font-family: var(--dph-mono); font-size: 10.5px; display: inline-flex; gap: 5px; }
-.dph-filediff .plus { color: var(--dph-ok-ink); }
-.dph-filediff .minus { color: var(--dph-err-ink); }
-.dph-commits li { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 12px; }
-.dph-commits li:hover { background: var(--dph-hover); }
-.dph-commits code { flex: none; font-family: var(--dph-mono); font-size: 10.5px; color: var(--dph-accent); background: var(--dph-accent-soft);
+.dtr-lrepo:hover { background: var(--dtr-hover); }
+.dtr-lrepo.active { background: var(--dtr-accent-soft); border-color: var(--dtr-accent-line); box-shadow: inset 2px 0 0 var(--dtr-accent); }
+.dtr-lrepo-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dtr-lrepo-name { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtr-lrepo-date { font-size: 10.5px; color: var(--dtr-text-3); flex: none; font-variant-numeric: tabular-nums; }
+.dtr-lrepo-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 11px; color: var(--dtr-text-2); min-width: 0; }
+.dtr-lrepo-branch { display: inline-flex; align-items: center; gap: 3px; font-family: var(--dtr-mono); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtr-lrepo-host { color: var(--dtr-text-3); font-size: 10.5px; flex: none; }
+.dtr-lrepo-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.dtr-lrepo-subject { font-size: 11px; color: var(--dtr-text-3); margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtr-lbadge { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  border: 1px solid var(--dtr-line); color: var(--dtr-text-2); background: color-mix(in srgb, var(--dtr-surface) 70%, transparent); white-space: nowrap; }
+.dtr-lbadge.clean { color: var(--dtr-ok-ink); border-color: color-mix(in srgb, var(--dtr-ok) 26%, var(--dtr-line)); }
+.dtr-lbadge.dirty { color: var(--dtr-warn-ink); border-color: color-mix(in srgb, var(--dtr-warn) 36%, var(--dtr-line)); background: color-mix(in srgb, var(--dtr-warn) 8%, transparent); }
+.dtr-lbadge.ahead { color: color-mix(in srgb, var(--dtr-accent) 60%, var(--dtr-text)); border-color: var(--dtr-accent-line); background: var(--dtr-accent-soft); }
+.dtr-lbadge.muted { color: var(--dtr-text-2); }
+.dtr-ldetail { padding: 20px 22px 22px; }
+.dtr-ldetail-head { margin-bottom: 8px; }
+.dtr-ldetail-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dtr-ldetail-name { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.dtr-ldetail-path { margin-top: 3px; font-family: var(--dtr-mono); font-size: 10.5px; color: var(--dtr-text-3); overflow-wrap: anywhere; }
+.dtr-ldetail-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
+.dtr-ldetail-slug { font-family: var(--dtr-mono); font-size: 11px; color: var(--dtr-text-3); margin-left: 3px; }
+.dtr-ldetail-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.dtr-ldetail-remote-hint { font-size: 11px; color: var(--dtr-text-3); }
+.dtr-lsec { border-top: 1px solid var(--dtr-line-soft); margin-top: 16px; padding-top: 13px; }
+.dtr-lsec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.dtr-lsec-head h4 { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--dtr-text-3); }
+.dtr-lsec-count { font-size: 11px; color: var(--dtr-text-3); font-variant-numeric: tabular-nums; }
+.dtr-lzero { margin: 0; font-size: 12px; color: var(--dtr-text-3); }
+.dtr-filelist, .dtr-commits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dtr-file { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 12px; min-width: 0; }
+.dtr-file:hover { background: var(--dtr-hover); }
+.dtr-codechip { flex: none; font-family: var(--dtr-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 5px; border-radius: 5px;
+  border: 1px solid var(--dtr-line); color: var(--dtr-text-2); min-width: 34px; text-align: center; }
+.dtr-codechip.mod { color: var(--dtr-warn-ink); border-color: color-mix(in srgb, var(--dtr-warn) 32%, var(--dtr-line)); }
+.dtr-codechip.new { color: var(--dtr-ok-ink); border-color: color-mix(in srgb, var(--dtr-ok) 30%, var(--dtr-line)); }
+.dtr-codechip.del { color: var(--dtr-err-ink); border-color: color-mix(in srgb, var(--dtr-err) 30%, var(--dtr-line)); }
+.dtr-codechip.ren { color: color-mix(in srgb, var(--dtr-accent) 60%, var(--dtr-text)); border-color: var(--dtr-accent-line); }
+.dtr-file-name { flex: 1 1 auto; min-width: 0; font-family: var(--dtr-mono); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtr-filediff { flex: none; font-family: var(--dtr-mono); font-size: 10.5px; display: inline-flex; gap: 5px; }
+.dtr-filediff .plus { color: var(--dtr-ok-ink); }
+.dtr-filediff .minus { color: var(--dtr-err-ink); }
+.dtr-commits li { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 12px; }
+.dtr-commits li:hover { background: var(--dtr-hover); }
+.dtr-commits code { flex: none; font-family: var(--dtr-mono); font-size: 10.5px; color: var(--dtr-accent); background: var(--dtr-accent-soft);
   padding: 1px 5px; border-radius: 5px; }
-.dph-commit-subject { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dph-commit-meta { flex: none; font-size: 10.5px; color: var(--dph-text-3); }
-.dph-branch-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.dph-branchchip { font-family: var(--dph-mono); font-size: 10.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--dph-line);
-  color: var(--dph-text-2); background: color-mix(in srgb, var(--dph-surface) 70%, transparent); }
-.dph-branchchip.current { color: var(--dph-text); border-color: var(--dph-accent-line); background: var(--dph-accent-soft); font-weight: 600; }
-.dph-remoteurl { display: inline-block; font-family: var(--dph-mono); font-size: 11px; color: var(--dph-text-2); overflow-wrap: anywhere; }
-.dph-lnote { margin: 2px 2px 0; font-size: 11px; color: var(--dph-text-3); }
+.dtr-commit-subject { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtr-commit-meta { flex: none; font-size: 10.5px; color: var(--dtr-text-3); }
+.dtr-branch-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.dtr-branchchip { font-family: var(--dtr-mono); font-size: 10.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--dtr-line);
+  color: var(--dtr-text-2); background: color-mix(in srgb, var(--dtr-surface) 70%, transparent); }
+.dtr-branchchip.current { color: var(--dtr-text); border-color: var(--dtr-accent-line); background: var(--dtr-accent-soft); font-weight: 600; }
+.dtr-remoteurl { display: inline-block; font-family: var(--dtr-mono); font-size: 11px; color: var(--dtr-text-2); overflow-wrap: anywhere; }
+.dtr-lnote { margin: 2px 2px 0; font-size: 11px; color: var(--dtr-text-3); }
 
 @media (max-width: 1040px) {
-  .dph-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dph-lgrid { grid-template-columns: 1fr; }
+  .dtr-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dtr-lgrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .dph-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dph-shell { padding: 18px 14px 40px; }
-  .dph-modebar { width: 100%; }
-  .dph-modebtn { flex: 1 1 0; }
+  .dtr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dtr-shell { padding: 18px 14px 40px; }
+  .dtr-modebar { width: 100%; }
+  .dtr-modebtn { flex: 1 1 0; }
 }
 
 /* CI checks, submitted reviews, inline review comments */
-.dph-checks, .dph-reviews, .dph-inline-reviews { margin-top: 18px; }
-.dph-checks h3, .dph-reviews h3, .dph-inline-reviews h3 { font-size: 14px; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
-.dph-check-list, .dph-review-list, .dph-review-comments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.dph-check { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dph-border); border-radius: 8px; font-size: 12px; }
-.dph-check-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dph-text-3); }
-.dph-check-dot.success { background: #2da44e; }
-.dph-check-dot.failure { background: #cf222e; }
-.dph-check-dot.pending { background: #d29922; }
-.dph-check-name { font-weight: 600; }
-.dph-check-state { color: var(--dph-text-3); }
-.dph-check-state.failure { color: #cf222e; }
-.dph-check-state.success { color: #2da44e; }
-.dph-check a, .dph-review-comment a { margin-left: auto; font-size: 12px; }
-.dph-review { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dph-border); border-radius: 8px; font-size: 12px; flex-wrap: wrap; }
-.dph-review-body { color: var(--dph-text-2); white-space: pre-wrap; }
-.dph-review-comment { border: 1px solid var(--dph-border); border-radius: 8px; padding: 8px 10px; }
-.dph-inline-path { font-family: var(--dph-mono, ui-monospace, monospace); font-size: 11px; }
-.dph-review-comment .dph-comment-body { margin-top: 4px; white-space: pre-wrap; font-size: 12px; }
-.dph-inline-form { margin-top: 10px; padding: 10px; border: 1px dashed var(--dph-border); border-radius: 8px; }
+.dtr-checks, .dtr-reviews, .dtr-inline-reviews { margin-top: 18px; }
+.dtr-checks h3, .dtr-reviews h3, .dtr-inline-reviews h3 { font-size: 14px; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+.dtr-check-list, .dtr-review-list, .dtr-review-comments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dtr-check { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dtr-border); border-radius: 8px; font-size: 12px; }
+.dtr-check-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dtr-text-3); }
+.dtr-check-dot.success { background: #2da44e; }
+.dtr-check-dot.failure { background: #cf222e; }
+.dtr-check-dot.pending { background: #d29922; }
+.dtr-check-name { font-weight: 600; }
+.dtr-check-state { color: var(--dtr-text-3); }
+.dtr-check-state.failure { color: #cf222e; }
+.dtr-check-state.success { color: #2da44e; }
+.dtr-check a, .dtr-review-comment a { margin-left: auto; font-size: 12px; }
+.dtr-review { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dtr-border); border-radius: 8px; font-size: 12px; flex-wrap: wrap; }
+.dtr-review-body { color: var(--dtr-text-2); white-space: pre-wrap; }
+.dtr-review-comment { border: 1px solid var(--dtr-border); border-radius: 8px; padding: 8px 10px; }
+.dtr-inline-path { font-family: var(--dtr-mono, ui-monospace, monospace); font-size: 11px; }
+.dtr-review-comment .dtr-comment-body { margin-top: 4px; white-space: pre-wrap; font-size: 12px; }
+.dtr-inline-form { margin-top: 10px; padding: 10px; border: 1px dashed var(--dtr-border); border-radius: 8px; }
 `
 
   function EntryIcon(props) {
@@ -1262,29 +1262,29 @@
     else if (name === 'review') kids = [h('circle', { key: 1, cx: 12, cy: 12, r: 8.2 }), h('path', { key: 2, d: 'M8.2 12.3l2.6 2.6 5-5.2' })]
     else if (name === 'merge') kids = [h('circle', { key: 1, cx: 6.5, cy: 6, r: 2.2 }), h('circle', { key: 2, cx: 6.5, cy: 18, r: 2.2 }), h('circle', { key: 3, cx: 17.5, cy: 18, r: 2.2 }), h('path', { key: 4, d: 'M6.5 8.2v7.6M17.5 15.8V9.5a3.5 3.5 0 0 0-3.5-3.5h-4' }), h('path', { key: 5, d: 'M12 3.5L9.5 6 12 8.5' })]
     else if (name === 'check') kids = [h('path', { key: 1, d: 'M4.5 12.5l4.6 4.6L19.5 6.6' })]
-    return h('svg', { className: 'dph-glyph', viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' }, kids)
+    return h('svg', { className: 'dtr-glyph', viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' }, kids)
   }
 
   /** Empty / loading placeholder. Loading gets a spinner; empty gets a quiet icon. */
   function Empty(props) {
-    if (props.loading) return h('div', { className: 'dph-empty dph-loading', role: 'status' }, h('span', { className: 'dph-spinner', 'aria-hidden': 'true' }), h('span', { className: 'dph-empty-text' }, props.children))
-    return h('div', { className: 'dph-empty' },
-      h('span', { className: 'dph-empty-icon', 'aria-hidden': 'true' }, h(Glyph, { name: props.icon || 'inbox', size: 20 })),
-      h('span', { className: 'dph-empty-text' }, props.children))
+    if (props.loading) return h('div', { className: 'dtr-empty dtr-loading', role: 'status' }, h('span', { className: 'dtr-spinner', 'aria-hidden': 'true' }), h('span', { className: 'dtr-empty-text' }, props.children))
+    return h('div', { className: 'dtr-empty' },
+      h('span', { className: 'dtr-empty-icon', 'aria-hidden': 'true' }, h(Glyph, { name: props.icon || 'inbox', size: 20 })),
+      h('span', { className: 'dtr-empty-text' }, props.children))
   }
 
   /** State label with a quiet status dot, tone-driven by the state value. */
   function StateMark(props) {
-    return h('span', { className: 'dph-state s-' + String(props.state || 'idle').toLowerCase() }, h('span', { className: 'dph-state-dot', 'aria-hidden': 'true' }), props.children)
+    return h('span', { className: 'dtr-state s-' + String(props.state || 'idle').toLowerCase() }, h('span', { className: 'dtr-state-dot', 'aria-hidden': 'true' }), props.children)
   }
 
   function Badge(props) {
-    return h('span', { className: 'dph-badge ' + (props.tone || '') }, props.children)
+    return h('span', { className: 'dtr-badge ' + (props.tone || '') }, props.children)
   }
 
   function ErrorBanner(props) {
     if (!props.error) return null
-    return h('div', { className: 'dph-error', role: 'alert' }, String(props.error.message || props.error))
+    return h('div', { className: 'dtr-error', role: 'alert' }, String(props.error.message || props.error))
   }
 
   function PlatformBadge(props) {
@@ -1293,9 +1293,9 @@
 
   /** A tiny segmented filter: [{value,label,active}], onChange(value). */
   function Segmented(props) {
-    return h('div', { className: 'dph-tabs', role: 'tablist' },
+    return h('div', { className: 'dtr-tabs', role: 'tablist' },
       props.options.map(function (opt) {
-        return h('button', { key: opt.value, type: 'button', role: 'tab', 'aria-selected': opt.active, disabled: props.busy, className: 'dph-tab' + (opt.active ? ' active' : ''), onClick: function () { props.onChange(opt.value) } }, opt.label)
+        return h('button', { key: opt.value, type: 'button', role: 'tab', 'aria-selected': opt.active, disabled: props.busy, className: 'dtr-tab' + (opt.active ? ' active' : ''), onClick: function () { props.onChange(opt.value) } }, opt.label)
       }))
   }
 
@@ -1310,10 +1310,10 @@
     var pg = props.page || { number: 1, nextPage: null }
     var num = pg.number || 1
     if (num <= 1 && !pg.nextPage) return null
-    return h('div', { className: 'dph-pager' },
-      h('button', { type: 'button', className: 'dph-btn', disabled: props.busy || num <= 1, onClick: function () { props.onPage(num - 1) } }, '← ' + t('page.prev')),
-      h('span', { className: 'dph-pageinfo' }, pageLabel(num) + (pg.total !== null && pg.total !== undefined ? ' · ' + pg.total : '')),
-      h('button', { type: 'button', className: 'dph-btn', disabled: props.busy || !pg.nextPage, onClick: function () { props.onPage(num + 1) } }, t('page.next') + ' →'))
+    return h('div', { className: 'dtr-pager' },
+      h('button', { type: 'button', className: 'dtr-btn', disabled: props.busy || num <= 1, onClick: function () { props.onPage(num - 1) } }, '← ' + t('page.prev')),
+      h('span', { className: 'dtr-pageinfo' }, pageLabel(num) + (pg.total !== null && pg.total !== undefined ? ' · ' + pg.total : '')),
+      h('button', { type: 'button', className: 'dtr-btn', disabled: props.busy || !pg.nextPage, onClick: function () { props.onPage(num + 1) } }, t('page.next') + ' →'))
   }
 
   /** Conversation comments for an issue or a pull request, with load-more paging. */
@@ -1345,21 +1345,21 @@
     React.useEffect(function () { setData(null); load(1, false) }, [load, props.reloadToken])
 
     if (props.caps && !hasCap(props.caps, props.kind === 'pull' ? 'pulls' : 'issues', 'comments')) return null
-    return h('div', { className: 'dph-comments' },
+    return h('div', { className: 'dtr-comments' },
       h('h3', { style: { fontSize: '13px', margin: '14px 0 8px' } }, h(Glyph, { name: 'comment', size: 14 }), ' ', t('comments') + (typeof props.count === 'number' ? ' (' + props.count + ')' : '')),
       h(ErrorBanner, { error: error }),
       data && data.items.length === 0 ? h(Empty, { icon: 'comment' }, t('comments.empty')) : null,
       data ? data.items.map(function (c) {
-        return h('div', { key: c.id, className: 'dph-comment' },
-          h('div', { className: 'dph-kv' },
+        return h('div', { key: c.id, className: 'dtr-comment' },
+          h('div', { className: 'dtr-kv' },
             c.author ? h('span', { style: { fontWeight: 600 } }, c.author.login) : null,
             c.createdAt ? h('span', null, shortTime(c.createdAt)) : null,
             c.path ? h('span', null, c.path) : null,
             c.webUrl ? h('a', { href: c.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 13 })) : null),
-          h('div', { className: 'dph-prose' }, c.body))
+          h('div', { className: 'dtr-prose' }, c.body))
       }) : null,
-      data && data.page.nextPage ? h('div', { className: 'dph-row-actions' },
-        h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { load(data.page.nextPage, true) } }, t('comments.more'))) : null)
+      data && data.page.nextPage ? h('div', { className: 'dtr-row-actions' },
+        h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { load(data.page.nextPage, true) } }, t('comments.more'))) : null)
   }
 
   /** Issues tab: paged list, search, create, detail, edit, comments. */
@@ -1511,72 +1511,72 @@
 
     if (selected !== null) {
       var issue = detail || list && list.items.find(function (i) { return i.number === selected }) || null
-      return h('div', { className: 'dph-detail dph-issue-detail' },
-        h('div', { className: 'dph-detail-head' },
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setSelected(null); setDetail(null); setEditing(false); setError(null) } }, h(Glyph, { name: 'back' }), t('issues.detail')),
+      return h('div', { className: 'dtr-detail dtr-issue-detail' },
+        h('div', { className: 'dtr-detail-head' },
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setSelected(null); setDetail(null); setEditing(false); setError(null) } }, h(Glyph, { name: 'back' }), t('issues.detail')),
           issue ? h(PlatformBadge, { platform: platform }) : null,
           issue ? h(StateMark, { state: issue.state }, t('issues.state.' + issue.state) || issue.state) : null),
         h(ErrorBanner, { error: error }),
-        issue ? h('div', { className: 'dph-detail-title' }, '#' + issue.number + ' ' + issue.title) : h(Empty, { loading: true }, t('loading')),
-        issue ? h('div', { className: 'dph-kv' },
+        issue ? h('div', { className: 'dtr-detail-title' }, '#' + issue.number + ' ' + issue.title) : h(Empty, { loading: true }, t('loading')),
+        issue ? h('div', { className: 'dtr-kv' },
           issue.author ? h('span', null, issue.author.login) : null,
           issue.createdAt ? h('span', null, shortTime(issue.createdAt)) : null,
           issue.milestone ? h('span', null, t('issues.milestone.label') + ' ' + issue.milestone.title) : null,
           typeof issue.commentCount === 'number' ? h('span', null, t('comments') + ': ' + issue.commentCount) : null,
-          (issue.labels || []).map(function (l, i) { return h('span', { key: i, className: 'dph-chip' }, l.name) }),
+          (issue.labels || []).map(function (l, i) { return h('span', { key: i, className: 'dtr-chip' }, l.name) }),
           issue.webUrl ? h('a', { href: issue.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null) : null,
-        issue && issue.body ? h('div', { className: 'dph-prose' }, issue.body) : null,
-        props.writeEnabled && issue && !editing ? h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn', onClick: startEdit, disabled: busy }, t('edit'))) : null,
-        editing ? h('div', { className: 'dph-form' },
+        issue && issue.body ? h('div', { className: 'dtr-prose' }, issue.body) : null,
+        props.writeEnabled && issue && !editing ? h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn', onClick: startEdit, disabled: busy }, t('edit'))) : null,
+        editing ? h('div', { className: 'dtr-form' },
           h('h3', { style: { margin: '0 0 8px', fontSize: '13px' } }, t('issues.edit')),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dph-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.body')), h('textarea', { className: 'dph-textarea', value: editDraft.body, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.state.open') + ' / ' + t('issues.state.closed')), h('select', { className: 'dph-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dtr-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.body')), h('textarea', { className: 'dtr-textarea', value: editDraft.body, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.state.open') + ' / ' + t('issues.state.closed')), h('select', { className: 'dtr-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
             h('option', { value: 'open' }, t('issues.state.open')), issue && issue.rawState === 'progressing' ? h('option', { value: 'progressing' }, t('issues.state.progressing')) : null, h('option', { value: 'closed' }, t('issues.state.closed')))),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.labels')), h('input', { className: 'dph-input', value: editDraft.labels, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { labels: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.assignee')), h('input', { className: 'dph-input', value: editDraft.assignee, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { assignee: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.milestone')), h('input', { className: 'dph-input', value: editDraft.milestone, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { milestone: fieldValue(e) }) }) } })),
-          h('div', { className: 'dph-row-actions' },
-            h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitEdit }, t('save')),
-            h('button', { type: 'button', className: 'dph-btn', onClick: function () { setEditing(false) } }, t('cancel')))) : null,
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.labels')), h('input', { className: 'dtr-input', value: editDraft.labels, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { labels: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.assignee')), h('input', { className: 'dtr-input', value: editDraft.assignee, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { assignee: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.milestone')), h('input', { className: 'dtr-input', value: editDraft.milestone, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { milestone: fieldValue(e) }) }) } })),
+          h('div', { className: 'dtr-row-actions' },
+            h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: submitEdit }, t('save')),
+            h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setEditing(false) } }, t('cancel')))) : null,
         h(Comments, { platform: platform, project: path, kind: 'issue', number: selected, caps: caps, count: issue ? issue.commentCount : null, reloadToken: reloadToken }),
-        props.writeEnabled ? h('div', { className: 'dph-comment-box' },
-          h('div', { className: 'dph-field' }, h('label', null, t('issues.comment')), h('textarea', { className: 'dph-textarea', placeholder: t('issues.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
-          h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn primary', disabled: busy || !comment.trim(), onClick: submitComment }, t('issues.comment.send')))) : h('div', { className: 'dph-note' }, t('write.disabled')))
+        props.writeEnabled ? h('div', { className: 'dtr-comment-box' },
+          h('div', { className: 'dtr-field' }, h('label', null, t('issues.comment')), h('textarea', { className: 'dtr-textarea', placeholder: t('issues.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
+          h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy || !comment.trim(), onClick: submitComment }, t('issues.comment.send')))) : h('div', { className: 'dtr-note' }, t('write.disabled')))
     }
 
     return h('div', null,
-      h('div', { className: 'dph-toolbar' },
+      h('div', { className: 'dtr-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('issues.open'), active: state === 'open' }, { value: 'all', label: t('issues.all'), active: state === 'all' }], onChange: function (v) { setState(v); setPage(1) } }),
-        h('input', { className: 'dph-input', style: { maxWidth: '240px' }, placeholder: t('issues.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, onKeyDown: function (e) { if (e.key === 'Enter') { setQuery(search.trim()); setPage(1) } } }),
-        h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { setQuery(search.trim()); setPage(1) } }, h(Glyph, { name: 'search' }), t('search')),
+        h('input', { className: 'dtr-input', style: { maxWidth: '240px' }, placeholder: t('issues.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, onKeyDown: function (e) { if (e.key === 'Enter') { setQuery(search.trim()); setPage(1) } } }),
+        h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { setQuery(search.trim()); setPage(1) } }, h(Glyph, { name: 'search' }), t('search')),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
-        props.writeEnabled ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('issues.new')) : null),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled ? h('button', { type: 'button', className: 'dtr-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('issues.new')) : null),
       h(ErrorBanner, { error: error }),
-      showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dph-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.body')), h('textarea', { className: 'dph-textarea', value: draft.body, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.labels')), h('input', { className: 'dph-input', value: draft.labels, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { labels: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.assignee')), h('input', { className: 'dph-input', value: draft.assignee, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { assignee: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('issues.milestone')), h('input', { className: 'dph-input', value: draft.milestone, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { milestone: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitCreate }, t('issues.create')),
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setShowForm(false) } }, t('issues.cancel')))) : null,
+      showForm && props.writeEnabled ? h('div', { className: 'dtr-form' },
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.title') + ' *'), h('input', { className: 'dtr-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.body')), h('textarea', { className: 'dtr-textarea', value: draft.body, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.labels')), h('input', { className: 'dtr-input', value: draft.labels, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { labels: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.assignee')), h('input', { className: 'dtr-input', value: draft.assignee, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { assignee: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('issues.milestone')), h('input', { className: 'dtr-input', value: draft.milestone, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { milestone: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: submitCreate }, t('issues.create')),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setShowForm(false) } }, t('issues.cancel')))) : null,
       list && list.items.length === 0 ? h(Empty, { icon: 'issue' }, t('issues.empty')) : null,
-      list ? h('div', { className: 'dph-list' }, list.items.map(function (item) {
-        return h('button', { key: item.id, type: 'button', className: 'dph-row', onClick: function () { openIssue(item) } },
+      list ? h('div', { className: 'dtr-list' }, list.items.map(function (item) {
+        return h('button', { key: item.id, type: 'button', className: 'dtr-row', onClick: function () { openIssue(item) } },
           h('span', { className: 'num' }, '#' + item.number),
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title),
             h('div', { className: 'meta' },
               h(StateMark, { state: item.state }, stateLabel(item.state)),
-              item.author ? h('span', { className: 'dph-author' }, item.author.login) : null,
-              item.milestone ? h('span', { className: 'dph-milestone' }, h(Glyph, { name: 'milestone', size: 12 }), item.milestone.title) : null,
-              typeof item.commentCount === 'number' ? h('span', { className: 'dph-count' }, h(Glyph, { name: 'comment', size: 12 }), item.commentCount) : null,
-              item.labels.length ? h('span', { className: 'dph-tags' }, item.labels.map(function (l, i) { return h('span', { key: i, className: 'dph-tag' }, l.name) })) : null,
-              h('span', { className: 'dph-time' }, shortTime(item.updatedAt)))))
+              item.author ? h('span', { className: 'dtr-author' }, item.author.login) : null,
+              item.milestone ? h('span', { className: 'dtr-milestone' }, h(Glyph, { name: 'milestone', size: 12 }), item.milestone.title) : null,
+              typeof item.commentCount === 'number' ? h('span', { className: 'dtr-count' }, h(Glyph, { name: 'comment', size: 12 }), item.commentCount) : null,
+              item.labels.length ? h('span', { className: 'dtr-tags' }, item.labels.map(function (l, i) { return h('span', { key: i, className: 'dtr-tag' }, l.name) })) : null,
+              h('span', { className: 'dtr-time' }, shortTime(item.updatedAt)))))
       })) : null,
       list ? h(Pager, { page: { number: page, nextPage: list.page && list.page.nextPage, total: list.page && list.page.total }, onPage: setPage, busy: busy }) : null)
   }
@@ -1655,47 +1655,47 @@
     }
 
     return h('div', null,
-      h('div', { className: 'dph-toolbar' },
+      h('div', { className: 'dtr-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('milestones.open'), active: state === 'open' }, { value: 'all', label: t('milestones.all'), active: state === 'all' }], onChange: setState }),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
-        props.writeEnabled ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('milestones.new')) : null),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled ? h('button', { type: 'button', className: 'dtr-btn primary', onClick: function () { setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('milestones.new')) : null),
       h(ErrorBanner, { error: error }),
-      showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dph-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dph-input', type: 'date', value: draft.due, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dph-textarea', value: draft.description, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: create }, t('milestones.create')),
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
-      editingId !== null && props.writeEnabled ? h('div', { className: 'dph-form' },
+      showForm && props.writeEnabled ? h('div', { className: 'dtr-form' },
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dtr-input', value: draft.title, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dtr-input', type: 'date', value: draft.due, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dtr-textarea', value: draft.description, onChange: function (e) { setDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: create }, t('milestones.create')),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
+      editingId !== null && props.writeEnabled ? h('div', { className: 'dtr-form' },
         h('h3', { style: { margin: '0 0 8px', fontSize: '13px' } }, t('milestones.edit')),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dph-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dph-input', type: 'date', value: editDraft.due, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dph-textarea', value: editDraft.description, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('milestones.state')), h('select', { className: 'dph-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.title') + ' *'), h('input', { className: 'dtr-input', value: editDraft.title, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.due') + (platform === 'gitee' ? ' *' : '')), h('input', { className: 'dtr-input', type: 'date', value: editDraft.due, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { due: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.description')), h('textarea', { className: 'dtr-textarea', value: editDraft.description, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { description: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('milestones.state')), h('select', { className: 'dtr-select', value: editDraft.state, onChange: function (e) { setEditDraft(function (prev) { return Object.assign({}, prev, { state: fieldValue(e) }) }) } },
           h('option', { value: 'open' }, t('milestones.open')), h('option', { value: 'closed' }, t('issues.closed')))),
-        h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: saveEdit }, t('save')),
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setEditingId(null) } }, t('cancel')))) : null,
+        h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: saveEdit }, t('save')),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setEditingId(null) } }, t('cancel')))) : null,
       list && list.length === 0 ? h(Empty, { icon: 'milestone' }, t('milestones.empty')) : null,
-      list ? h('div', { className: 'dph-list dph-ms-list' }, list.map(function (ms) {
+      list ? h('div', { className: 'dtr-list dtr-ms-list' }, list.map(function (ms) {
         var total = (ms.openIssues || 0) + (ms.closedIssues || 0)
         var pct = total > 0 ? Math.round((ms.closedIssues / total) * 100) : 0
-        return h('div', { key: ms.id, className: 'dph-card dph-ms-card' },
-          h('div', { className: 'dph-ms-body' },
-            h('div', { className: 'dph-ms-head' },
-              h('div', { className: 'dph-ms-icon', 'aria-hidden': 'true' }, h(Glyph, { name: 'milestone', size: 16 })),
-              h('div', { className: 'dph-ms-title' }, ms.title),
+        return h('div', { key: ms.id, className: 'dtr-card dtr-ms-card' },
+          h('div', { className: 'dtr-ms-body' },
+            h('div', { className: 'dtr-ms-head' },
+              h('div', { className: 'dtr-ms-icon', 'aria-hidden': 'true' }, h(Glyph, { name: 'milestone', size: 16 })),
+              h('div', { className: 'dtr-ms-title' }, ms.title),
               h(StateMark, { state: ms.state }, t('issues.state.' + ms.state) || ms.state)),
-            ms.description ? h('div', { className: 'dph-ms-desc' }, ms.description) : null,
-            h('div', { className: 'dph-kv dph-ms-meta' },
-              ms.dueOn ? h('span', { className: 'dph-due' }, h(Glyph, { name: 'milestone', size: 12 }), t('milestones.due.short') + ' ' + shortTime(ms.dueOn)) : null,
-              h('span', { className: 'dph-progress-label' }, t('milestones.progress') + ' ' + (ms.closedIssues || 0) + '/' + total + ' · ' + pct + '%')),
-            h('div', { className: 'dph-bar', role: 'progressbar', 'aria-valuenow': pct }, h('span', { style: { width: pct + '%' } }))),
-          props.writeEnabled ? h('div', { className: 'dph-row-actions', style: { margin: 0 } },
-            h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { startEdit(ms) } }, t('edit')),
-            h('button', { type: 'button', className: 'dph-btn danger', disabled: busy, onClick: function () { remove(ms) } }, t('milestones.delete'))) : null)
+            ms.description ? h('div', { className: 'dtr-ms-desc' }, ms.description) : null,
+            h('div', { className: 'dtr-kv dtr-ms-meta' },
+              ms.dueOn ? h('span', { className: 'dtr-due' }, h(Glyph, { name: 'milestone', size: 12 }), t('milestones.due.short') + ' ' + shortTime(ms.dueOn)) : null,
+              h('span', { className: 'dtr-progress-label' }, t('milestones.progress') + ' ' + (ms.closedIssues || 0) + '/' + total + ' · ' + pct + '%')),
+            h('div', { className: 'dtr-bar', role: 'progressbar', 'aria-valuenow': pct }, h('span', { style: { width: pct + '%' } }))),
+          props.writeEnabled ? h('div', { className: 'dtr-row-actions', style: { margin: 0 } },
+            h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { startEdit(ms) } }, t('edit')),
+            h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { remove(ms) } }, t('milestones.delete'))) : null)
       })) : null)
   }
 
@@ -1893,133 +1893,133 @@
       var canReopen = props.writeEnabled && !!pull && pull.state === 'closed' && hasCap(caps, 'pulls', 'reopen')
       var canComment = props.writeEnabled && hasCap(caps, 'pulls', 'comment')
       var verdicts = platform === 'gitee' ? [['force', t('pulls.review.force')]] : [['approve', t('pulls.review.approve')], ['request_changes', t('pulls.review.request_changes')], ['comment', t('pulls.review.comment')]]
-      return h('div', { className: 'dph-detail dph-pull-detail' },
-        h('div', { className: 'dph-detail-head' },
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setSelected(null); setDetail(null); setDiff(null); setError(null); setNotice(null) } }, h(Glyph, { name: 'back' }), t('pulls.detail')),
+      return h('div', { className: 'dtr-detail dtr-pull-detail' },
+        h('div', { className: 'dtr-detail-head' },
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setSelected(null); setDetail(null); setDiff(null); setError(null); setNotice(null) } }, h(Glyph, { name: 'back' }), t('pulls.detail')),
           h(PlatformBadge, { platform: platform }),
           pull ? h(StateMark, { state: pull.state }, t('pulls.' + (pull.state === 'open' ? 'open' : pull.state === 'closed' ? 'closed' : 'merged')) || pull.state) : null,
           pull && pull.isDraft ? h(Badge, null, t('pulls.draft')) : null),
         h(ErrorBanner, { error: error }),
-        notice ? h('div', { className: 'dph-note' }, notice) : null,
-        pull ? h('div', { className: 'dph-detail-title' }, '#' + pull.number + ' ' + pull.title) : h(Empty, { loading: true }, t('loading')),
-        pull ? h('div', { className: 'dph-kv' },
+        notice ? h('div', { className: 'dtr-note' }, notice) : null,
+        pull ? h('div', { className: 'dtr-detail-title' }, '#' + pull.number + ' ' + pull.title) : h(Empty, { loading: true }, t('loading')),
+        pull ? h('div', { className: 'dtr-kv' },
           pull.author ? h('span', null, pull.author.login) : null,
-          h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 13 }), pull.head.ref + ' → ' + pull.base.ref),
+          h('span', { className: 'dtr-branch' }, h(Glyph, { name: 'branch', size: 13 }), pull.head.ref + ' → ' + pull.base.ref),
           pull.createdAt ? h('span', null, shortTime(pull.createdAt)) : null,
           pull.webUrl ? h('a', { href: pull.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null) : null,
-        pull && pull.body ? h('div', { className: 'dph-prose' }, pull.body) : null,
-        props.writeEnabled && pull && (canClose || canReopen) ? h('div', { className: 'dph-row-actions' },
-          canClose ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
-          canReopen ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
-        !props.writeEnabled && pull ? h('div', { className: 'dph-note' }, t('write.disabled')) : null,
-        hasCap(caps, 'pulls', 'checks') ? h('div', { className: 'dph-checks' },
+        pull && pull.body ? h('div', { className: 'dtr-prose' }, pull.body) : null,
+        props.writeEnabled && pull && (canClose || canReopen) ? h('div', { className: 'dtr-row-actions' },
+          canClose ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
+          canReopen ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
+        !props.writeEnabled && pull ? h('div', { className: 'dtr-note' }, t('write.disabled')) : null,
+        hasCap(caps, 'pulls', 'checks') ? h('div', { className: 'dtr-checks' },
           h('h3', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.checks'),
-            checks && checks.state ? h('span', { className: 'dph-badge ' + (checks.state === 'success' ? 'ok' : checks.state === 'failure' ? 'bad' : 'muted') }, t('pulls.checks.state.' + checks.state) || checks.state) : null,
-            h('button', { type: 'button', className: 'dph-btn', style: { marginLeft: 'auto' }, onClick: function () { if (selected !== null) openPull({ number: selected }) } }, h(Glyph, { name: 'refresh', size: 12 }), t('pulls.checks.refresh'))),
-          checks && checks.error ? h('div', { className: 'dph-note' }, String(checks.error)) : null,
+            checks && checks.state ? h('span', { className: 'dtr-badge ' + (checks.state === 'success' ? 'ok' : checks.state === 'failure' ? 'bad' : 'muted') }, t('pulls.checks.state.' + checks.state) || checks.state) : null,
+            h('button', { type: 'button', className: 'dtr-btn', style: { marginLeft: 'auto' }, onClick: function () { if (selected !== null) openPull({ number: selected }) } }, h(Glyph, { name: 'refresh', size: 12 }), t('pulls.checks.refresh'))),
+          checks && checks.error ? h('div', { className: 'dtr-note' }, String(checks.error)) : null,
           !checks ? h(Empty, { loading: true }, t('loading')) : checks.checks.length === 0 ? h(Empty, { icon: 'review' }, t('pulls.checks.none')) :
-          h('ul', { className: 'dph-check-list' }, checks.checks.map(function (c, i) {
+          h('ul', { className: 'dtr-check-list' }, checks.checks.map(function (c, i) {
             var tone = c.status !== 'completed' || c.conclusion === 'pending' ? 'pending' : c.conclusion === 'success' || c.conclusion === 'neutral' || c.conclusion === 'skipped' ? 'success' : 'failure'
-            return h('li', { key: (c.id || c.name || 'check') + '-' + i, className: 'dph-check' },
-              h('span', { className: 'dph-check-dot ' + tone }),
-              h('span', { className: 'dph-check-name' }, c.name || t('pulls.checks')),
-              h('span', { className: 'dph-check-state ' + tone }, c.conclusion || c.status || ''),
+            return h('li', { key: (c.id || c.name || 'check') + '-' + i, className: 'dtr-check' },
+              h('span', { className: 'dtr-check-dot ' + tone }),
+              h('span', { className: 'dtr-check-name' }, c.name || t('pulls.checks')),
+              h('span', { className: 'dtr-check-state ' + tone }, c.conclusion || c.status || ''),
               c.url ? h('a', { href: c.url, target: '_blank', rel: 'noreferrer' }, t('pulls.checks.open') + ' ↗') : null)
           })),
-          checks && checks.sha ? h('div', { className: 'dph-note', style: { marginTop: '6px' } }, t('pulls.checks.sha') + ' ' + String(checks.sha).slice(0, 12)) : null) : null,
-        hasCap(caps, 'pulls', 'reviews') ? h('div', { className: 'dph-reviews' },
+          checks && checks.sha ? h('div', { className: 'dtr-note', style: { marginTop: '6px' } }, t('pulls.checks.sha') + ' ' + String(checks.sha).slice(0, 12)) : null) : null,
+        hasCap(caps, 'pulls', 'reviews') ? h('div', { className: 'dtr-reviews' },
           h('h3', null, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.reviews')),
-          !reviews ? null : reviews.error ? h('div', { className: 'dph-note' }, String(reviews.error)) : reviews.items.length === 0 ? h('p', { className: 'dph-lzero' }, t('pulls.reviews.none')) :
-          h('ul', { className: 'dph-review-list' }, reviews.items.map(function (r) {
-            return h('li', { key: r.id, className: 'dph-review' },
-              h('span', { className: 'dph-badge ' + (r.state === 'APPROVED' || r.state === 'approved' ? 'ok' : r.state === 'CHANGES_REQUESTED' || r.state === 'changes_requested' ? 'bad' : 'muted') }, r.state || '?'),
-              r.author ? h('span', { className: 'dph-review-author' }, r.author.login) : null,
-              r.body ? h('span', { className: 'dph-review-body' }, String(r.body).slice(0, 300)) : null,
-              r.submittedAt ? h('span', { className: 'dph-commit-meta' }, shortTime(r.submittedAt)) : null)
+          !reviews ? null : reviews.error ? h('div', { className: 'dtr-note' }, String(reviews.error)) : reviews.items.length === 0 ? h('p', { className: 'dtr-lzero' }, t('pulls.reviews.none')) :
+          h('ul', { className: 'dtr-review-list' }, reviews.items.map(function (r) {
+            return h('li', { key: r.id, className: 'dtr-review' },
+              h('span', { className: 'dtr-badge ' + (r.state === 'APPROVED' || r.state === 'approved' ? 'ok' : r.state === 'CHANGES_REQUESTED' || r.state === 'changes_requested' ? 'bad' : 'muted') }, r.state || '?'),
+              r.author ? h('span', { className: 'dtr-review-author' }, r.author.login) : null,
+              r.body ? h('span', { className: 'dtr-review-body' }, String(r.body).slice(0, 300)) : null,
+              r.submittedAt ? h('span', { className: 'dtr-commit-meta' }, shortTime(r.submittedAt)) : null)
           }))) : null,
         h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
         h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
-        diff && diff.error ? h('div', { className: 'dph-error', role: 'alert' }, String(diff.error)) : null,
-        diff && diff.truncated ? h('div', { className: 'dph-note' }, t('pulls.diff.truncated')) : null,
-        diff ? (diff.patch ? h('pre', { className: 'dph-pre' }, diff.patch) : diff.error ? null : h(Empty, { icon: 'pull' }, t('pulls.no.diff'))) : h(Empty, { loading: true }, t('loading')),
-        hasCap(caps, 'pulls', 'reviewComments') ? h('div', { className: 'dph-inline-reviews' },
+        diff && diff.error ? h('div', { className: 'dtr-error', role: 'alert' }, String(diff.error)) : null,
+        diff && diff.truncated ? h('div', { className: 'dtr-note' }, t('pulls.diff.truncated')) : null,
+        diff ? (diff.patch ? h('pre', { className: 'dtr-pre' }, diff.patch) : diff.error ? null : h(Empty, { icon: 'pull' }, t('pulls.no.diff'))) : h(Empty, { loading: true }, t('loading')),
+        hasCap(caps, 'pulls', 'reviewComments') ? h('div', { className: 'dtr-inline-reviews' },
           h('h3', null, h(Glyph, { name: 'comment', size: 14 }), ' ', t('pulls.reviewComments')),
-          reviewComments && reviewComments.error ? h('div', { className: 'dph-note' }, String(reviewComments.error)) : null,
+          reviewComments && reviewComments.error ? h('div', { className: 'dtr-note' }, String(reviewComments.error)) : null,
           !reviewComments ? h(Empty, { loading: true }, t('loading')) : reviewComments.items.length === 0 ? h(Empty, { icon: 'comment' }, t('pulls.reviewComments.none')) :
-          h('ul', { className: 'dph-review-comments' }, reviewComments.items.map(function (rc) {
-            return h('li', { key: rc.id, className: 'dph-review-comment' },
-              h('div', { className: 'dph-kv' },
+          h('ul', { className: 'dtr-review-comments' }, reviewComments.items.map(function (rc) {
+            return h('li', { key: rc.id, className: 'dtr-review-comment' },
+              h('div', { className: 'dtr-kv' },
                 rc.author ? h('span', { style: { fontWeight: 600 } }, rc.author.login) : null,
-                rc.path ? h('span', { className: 'dph-inline-path' }, rc.path + (rc.line ? ' : ' + rc.line : '')) : null,
-                rc.resolved === true ? h('span', { className: 'dph-badge ok' }, t('pulls.reviewComments.resolved')) : rc.resolved === false ? h('span', { className: 'dph-badge muted' }, t('pulls.reviewComments.unresolved')) : null,
+                rc.path ? h('span', { className: 'dtr-inline-path' }, rc.path + (rc.line ? ' : ' + rc.line : '')) : null,
+                rc.resolved === true ? h('span', { className: 'dtr-badge ok' }, t('pulls.reviewComments.resolved')) : rc.resolved === false ? h('span', { className: 'dtr-badge muted' }, t('pulls.reviewComments.unresolved')) : null,
                 rc.createdAt ? h('span', null, shortTime(rc.createdAt)) : null),
-              h('div', { className: 'dph-comment-body' }, String(rc.body || '').slice(0, 2000)))
+              h('div', { className: 'dtr-comment-body' }, String(rc.body || '').slice(0, 2000)))
           })),
-          props.writeEnabled && hasCap(caps, 'pulls', 'reviewComment') ? h('div', { className: 'dph-inline-form' },
-            h('div', { className: 'dph-note' }, platform === 'gitee' ? t('pulls.reviewComments.giteeHint') : t('pulls.reviewComments.githubHint')),
-            h('div', { className: 'dph-row-actions' },
-              h('input', { className: 'dph-input', placeholder: t('pulls.reviewComments.path.placeholder'), value: inlinePath, 'aria-label': t('pulls.reviewComments.path'), onChange: function (e) { setInlinePath(fieldValue(e)) }, style: { flex: '2' } }),
-              h('input', { className: 'dph-input', type: 'number', min: 1, placeholder: t('pulls.reviewComments.line.placeholder'), value: inlineLine, 'aria-label': t('pulls.reviewComments.line'), onChange: function (e) { setInlineLine(fieldValue(e)) }, style: { width: '130px' } })),
-            h('div', { className: 'dph-field', style: { marginTop: '8px' } }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.reviewComments.body'), value: inlineBody, onChange: function (e) { setInlineBody(fieldValue(e)) } })),
-            h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', disabled: busy || !inlineBody.trim() || !inlinePath.trim() || !inlineLine, onClick: submitInline }, t('pulls.reviewComments.add')))) : null) : null,
+          props.writeEnabled && hasCap(caps, 'pulls', 'reviewComment') ? h('div', { className: 'dtr-inline-form' },
+            h('div', { className: 'dtr-note' }, platform === 'gitee' ? t('pulls.reviewComments.giteeHint') : t('pulls.reviewComments.githubHint')),
+            h('div', { className: 'dtr-row-actions' },
+              h('input', { className: 'dtr-input', placeholder: t('pulls.reviewComments.path.placeholder'), value: inlinePath, 'aria-label': t('pulls.reviewComments.path'), onChange: function (e) { setInlinePath(fieldValue(e)) }, style: { flex: '2' } }),
+              h('input', { className: 'dtr-input', type: 'number', min: 1, placeholder: t('pulls.reviewComments.line.placeholder'), value: inlineLine, 'aria-label': t('pulls.reviewComments.line'), onChange: function (e) { setInlineLine(fieldValue(e)) }, style: { width: '130px' } })),
+            h('div', { className: 'dtr-field', style: { marginTop: '8px' } }, h('textarea', { className: 'dtr-textarea', placeholder: t('pulls.reviewComments.body'), value: inlineBody, onChange: function (e) { setInlineBody(fieldValue(e)) } })),
+            h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn', disabled: busy || !inlineBody.trim() || !inlinePath.trim() || !inlineLine, onClick: submitInline }, t('pulls.reviewComments.add')))) : null) : null,
         h(Comments, { platform: platform, project: path, kind: 'pull', number: selected, caps: caps, count: null, reloadToken: reloadToken }),
-        canComment ? h('div', { className: 'dph-comment-box' },
-          h('div', { className: 'dph-field' }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
-          h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', disabled: busy || !comment.trim(), onClick: submitComment }, t('pulls.comment')))) : null,
-        canReview ? h('div', { className: 'dph-action-panel' },
+        canComment ? h('div', { className: 'dtr-comment-box' },
+          h('div', { className: 'dtr-field' }, h('textarea', { className: 'dtr-textarea', placeholder: t('pulls.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
+          h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn', disabled: busy || !comment.trim(), onClick: submitComment }, t('pulls.comment')))) : null,
+        canReview ? h('div', { className: 'dtr-action-panel' },
           h('h3', null, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.review')),
-          platform === 'github' ? h('div', { className: 'dph-field' }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.review.body'), value: reviewBody, onChange: function (e) { setReviewBody(fieldValue(e)) } })) : null,
-          h('div', { className: 'dph-row-actions' },
+          platform === 'github' ? h('div', { className: 'dtr-field' }, h('textarea', { className: 'dtr-textarea', placeholder: t('pulls.review.body'), value: reviewBody, onChange: function (e) { setReviewBody(fieldValue(e)) } })) : null,
+          h('div', { className: 'dtr-row-actions' },
             verdicts.map(function (v) {
-              return h('button', { key: v[0], type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/review', { verdict: v[0], body: platform === 'github' ? reviewBody : '', force: v[0] === 'force' }, null) } }, v[1])
+              return h('button', { key: v[0], type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/review', { verdict: v[0], body: platform === 'github' ? reviewBody : '', force: v[0] === 'force' }, null) } }, v[1])
             }))) : null,
-        canMerge ? h('div', { className: 'dph-action-panel dph-merge-panel' },
+        canMerge ? h('div', { className: 'dtr-action-panel dtr-merge-panel' },
           h('h3', null, h(Glyph, { name: 'merge', size: 14 }), ' ', t('pulls.merge')),
-          h('div', { className: 'dph-row-actions' },
-            h('select', { className: 'dph-select', style: { width: '150px' }, value: method, onChange: function (e) { setMethod(fieldValue(e)) }, 'aria-label': t('pulls.merge.method') },
+          h('div', { className: 'dtr-row-actions' },
+            h('select', { className: 'dtr-select', style: { width: '150px' }, value: method, onChange: function (e) { setMethod(fieldValue(e)) }, 'aria-label': t('pulls.merge.method') },
               ['merge', 'squash', 'rebase'].map(function (m) { return h('option', { key: m, value: m }, m) })),
             h('label', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center', fontSize: '12px' } },
               h('input', { type: 'checkbox', checked: deleteBranch, onChange: function (e) { setDeleteBranch(!!fieldChecked(e)) } }),
               t('pulls.delete.branch')),
-            h('button', { type: 'button', className: 'dph-btn primary', disabled: busy || headMissing, onClick: function () { runAction('pull/merge', { method: method, expectedHeadSha: pull && pull.head ? pull.head.sha : '', deleteBranch: deleteBranch === true }, t('pulls.merge.confirm')) } }, t('pulls.merge'))),
-          headMissing ? h('div', { className: 'dph-note' }, t('pulls.no.sha')) : null) : null,
-        pull && pull.state === 'open' && props.writeEnabled && !canMerge ? h('div', { className: 'dph-note' }, t('pulls.only.open.merge')) : null,
-        pull && pull.state === 'merged' ? h('div', { className: 'dph-note' }, t('pulls.merged')) : null)
+            h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy || headMissing, onClick: function () { runAction('pull/merge', { method: method, expectedHeadSha: pull && pull.head ? pull.head.sha : '', deleteBranch: deleteBranch === true }, t('pulls.merge.confirm')) } }, t('pulls.merge'))),
+          headMissing ? h('div', { className: 'dtr-note' }, t('pulls.no.sha')) : null) : null,
+        pull && pull.state === 'open' && props.writeEnabled && !canMerge ? h('div', { className: 'dtr-note' }, t('pulls.only.open.merge')) : null,
+        pull && pull.state === 'merged' ? h('div', { className: 'dtr-note' }, t('pulls.merged')) : null)
     }
 
     return h('div', null,
-      h('div', { className: 'dph-toolbar' },
+      h('div', { className: 'dtr-toolbar' },
         h(Segmented, { options: [{ value: 'open', label: t('pulls.open'), active: state === 'open' }, { value: 'closed', label: t('pulls.closed'), active: state === 'closed' }, { value: 'all', label: t('pulls.all'), active: state === 'all' }], onChange: function (v) { setState(v); setPage(1) } }),
         h('span', { className: 'grow' }),
-        h('button', { type: 'button', className: 'dph-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
-        props.writeEnabled && hasCap(caps, 'pulls', 'create') ? h('button', { type: 'button', className: 'dph-btn primary', onClick: function () { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: createDraft.base || project.defaultBranch || '' }) }); setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('pulls.new')) : null),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        props.writeEnabled && hasCap(caps, 'pulls', 'create') ? h('button', { type: 'button', className: 'dtr-btn primary', onClick: function () { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: createDraft.base || project.defaultBranch || '' }) }); setShowForm(!showForm) } }, h(Glyph, { name: 'plus' }), t('pulls.new')) : null),
       h(ErrorBanner, { error: error }),
-      showForm && props.writeEnabled ? h('div', { className: 'dph-form' },
-        h('div', { className: 'dph-field' }, h('label', null, t('pulls.title') + ' *'), h('input', { className: 'dph-input', value: createDraft.title, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('pulls.head') + ' *'), h('input', { className: 'dph-input', value: createDraft.head, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { head: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('pulls.base') + ' *'), h('input', { className: 'dph-input', value: createDraft.base, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: fieldValue(e) }) }) } })),
-        h('div', { className: 'dph-field' }, h('label', null, t('pulls.body')), h('textarea', { className: 'dph-textarea', value: createDraft.body, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
+      showForm && props.writeEnabled ? h('div', { className: 'dtr-form' },
+        h('div', { className: 'dtr-field' }, h('label', null, t('pulls.title') + ' *'), h('input', { className: 'dtr-input', value: createDraft.title, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { title: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('pulls.head') + ' *'), h('input', { className: 'dtr-input', value: createDraft.head, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { head: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('pulls.base') + ' *'), h('input', { className: 'dtr-input', value: createDraft.base, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { base: fieldValue(e) }) }) } })),
+        h('div', { className: 'dtr-field' }, h('label', null, t('pulls.body')), h('textarea', { className: 'dtr-textarea', value: createDraft.body, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { body: fieldValue(e) }) }) } })),
         h('label', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center', fontSize: '12px', marginBottom: '10px' } }, h('input', { type: 'checkbox', checked: createDraft.draft === true, onChange: function (e) { setCreateDraft(function (prev) { return Object.assign({}, prev, { draft: !!fieldChecked(e) }) }) } }), t('pulls.draft.option')),
-        h('div', { className: 'dph-row-actions' },
-          h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: submitCreate }, t('pulls.create')),
-          h('button', { type: 'button', className: 'dph-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
+        h('div', { className: 'dtr-row-actions' },
+          h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: submitCreate }, t('pulls.create')),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: function () { setShowForm(false) } }, t('cancel')))) : null,
       list && list.items.length === 0 ? h(Empty, { icon: 'pull' }, t('pulls.empty')) : null,
-      list ? h('div', { className: 'dph-list' }, list.items.map(function (item) {
-        return h('button', { key: item.id, type: 'button', className: 'dph-row', onClick: function () { openPull(item) } },
+      list ? h('div', { className: 'dtr-list' }, list.items.map(function (item) {
+        return h('button', { key: item.id, type: 'button', className: 'dtr-row', onClick: function () { openPull(item) } },
           h('span', { className: 'num' }, '#' + item.number),
           h('span', { style: { flex: '1 1 auto', minWidth: 0 } },
             h('div', { className: 'title' }, item.title, item.isDraft ? h(Badge, null, t('pulls.draft')) : null),
             h('div', { className: 'meta' },
               h(StateMark, { state: item.state }, stateLabel(item.state)),
-              h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 12 }), item.head.ref + ' → ' + item.base.ref),
-              item.author ? h('span', { className: 'dph-author' }, item.author.login) : null,
-              h('span', { className: 'dph-time' }, shortTime(item.updatedAt)))))
+              h('span', { className: 'dtr-branch' }, h(Glyph, { name: 'branch', size: 12 }), item.head.ref + ' → ' + item.base.ref),
+              item.author ? h('span', { className: 'dtr-author' }, item.author.login) : null,
+              h('span', { className: 'dtr-time' }, shortTime(item.updatedAt)))))
       })) : null,
       list ? h(Pager, { page: { number: page, nextPage: list.page && list.page.nextPage, total: list.page && list.page.total }, onPage: setPage, busy: busy }) : null)
   }
 
   /** The main page: account status + repository list + one detail column. */
-  function ProjectHubPage() {
+  function TrackerPage() {
     var statusHook = React.useState(null)
     var status = statusHook[0]
     var setStatus = statusHook[1]
@@ -2118,58 +2118,58 @@
       setMode('remote')
       setTab('issues')
     }
-    return h('div', { className: 'dph-root' },
+    return h('div', { className: 'dtr-root' },
       h('style', null, CSS),
-      h('div', { className: 'dph-shell' },
-        h('div', { className: 'dph-header' },
-          h('div', { className: 'dph-heading' },
-            h('span', { className: 'dph-brand', 'aria-hidden': 'true' }, h(EntryIcon, { size: 24 })),
+      h('div', { className: 'dtr-shell' },
+        h('div', { className: 'dtr-header' },
+          h('div', { className: 'dtr-heading' },
+            h('span', { className: 'dtr-brand', 'aria-hidden': 'true' }, h(EntryIcon, { size: 24 })),
             h('div', null,
-              h('div', { className: 'dph-eyebrow' }, 'DSH · Project Board'),
-              h('h2', { className: 'dph-title' }, t('page.title')),
-              h('div', { className: 'dph-subtitle' }, t('page.subtitle')))),
-          h('div', { className: 'dph-header-actions' },
-            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local' || mode === 'tickets') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
-        h('div', { className: 'dph-modebar', role: 'tablist' },
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dph-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dph-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote')),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dph-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets'))),
+              h('div', { className: 'dtr-eyebrow' }, 'DSH · Project tracker'),
+              h('h2', { className: 'dtr-title' }, t('page.title')),
+              h('div', { className: 'dtr-subtitle' }, t('page.subtitle')))),
+          h('div', { className: 'dtr-header-actions' },
+            h('button', { type: 'button', className: 'dtr-btn', onClick: function () { if (mode === 'local' || mode === 'tickets') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+        h('div', { className: 'dtr-modebar', role: 'tablist' },
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dtr-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dtr-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets'))),
         mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
-        h('div', { className: 'dph-status' },
+        h('div', { className: 'dtr-status' },
           status ? status.accounts.map(function (a) {
-            return h('span', { key: a.platform, className: 'dph-chip ' + (a.authenticated ? 'ok' : 'bad') },
+            return h('span', { key: a.platform, className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad') },
               h('span', { className: 'dot' }),
               a.platform === 'github' ? 'GitHub' : 'Gitee',
               a.authenticated ? (a.login ? ' · ' + a.login : ' ' + t('accounts.ok')) : ' ' + t('accounts.fail'))
           }) : null,
-          status && status.accounts.length === 0 ? h('span', { className: 'dph-chip bad' }, h('span', { className: 'dot' }), t('accounts.none')) : null,
-          h('span', { className: 'dph-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly')),
-          policy.writeEnabled && policy.dryRun ? h('span', { className: 'dph-chip warn' }, t('policy.dryrun')) : null),
+          status && status.accounts.length === 0 ? h('span', { className: 'dtr-chip bad' }, h('span', { className: 'dot' }), t('accounts.none')) : null,
+          h('span', { className: 'dtr-chip ' + (policy.writeEnabled ? 'warn' : 'ok') }, h('span', { className: 'dot' }), policy.writeEnabled ? t('policy.writable') : t('policy.readonly')),
+          policy.writeEnabled && policy.dryRun ? h('span', { className: 'dtr-chip warn' }, t('policy.dryrun')) : null),
         h(ErrorBanner, { error: error }),
-        h('div', { className: 'dph-grid' },
-          h('div', { className: 'dph-card dph-repos-card' },
+        h('div', { className: 'dtr-grid' },
+          h('div', { className: 'dtr-card dtr-repos-card' },
             h('h3', null, t('projects')),
-            h('input', { className: 'dph-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, 'aria-label': t('projects.search'), style: { marginBottom: '10px' } }),
+            h('input', { className: 'dtr-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, 'aria-label': t('projects.search'), style: { marginBottom: '10px' } }),
             h(Segmented, { options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }, { value: 'github', label: 'GitHub', active: platformFilter === 'github' }, { value: 'gitee', label: 'Gitee', active: platformFilter === 'gitee' }], onChange: setPlatformFilter }),
-            projectsNote ? h('div', { className: 'dph-note' }, projectsNote) : null,
-            projects === null ? error ? h(Empty, { icon: 'inbox' }, t('projects.failed')) : h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dph-repos' },
+            projectsNote ? h('div', { className: 'dtr-note' }, projectsNote) : null,
+            projects === null ? error ? h(Empty, { icon: 'inbox' }, t('projects.failed')) : h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dtr-repos' },
               filtered.map(function (p) {
                 var active = selected && projectKey(selected) === projectKey(p)
-                return h('button', { key: projectKey(p), type: 'button', className: 'dph-repo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { setSelected(p); setError(null) } },
+                return h('button', { key: projectKey(p), type: 'button', className: 'dtr-repo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { setSelected(p); setError(null) } },
                   h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
-                  h('div', { className: 'meta' }, h('span', { className: 'dph-badge ' + p.platform }, p.platform === 'github' ? 'GitHub' : 'Gitee'), h('span', { className: 'dph-branch' }, h(Glyph, { name: 'branch', size: 12 }), p.defaultBranch || '')))
+                  h('div', { className: 'meta' }, h('span', { className: 'dtr-badge ' + p.platform }, p.platform === 'github' ? 'GitHub' : 'Gitee'), h('span', { className: 'dtr-branch' }, h(Glyph, { name: 'branch', size: 12 }), p.defaultBranch || '')))
               }),
-              projectMore ? h('button', { type: 'button', className: 'dph-btn', onClick: loadMore, disabled: busy, style: { marginTop: '10px' } }, t('projects.more')) : null)),
-          h('div', { className: 'dph-card dph-main' },
+              projectMore ? h('button', { type: 'button', className: 'dtr-btn', onClick: loadMore, disabled: busy, style: { marginTop: '10px' } }, t('projects.more')) : null)),
+          h('div', { className: 'dtr-card dtr-main' },
             selected ? h('div', null,
-              h('div', { className: 'dph-detail-head dph-repo-head' },
-                h('div', { className: 'dph-repo-title' }, selected.path),
+              h('div', { className: 'dtr-detail-head dtr-repo-head' },
+                h('div', { className: 'dtr-repo-title' }, selected.path),
                 h(PlatformBadge, { platform: selected.platform }),
                 selected.webUrl ? h('a', { href: selected.webUrl, target: '_blank', rel: 'noreferrer', 'aria-label': 'GitHub / Gitee ↗' }, h(Glyph, { name: 'external', size: 14 })) : null),
-              !policy.writeEnabled ? h('div', { className: 'dph-note' }, t('write.disabled')) : !selectedWritable ? h('div', { className: 'dph-note' }, t('write.not.allowed')) : null,
-              h('div', { className: 'dph-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
+              !policy.writeEnabled ? h('div', { className: 'dtr-note' }, t('write.disabled')) : !selectedWritable ? h('div', { className: 'dtr-note' }, t('write.not.allowed')) : null,
+              h('div', { className: 'dtr-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
                 [['issues', t('tabs.issues'), 'issue'], ['milestones', t('tabs.milestones'), 'milestone'], ['pulls', t('tabs.pulls'), 'pull']].map(function (item) {
-                  return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dph-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
+                  return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dtr-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
                 })),
               tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.select')))))))
   }
@@ -2186,11 +2186,11 @@
           return ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 41, label: function () { return t('entry.label') }, locale: NS }, EntryIcon)
         }))
         disposers.push(ctx.slots.inject('main', function () {
-          return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, ProjectHubPage)
+          return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, TrackerPage)
         }))
         // One page in the official DSH Settings shell: tokens and governance policy.
         disposers.push(ctx.slots.inject('settings.section', function () {
-          return ctx.slots.register({ name: 'settings.section', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, HubSettingsSection)
+          return ctx.slots.register({ name: 'settings.section', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, TrackerSettingsSection)
         }))
         disposers.push(ctx.slots.inject('settings.section.icon', function () {
           return ctx.slots.register({ name: 'settings.section.icon', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, EntryIcon)
@@ -2199,7 +2199,7 @@
           return function () {
             for (var i = 0; i < disposers.length; i++) { try { disposers[i]() } catch (err) {} }
           }
-        }, 'dsh-project-hub: slots')
+        }, 'dsh-tracker: slots')
       }
     }
   }
@@ -2207,10 +2207,10 @@
   /* ---- Local-first "My projects" view: read-only git state of local repositories ---- */
 
   function LocalStat(props) {
-    return h('div', { className: 'dph-stat' + (props.alert ? ' alert' : '') },
-      h('div', { className: 'dph-stat-num' }, props.value),
-      h('div', { className: 'dph-stat-label' }, props.label),
-      props.hint ? h('div', { className: 'dph-stat-hint' }, props.hint) : null)
+    return h('div', { className: 'dtr-stat' + (props.alert ? ' alert' : '') },
+      h('div', { className: 'dtr-stat-num' }, props.value),
+      h('div', { className: 'dtr-stat-label' }, props.label),
+      props.hint ? h('div', { className: 'dtr-stat-hint' }, props.hint) : null)
   }
 
   function changeTone(code) {
@@ -2305,59 +2305,59 @@
     function pick(repo) { setSelected(repo.dir) }
 
     if (loading && !snap) {
-      return h('div', { className: 'dph-card dph-main' }, h(Empty, { loading: true }, t('local.loading')))
+      return h('div', { className: 'dtr-card dtr-main' }, h(Empty, { loading: true }, t('local.loading')))
     }
     if (error && !snap) {
-      return h('div', { className: 'dph-card dph-main' }, h(ErrorBanner, { error: error }),
-        h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', onClick: function () { load(true) } }, t('refresh'))))
+      return h('div', { className: 'dtr-card dtr-main' }, h(ErrorBanner, { error: error }),
+        h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn', onClick: function () { load(true) } }, t('refresh'))))
     }
     var counts = (snap && snap.counts) || { total: 0, dirty: 0, ahead: 0, noUpstream: 0, noCommits: 0 }
     if (!snap) return null
 
-    return h('div', { className: 'dph-local' },
-      h('div', { className: 'dph-stats' },
+    return h('div', { className: 'dtr-local' },
+      h('div', { className: 'dtr-stats' },
         h(LocalStat, { value: counts.total, label: t('local.stat.total'), hint: snap.roots && snap.roots.length ? snap.source === 'config' ? t('local.scope') + ': localRoots' : t('local.scope') + ': DSH workspaces' : t('local.empty.all') }),
         h(LocalStat, { value: attention.length, label: t('local.stat.attention'), alert: attention.length > 0 }),
         h(LocalStat, { value: counts.dirty, label: t('local.stat.dirty') }),
         h(LocalStat, { value: counts.ahead, label: t('local.stat.ahead') }),
         h(LocalStat, { value: counts.noUpstream, label: t('local.stat.noupstream') })),
       error ? h(ErrorBanner, { error: error }) : null,
-      repoCountIsZero(snap) ? h('div', { className: 'dph-card dph-main' },
+      repoCountIsZero(snap) ? h('div', { className: 'dtr-card dtr-main' },
         h(Empty, { icon: 'inbox' }, t('local.empty.all')),
-        h('p', { className: 'dph-set-hint', style: { textAlign: 'center', margin: '0 auto 6px', maxWidth: '560px' } }, t('local.empty.hint'))) :
-      h('div', { className: 'dph-lgrid' },
-        h('div', { className: 'dph-card dph-lside' },
-          h('div', { className: 'dph-lside-head' },
+        h('p', { className: 'dtr-set-hint', style: { textAlign: 'center', margin: '0 auto 6px', maxWidth: '560px' } }, t('local.empty.hint'))) :
+      h('div', { className: 'dtr-lgrid' },
+        h('div', { className: 'dtr-card dtr-lside' },
+          h('div', { className: 'dtr-lside-head' },
             h('h3', null, t('mode.local')),
-            h('span', { className: 'dph-lcount' }, visible.length + ' / ' + repos.length)),
-          h('input', { className: 'dph-input', placeholder: t('local.search'), value: q, 'aria-label': t('local.search'), onChange: function (e) { setQ(fieldValue(e)) }, style: { marginBottom: '10px' } }),
-          h('div', { className: 'dph-lfilter', role: 'tablist' },
+            h('span', { className: 'dtr-lcount' }, visible.length + ' / ' + repos.length)),
+          h('input', { className: 'dtr-input', placeholder: t('local.search'), value: q, 'aria-label': t('local.search'), onChange: function (e) { setQ(fieldValue(e)) }, style: { marginBottom: '10px' } }),
+          h('div', { className: 'dtr-lfilter', role: 'tablist' },
             [['attention', t('local.filter.attention') + ' ' + attention.length], ['all', t('local.filter.all') + ' ' + repos.length], ['dirty', t('local.filter.dirty') + ' ' + counts.dirty], ['ahead', t('local.filter.ahead') + ' ' + counts.ahead]].map(function (item) {
-              return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': filter === item[0], className: 'dph-lfilter-btn' + (filter === item[0] ? ' active' : ''), onClick: function () { setFilter(item[0]) } }, item[1])
+              return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': filter === item[0], className: 'dtr-lfilter-btn' + (filter === item[0] ? ' active' : ''), onClick: function () { setFilter(item[0]) } }, item[1])
             })),
           visible.length === 0 ? h(Empty, { icon: 'inbox' }, filter === 'attention' ? t('local.empty.attention') : t('local.empty.all')) :
-          h('div', { className: 'dph-lrepos' }, visible.map(function (repo) {
+          h('div', { className: 'dtr-lrepos' }, visible.map(function (repo) {
             var active = selected === repo.dir
             var flags = []
-            if (repo.changed.length) flags.push(h('span', { key: 'd', className: 'dph-lbadge dirty' }, t('local.dirty') + ' ' + repo.changed.length))
-            if (repo.ahead) flags.push(h('span', { key: 'a', className: 'dph-lbadge ahead' }, t('local.ahead') + ' ' + repo.ahead))
-            if (repo.behind) flags.push(h('span', { key: 'b', className: 'dph-lbadge muted' }, t('local.behind') + ' ' + repo.behind))
-            if (!repo.upstream) flags.push(h('span', { key: 'n', className: 'dph-lbadge muted' }, t('local.noUpstream')))
-            return h('button', { key: repo.dir, type: 'button', className: 'dph-lrepo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { pick(repo) } },
-              h('div', { className: 'dph-lrepo-top' },
-                h('span', { className: 'dph-lrepo-name' }, repo.name),
-                h('span', { className: 'dph-lrepo-date' }, repo.lastCommit && repo.lastCommit.date ? repo.lastCommit.date : t('local.noCommits'))),
-              h('div', { className: 'dph-lrepo-meta' },
-                h('span', { className: 'dph-lrepo-branch' }, h(Glyph, { name: 'branch', size: 12 }), repo.branch),
-                repo.platform ? h('span', { className: 'dph-lrepo-host' }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null),
-              flags.length ? h('div', { className: 'dph-lrepo-flags' }, flags) : h('div', { className: 'dph-lrepo-flags' }, h('span', { className: 'dph-lbadge clean' }, t('local.clean'))),
-              repo.lastCommit && repo.lastCommit.subject ? h('div', { className: 'dph-lrepo-subject' }, repo.lastCommit.subject) : null)
+            if (repo.changed.length) flags.push(h('span', { key: 'd', className: 'dtr-lbadge dirty' }, t('local.dirty') + ' ' + repo.changed.length))
+            if (repo.ahead) flags.push(h('span', { key: 'a', className: 'dtr-lbadge ahead' }, t('local.ahead') + ' ' + repo.ahead))
+            if (repo.behind) flags.push(h('span', { key: 'b', className: 'dtr-lbadge muted' }, t('local.behind') + ' ' + repo.behind))
+            if (!repo.upstream) flags.push(h('span', { key: 'n', className: 'dtr-lbadge muted' }, t('local.noUpstream')))
+            return h('button', { key: repo.dir, type: 'button', className: 'dtr-lrepo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { pick(repo) } },
+              h('div', { className: 'dtr-lrepo-top' },
+                h('span', { className: 'dtr-lrepo-name' }, repo.name),
+                h('span', { className: 'dtr-lrepo-date' }, repo.lastCommit && repo.lastCommit.date ? repo.lastCommit.date : t('local.noCommits'))),
+              h('div', { className: 'dtr-lrepo-meta' },
+                h('span', { className: 'dtr-lrepo-branch' }, h(Glyph, { name: 'branch', size: 12 }), repo.branch),
+                repo.platform ? h('span', { className: 'dtr-lrepo-host' }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null),
+              flags.length ? h('div', { className: 'dtr-lrepo-flags' }, flags) : h('div', { className: 'dtr-lrepo-flags' }, h('span', { className: 'dtr-lbadge clean' }, t('local.clean'))),
+              repo.lastCommit && repo.lastCommit.subject ? h('div', { className: 'dtr-lrepo-subject' }, repo.lastCommit.subject) : null)
           }))),
-        h('div', { className: 'dph-card dph-main dph-ldetail' },
+        h('div', { className: 'dtr-card dtr-main dtr-ldetail' },
           !selected ? h(Empty, { icon: 'inbox' }, t('local.detail.none')) : detailLoading && (!detail || detail.dir !== selected) ? h(Empty, { loading: true }, t('local.loading')) :
           detailError ? h('div', null, h(ErrorBanner, { error: detailError })) :
           detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote }) : null)),
-      h('p', { className: 'dph-lnote' }, t('local.readonly')))
+      h('p', { className: 'dtr-lnote' }, t('local.readonly')))
   }
 
   function repoCountIsZero(snap) {
@@ -2371,53 +2371,53 @@
     var stats = {}
     ;(repo.numstat || []).forEach(function (n) { stats[n.file] = n; if (n.add !== null) totalAdd += n.add; if (n.del !== null) totalDel += n.del })
     var codeLabel = { '??': 'NEW', M: 'MOD', A: 'ADD', D: 'DEL', R: 'REN', C: 'COPY', U: 'CONFLICT' }
-    return h('div', { className: 'dph-ldetail-body' },
-      h('div', { className: 'dph-ldetail-head' },
-        h('div', { className: 'dph-ldetail-title' },
-          h('h3', { className: 'dph-ldetail-name' }, repo.name),
-          repo.platform ? h('span', { className: 'dph-badge ' + repo.platform }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null,
-          repo.private ? h('span', { className: 'dph-badge' }, t('projects.private')) : null),
-        h('div', { className: 'dph-ldetail-path' }, repo.dir)),
-      h('div', { className: 'dph-ldetail-chips' },
-        h('span', { className: 'dph-lbadge muted' }, h(Glyph, { name: 'branch', size: 12 }), ' ' + repo.branch),
-        repo.upstream ? h('span', { className: 'dph-lbadge muted' }, repo.upstream) : h('span', { className: 'dph-lbadge muted' }, t('local.noUpstream')),
-        repo.ahead ? h('span', { className: 'dph-lbadge ahead' }, '↑ ' + repo.ahead + ' ' + t('local.ahead')) : null,
-        repo.behind ? h('span', { className: 'dph-lbadge dirty' }, '↓ ' + repo.behind + ' ' + t('local.behind')) : null,
-        repo.slug ? h('span', { className: 'dph-ldetail-slug' }, repo.slug) : null),
-      repo.slug && props.onOpenRemote ? h('div', { className: 'dph-ldetail-actions' },
-        h('button', { type: 'button', className: 'dph-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')),
-        h('span', { className: 'dph-ldetail-remote-hint' }, t('local.remote.hint'))) : null,
-      h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' },
+    return h('div', { className: 'dtr-ldetail-body' },
+      h('div', { className: 'dtr-ldetail-head' },
+        h('div', { className: 'dtr-ldetail-title' },
+          h('h3', { className: 'dtr-ldetail-name' }, repo.name),
+          repo.platform ? h('span', { className: 'dtr-badge ' + repo.platform }, repo.platform === 'github' ? 'GitHub' : 'Gitee') : null,
+          repo.private ? h('span', { className: 'dtr-badge' }, t('projects.private')) : null),
+        h('div', { className: 'dtr-ldetail-path' }, repo.dir)),
+      h('div', { className: 'dtr-ldetail-chips' },
+        h('span', { className: 'dtr-lbadge muted' }, h(Glyph, { name: 'branch', size: 12 }), ' ' + repo.branch),
+        repo.upstream ? h('span', { className: 'dtr-lbadge muted' }, repo.upstream) : h('span', { className: 'dtr-lbadge muted' }, t('local.noUpstream')),
+        repo.ahead ? h('span', { className: 'dtr-lbadge ahead' }, '↑ ' + repo.ahead + ' ' + t('local.ahead')) : null,
+        repo.behind ? h('span', { className: 'dtr-lbadge dirty' }, '↓ ' + repo.behind + ' ' + t('local.behind')) : null,
+        repo.slug ? h('span', { className: 'dtr-ldetail-slug' }, repo.slug) : null),
+      repo.slug && props.onOpenRemote ? h('div', { className: 'dtr-ldetail-actions' },
+        h('button', { type: 'button', className: 'dtr-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')),
+        h('span', { className: 'dtr-ldetail-remote-hint' }, t('local.remote.hint'))) : null,
+      h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' },
           h('h4', null, t('local.changed')),
-          h('span', { className: 'dph-lsec-count' }, (repo.changed || []).length ? (repo.changed.length + (repo.numstat && repo.numstat.length ? ' · +' + totalAdd + ' −' + totalDel : '')) : '0')),
-        (repo.changed || []).length === 0 ? h('p', { className: 'dph-lzero' }, t('local.clean')) :
-        h('ul', { className: 'dph-filelist' }, repo.changed.map(function (c) {
+          h('span', { className: 'dtr-lsec-count' }, (repo.changed || []).length ? (repo.changed.length + (repo.numstat && repo.numstat.length ? ' · +' + totalAdd + ' −' + totalDel : '')) : '0')),
+        (repo.changed || []).length === 0 ? h('p', { className: 'dtr-lzero' }, t('local.clean')) :
+        h('ul', { className: 'dtr-filelist' }, repo.changed.map(function (c) {
           var st = stats[c.file] || {}
-          return h('li', { key: c.file, className: 'dph-file' },
-            h('span', { className: 'dph-codechip ' + changeTone(c.code) }, codeLabel[c.code] || c.code || '?'),
-            h('span', { className: 'dph-file-name' }, c.file),
-            st.add !== undefined ? h('span', { className: 'dph-filediff' }, h('span', { className: 'plus' }, '+' + st.add), h('span', { className: 'minus' }, '−' + st.del)) : null)
+          return h('li', { key: c.file, className: 'dtr-file' },
+            h('span', { className: 'dtr-codechip ' + changeTone(c.code) }, codeLabel[c.code] || c.code || '?'),
+            h('span', { className: 'dtr-file-name' }, c.file),
+            st.add !== undefined ? h('span', { className: 'dtr-filediff' }, h('span', { className: 'plus' }, '+' + st.add), h('span', { className: 'minus' }, '−' + st.del)) : null)
         }))),
-      (repo.unpushed && repo.unpushed.length) ? h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.unpushed')), h('span', { className: 'dph-lsec-count' }, repo.unpushed.length)),
-        h('ul', { className: 'dph-commits' }, repo.unpushed.map(function (c) {
-          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dph-commit-subject' }, c.subject), h('span', { className: 'dph-commit-meta' }, c.date))
+      (repo.unpushed && repo.unpushed.length) ? h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.unpushed')), h('span', { className: 'dtr-lsec-count' }, repo.unpushed.length)),
+        h('ul', { className: 'dtr-commits' }, repo.unpushed.map(function (c) {
+          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dtr-commit-subject' }, c.subject), h('span', { className: 'dtr-commit-meta' }, c.date))
         }))) : null,
-      h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.recent')), h('span', { className: 'dph-lsec-count' }, (repo.commits || []).length)),
-        (repo.commits || []).length === 0 ? h('p', { className: 'dph-lzero' }, t('local.noCommits')) :
-        h('ul', { className: 'dph-commits' }, repo.commits.slice(0, 8).map(function (c) {
-          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dph-commit-subject' }, c.subject), h('span', { className: 'dph-commit-meta' }, c.date))
+      h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.recent')), h('span', { className: 'dtr-lsec-count' }, (repo.commits || []).length)),
+        (repo.commits || []).length === 0 ? h('p', { className: 'dtr-lzero' }, t('local.noCommits')) :
+        h('ul', { className: 'dtr-commits' }, repo.commits.slice(0, 8).map(function (c) {
+          return h('li', { key: c.sha }, h('code', null, c.sha), h('span', { className: 'dtr-commit-subject' }, c.subject), h('span', { className: 'dtr-commit-meta' }, c.date))
         }))),
-      h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.branches')), h('span', { className: 'dph-lsec-count' }, (repo.branches || []).length)),
-        h('div', { className: 'dph-branch-chips' }, (repo.branches || []).map(function (b) {
-          return h('span', { key: b.name, className: 'dph-branchchip' + (b.name === repo.branch ? ' current' : '') }, b.name === repo.branch ? '● ' : '', b.name)
+      h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.branches')), h('span', { className: 'dtr-lsec-count' }, (repo.branches || []).length)),
+        h('div', { className: 'dtr-branch-chips' }, (repo.branches || []).map(function (b) {
+          return h('span', { key: b.name, className: 'dtr-branchchip' + (b.name === repo.branch ? ' current' : '') }, b.name === repo.branch ? '● ' : '', b.name)
         }))),
-      h('div', { className: 'dph-lsec' },
-        h('div', { className: 'dph-lsec-head' }, h('h4', null, t('local.remote'))),
-        repo.remote ? h('code', { className: 'dph-remoteurl' }, repo.remote) : h('p', { className: 'dph-lzero' }, t('local.remote.none'))))
+      h('div', { className: 'dtr-lsec' },
+        h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.remote'))),
+        repo.remote ? h('code', { className: 'dtr-remoteurl' }, repo.remote) : h('p', { className: 'dtr-lzero' }, t('local.remote.none'))))
   }
 
   /* ---- M2 ticket view: durable work orders + worker sessions ---- */
@@ -2522,65 +2522,65 @@
     }
 
     if (list && list.enabled === false) {
-      return h('div', { className: 'dph-card dph-main' }, h(Empty, { icon: 'inbox' }, t('tickets.engine.off')))
+      return h('div', { className: 'dtr-card dtr-main' }, h(Empty, { icon: 'inbox' }, t('tickets.engine.off')))
     }
     var items = (list && list.items) || []
     var counts = { queued: 0, running: 0, done: 0, failed: 0 }
     for (var i = 0; i < items.length; i++) if (counts[items[i].state] != null) counts[items[i].state]++
 
     return h('div', null,
-      h('div', { className: 'dph-stats' },
-        h('div', { className: 'dph-stat' }, h('div', { className: 'dph-stat-num' }, counts.queued), h('div', { className: 'dph-stat-label' }, t('tickets.state.queued'))),
-        h('div', { className: 'dph-stat' + (counts.running > 0 ? ' alert' : '') }, h('div', { className: 'dph-stat-num' }, counts.running), h('div', { className: 'dph-stat-label' }, t('tickets.state.running'))),
-        h('div', { className: 'dph-stat' }, h('div', { className: 'dph-stat-num' }, counts.done), h('div', { className: 'dph-stat-label' }, t('tickets.state.done'))),
-        h('div', { className: 'dph-stat' + (counts.failed > 0 ? ' alert' : '') }, h('div', { className: 'dph-stat-num' }, counts.failed), h('div', { className: 'dph-stat-label' }, t('tickets.state.failed')))),
-      h('p', { className: 'dph-set-hint' }, t('tickets.hint')),
+      h('div', { className: 'dtr-stats' },
+        h('div', { className: 'dtr-stat' }, h('div', { className: 'dtr-stat-num' }, counts.queued), h('div', { className: 'dtr-stat-label' }, t('tickets.state.queued'))),
+        h('div', { className: 'dtr-stat' + (counts.running > 0 ? ' alert' : '') }, h('div', { className: 'dtr-stat-num' }, counts.running), h('div', { className: 'dtr-stat-label' }, t('tickets.state.running'))),
+        h('div', { className: 'dtr-stat' }, h('div', { className: 'dtr-stat-num' }, counts.done), h('div', { className: 'dtr-stat-label' }, t('tickets.state.done'))),
+        h('div', { className: 'dtr-stat' + (counts.failed > 0 ? ' alert' : '') }, h('div', { className: 'dtr-stat-num' }, counts.failed), h('div', { className: 'dtr-stat-label' }, t('tickets.state.failed')))),
+      h('p', { className: 'dtr-set-hint' }, t('tickets.hint')),
       error ? h(ErrorBanner, { error: error }) : null,
-      notice ? h('div', { className: 'dph-note' }, notice.text) : null,
-      h('div', { className: 'dph-lgrid' },
-        h('div', { className: 'dph-card dph-lside' },
-          h('div', { className: 'dph-lside-head' }, h('h3', null, t('tickets.title')), h('span', { className: 'dph-lcount' }, items.length)),
+      notice ? h('div', { className: 'dtr-note' }, notice.text) : null,
+      h('div', { className: 'dtr-lgrid' },
+        h('div', { className: 'dtr-card dtr-lside' },
+          h('div', { className: 'dtr-lside-head' }, h('h3', null, t('tickets.title')), h('span', { className: 'dtr-lcount' }, items.length)),
           h(Segmented, { options: [{ value: '', label: t('local.filter.all'), active: stateFilter === '' }, { value: 'queued', label: t('tickets.state.queued'), active: stateFilter === 'queued' }, { value: 'running', label: t('tickets.state.running'), active: stateFilter === 'running' }, { value: 'failed', label: t('tickets.state.failed'), active: stateFilter === 'failed' }, { value: 'done', label: t('tickets.state.done'), active: stateFilter === 'done' }], onChange: setStateFilter, busy: busy }),
-          h('div', { className: 'dph-row-actions', style: { margin: '8px 0' } }, h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: poll }, t('tickets.poll')), h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { load() } }, t('tickets.refresh'))),
-          items.length === 0 ? h(Empty, { icon: 'inbox' }, t('tickets.empty')) : h('div', { className: 'dph-repos' },
+          h('div', { className: 'dtr-row-actions', style: { margin: '8px 0' } }, h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: poll }, t('tickets.poll')), h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { load() } }, t('tickets.refresh'))),
+          items.length === 0 ? h(Empty, { icon: 'inbox' }, t('tickets.empty')) : h('div', { className: 'dtr-repos' },
             items.map(function (item) {
-              return h('button', { key: item.id, type: 'button', className: 'dph-repo' + (selected === item.id ? ' active' : ''), 'aria-pressed': selected === item.id, onClick: function () { setSelected(item.id) } },
+              return h('button', { key: item.id, type: 'button', className: 'dtr-repo' + (selected === item.id ? ' active' : ''), 'aria-pressed': selected === item.id, onClick: function () { setSelected(item.id) } },
                 h('div', { className: 'name' }, item.title),
-                h('div', { className: 'meta' }, h('span', { className: 'dph-badge' }, t('tickets.state.' + item.state)), h('span', null, item.platform + ':' + item.project + (item.number ? ' #' + item.number : '')), h('span', null, t('tickets.trigger.' + item.trigger))))
+                h('div', { className: 'meta' }, h('span', { className: 'dtr-badge' }, t('tickets.state.' + item.state)), h('span', null, item.platform + ':' + item.project + (item.number ? ' #' + item.number : '')), h('span', null, t('tickets.trigger.' + item.trigger))))
             }))),
-        h('div', { className: 'dph-card dph-main' },
-          h('div', { className: 'dph-tabs', role: 'tablist', style: { marginBottom: '12px' } }, h('button', { type: 'button', className: 'dph-tab active' }, t('tickets.new'))),
-          h('div', { className: 'dph-form' },
-            h('div', { className: 'dph-form-row' },
-              h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.platform')), h('select', { className: 'dph-input', value: newPlatform, onChange: function (e) { setNewPlatform(fieldValue(e)) } }, h('option', { value: 'github' }, 'GitHub'), h('option', { value: 'gitee' }, 'Gitee'))),
-              h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.project')), h('input', { className: 'dph-input', value: newProject, placeholder: 'owner/repo', onChange: function (e) { setNewProject(fieldValue(e)) } }))),
-            h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.title')), h('input', { className: 'dph-input', value: newTitle, onChange: function (e) { setNewTitle(fieldValue(e)) } })),
-            h('div', { className: 'dph-form-row' },
-              h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.number')), h('input', { className: 'dph-input', value: newNumber, onChange: function (e) { setNewNumber(fieldValue(e)) } }))),
-            h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.body')), h('textarea', { className: 'dph-input', rows: 3, value: newBody, onChange: function (e) { setNewBody(fieldValue(e)) } })),
-            h('div', { className: 'dph-row-actions' },
-              h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { create(false) } }, t('tickets.new.create')),
-              h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: function () { create(true) } }, t('tickets.new.createRun'))))),
-      selected ? h('div', { className: 'dph-card', style: { marginTop: '12px' } },
+        h('div', { className: 'dtr-card dtr-main' },
+          h('div', { className: 'dtr-tabs', role: 'tablist', style: { marginBottom: '12px' } }, h('button', { type: 'button', className: 'dtr-tab active' }, t('tickets.new'))),
+          h('div', { className: 'dtr-form' },
+            h('div', { className: 'dtr-form-row' },
+              h('label', { className: 'dtr-field' }, h('span', null, t('tickets.new.platform')), h('select', { className: 'dtr-input', value: newPlatform, onChange: function (e) { setNewPlatform(fieldValue(e)) } }, h('option', { value: 'github' }, 'GitHub'), h('option', { value: 'gitee' }, 'Gitee'))),
+              h('label', { className: 'dtr-field' }, h('span', null, t('tickets.new.project')), h('input', { className: 'dtr-input', value: newProject, placeholder: 'owner/repo', onChange: function (e) { setNewProject(fieldValue(e)) } }))),
+            h('label', { className: 'dtr-field' }, h('span', null, t('tickets.new.title')), h('input', { className: 'dtr-input', value: newTitle, onChange: function (e) { setNewTitle(fieldValue(e)) } })),
+            h('div', { className: 'dtr-form-row' },
+              h('label', { className: 'dtr-field' }, h('span', null, t('tickets.new.number')), h('input', { className: 'dtr-input', value: newNumber, onChange: function (e) { setNewNumber(fieldValue(e)) } }))),
+            h('label', { className: 'dtr-field' }, h('span', null, t('tickets.new.body')), h('textarea', { className: 'dtr-input', rows: 3, value: newBody, onChange: function (e) { setNewBody(fieldValue(e)) } })),
+            h('div', { className: 'dtr-row-actions' },
+              h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { create(false) } }, t('tickets.new.create')),
+              h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { create(true) } }, t('tickets.new.createRun'))))),
+      selected ? h('div', { className: 'dtr-card', style: { marginTop: '12px' } },
         detail ? h('div', null,
-          h('div', { className: 'dph-detail-head' }, h('h3', null, detail.id), h('span', { className: 'dph-badge' }, t('tickets.state.' + detail.state))),
-          h('p', { className: 'dph-note' }, detail.platform + ':' + detail.project + (detail.number ? ' #' + detail.number : '') + ' · ' + detail.title),
-          detail.state === 'queued' ? h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: function () { act('ticket/run', detail.id) } }, t('tickets.run')), h('button', { type: 'button', className: 'dph-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel'))) : null,
-          detail.state === 'running' ? h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel')), h('span', { className: 'dph-set-hint' }, t('tickets.run.hint'))) : null,
-          detail.state === 'failed' || detail.state === 'cancelled' ? h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: function () { act('ticket/retry', detail.id) } }, t('tickets.retry'))) : null,
-          detail.error ? h('div', { className: 'dph-error', role: 'alert' }, detail.error) : null,
-          detail.warning ? h('div', { className: 'dph-note' }, detail.warning) : null,
-          detail.summary ? h('div', null, h('h4', null, t('tickets.detail.summary')), h('pre', { className: 'dph-pre' }, String(detail.summary).slice(0, 6000))) : null,
-          h('div', { className: 'dph-kv' },
+          h('div', { className: 'dtr-detail-head' }, h('h3', null, detail.id), h('span', { className: 'dtr-badge' }, t('tickets.state.' + detail.state))),
+          h('p', { className: 'dtr-note' }, detail.platform + ':' + detail.project + (detail.number ? ' #' + detail.number : '') + ' · ' + detail.title),
+          detail.state === 'queued' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { act('ticket/run', detail.id) } }, t('tickets.run')), h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel'))) : null,
+          detail.state === 'running' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel')), h('span', { className: 'dtr-set-hint' }, t('tickets.run.hint'))) : null,
+          detail.state === 'failed' || detail.state === 'cancelled' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { act('ticket/retry', detail.id) } }, t('tickets.retry'))) : null,
+          detail.error ? h('div', { className: 'dtr-error', role: 'alert' }, detail.error) : null,
+          detail.warning ? h('div', { className: 'dtr-note' }, detail.warning) : null,
+          detail.summary ? h('div', null, h('h4', null, t('tickets.detail.summary')), h('pre', { className: 'dtr-pre' }, String(detail.summary).slice(0, 6000))) : null,
+          h('div', { className: 'dtr-kv' },
             detail.sessionId ? h('div', null, t('tickets.detail.session') + ': ' + detail.sessionId) : null,
             detail.worktree && detail.worktree.branch ? h('div', null, t('tickets.detail.branch') + ': ' + detail.worktree.branch) : null,
             detail.worktree && detail.worktree.path ? h('div', null, t('tickets.detail.worktree') + ': ' + detail.worktree.path) : null,
             detail.prNumber ? h('div', null, t('tickets.detail.pr') + ': #' + detail.prNumber + ' ' + (detail.prUrl || '')) : null,
             detail.commits != null ? h('div', null, t('tickets.detail.commits') + ': ' + detail.commits) : null,
             detail.attempts != null ? h('div', null, t('tickets.detail.attempts') + ': ' + detail.attempts) : null),
-          detail.history && detail.history.length ? h('div', null, h('h4', null, t('tickets.detail.history')), h('ul', { className: 'dph-commits' }, detail.history.slice(-20).map(function (entry, index) { return h('li', { key: index }, h('span', { className: 'dph-commit-subject' }, '[' + entry.state + '] ' + entry.note), h('span', { className: 'dph-commit-meta' }, String(entry.at).slice(0, 19).replace('T', ' '))) }))) : null
+          detail.history && detail.history.length ? h('div', null, h('h4', null, t('tickets.detail.history')), h('ul', { className: 'dtr-commits' }, detail.history.slice(-20).map(function (entry, index) { return h('li', { key: index }, h('span', { className: 'dtr-commit-subject' }, '[' + entry.state + '] ' + entry.note), h('span', { className: 'dtr-commit-meta' }, String(entry.at).slice(0, 19).replace('T', ' '))) }))) : null
         ) : h(Empty, { loading: true }, t('loading'))
-      ) : h('div', { className: 'dph-card', style: { marginTop: '12px' } }, h(Empty, { icon: 'inbox' }, t('tickets.select')))
+      ) : h('div', { className: 'dtr-card', style: { marginTop: '12px' } }, h(Empty, { icon: 'inbox' }, t('tickets.select')))
     )
     )
   }
@@ -2628,7 +2628,7 @@
     return label === key ? t('settings.token.source.unknown') : label
   }
 
-  function HubSettingsSection(props) {
+  function TrackerSettingsSection(props) {
     var dataHook = React.useState(null)
     var data = dataHook[0]
     var setData = dataHook[1]
@@ -2736,13 +2736,13 @@
     }
 
     if (loading && !data) {
-      return h('div', { className: 'dph-root dph-set-root' }, h('style', null, CSS), h('div', { className: 'dph-set-shell' }, h('p', { className: 'dph-set-sub', role: 'status' }, t('settings.loading'))))
+      return h('div', { className: 'dtr-root dtr-set-root' }, h('style', null, CSS), h('div', { className: 'dtr-set-shell' }, h('p', { className: 'dtr-set-sub', role: 'status' }, t('settings.loading'))))
     }
     if (error && !data) {
-      return h('div', { className: 'dph-root dph-set-root' }, h('style', null, CSS),
-        h('div', { className: 'dph-set-shell' },
-          h('div', { className: 'dph-set-msg err', role: 'alert' }, t('settings.save.failed') + '：' + error.message),
-          h('div', { className: 'dph-set-actions' }, h('button', { type: 'button', className: 'dph-btn', onClick: load }, t('refresh')))))
+      return h('div', { className: 'dtr-root dtr-set-root' }, h('style', null, CSS),
+        h('div', { className: 'dtr-set-shell' },
+          h('div', { className: 'dtr-set-msg err', role: 'alert' }, t('settings.save.failed') + '：' + error.message),
+          h('div', { className: 'dtr-set-actions' }, h('button', { type: 'button', className: 'dtr-btn', onClick: load }, t('refresh')))))
     }
     if (!data || !form) return null
     var tokens = data.tokens || {}
@@ -2754,118 +2754,118 @@
       var label = PLATFORM_LABEL[platform]
       var configured = info.configured === true
       var busy = saving === 'token-' + platform
-      return h('div', { className: 'dph-set-row', key: 'token-' + platform },
-        h('div', { className: 'dph-set-row-text' },
-          h('div', { className: 'dph-set-label' }, label + ' ' + t('settings.tokens'), h('span', { className: 'dph-set-pill ' + (configured ? 'ok' : 'muted') }, configured ? t('settings.token.configured') : t('settings.token.missing'))),
-          h('div', { className: 'dph-set-hint' }, h('span', { className: 'dph-set-code' }, info.tokenRef || ''), configured ? ' · ' + sourceLabel(info.source) : ''),
-          configured && info.masked ? h('div', { className: 'dph-set-hint' }, h('span', { className: 'dph-set-code' }, info.masked)) : null,
-          h('div', { className: 'dph-set-hint' }, t('settings.env.hint').replace('{env}', info.envName || ''))),
-        h('div', { className: 'dph-set-token-state' },
-          h('div', { className: 'dph-set-field' },
-            h('input', { className: 'dph-input dph-set-input', type: 'password', autoComplete: 'off', 'aria-label': label + ' token', disabled: !writableTokens || busy, placeholder: t('settings.token.placeholder').replace('{platform}', label), value: tokenDraft[platform], onChange: function (e) { var next = Object.assign({}, tokenDraft); next[platform] = fieldValue(e); setTokenDraft(next) } })),
-          h('div', { className: 'dph-set-actions' },
-            h('button', { type: 'button', className: 'dph-btn primary', disabled: !writableTokens || busy || !tokenDraft[platform].trim(), onClick: function () { saveToken(platform) } }, busy ? '…' : t('settings.token.save')),
-            configured ? h('button', { type: 'button', className: 'dph-btn danger', disabled: !writableTokens || busy, onClick: function () { clearToken(platform) } }, t('settings.token.clear')) : null)))
+      return h('div', { className: 'dtr-set-row', key: 'token-' + platform },
+        h('div', { className: 'dtr-set-row-text' },
+          h('div', { className: 'dtr-set-label' }, label + ' ' + t('settings.tokens'), h('span', { className: 'dtr-set-pill ' + (configured ? 'ok' : 'muted') }, configured ? t('settings.token.configured') : t('settings.token.missing'))),
+          h('div', { className: 'dtr-set-hint' }, h('span', { className: 'dtr-set-code' }, info.tokenRef || ''), configured ? ' · ' + sourceLabel(info.source) : ''),
+          configured && info.masked ? h('div', { className: 'dtr-set-hint' }, h('span', { className: 'dtr-set-code' }, info.masked)) : null,
+          h('div', { className: 'dtr-set-hint' }, t('settings.env.hint').replace('{env}', info.envName || ''))),
+        h('div', { className: 'dtr-set-token-state' },
+          h('div', { className: 'dtr-set-field' },
+            h('input', { className: 'dtr-input dtr-set-input', type: 'password', autoComplete: 'off', 'aria-label': label + ' token', disabled: !writableTokens || busy, placeholder: t('settings.token.placeholder').replace('{platform}', label), value: tokenDraft[platform], onChange: function (e) { var next = Object.assign({}, tokenDraft); next[platform] = fieldValue(e); setTokenDraft(next) } })),
+          h('div', { className: 'dtr-set-actions' },
+            h('button', { type: 'button', className: 'dtr-btn primary', disabled: !writableTokens || busy || !tokenDraft[platform].trim(), onClick: function () { saveToken(platform) } }, busy ? '…' : t('settings.token.save')),
+            configured ? h('button', { type: 'button', className: 'dtr-btn danger', disabled: !writableTokens || busy, onClick: function () { clearToken(platform) } }, t('settings.token.clear')) : null)))
     }
 
     function toggleRow(key, label, hint, checked, onChange) {
-      return h('div', { className: 'dph-set-row', key: key },
-        h('div', { className: 'dph-set-row-text' }, h('div', { className: 'dph-set-label' }, label), hint ? h('div', { className: 'dph-set-hint' }, hint) : null),
-        h('label', { className: 'dph-set-toggle' }, h('input', { className: 'dph-set-check', type: 'checkbox', checked: checked, disabled: !writableConfig || saving !== '', onChange: function (e) { onChange(fieldChecked(e)) } })))
+      return h('div', { className: 'dtr-set-row', key: key },
+        h('div', { className: 'dtr-set-row-text' }, h('div', { className: 'dtr-set-label' }, label), hint ? h('div', { className: 'dtr-set-hint' }, hint) : null),
+        h('label', { className: 'dtr-set-toggle' }, h('input', { className: 'dtr-set-check', type: 'checkbox', checked: checked, disabled: !writableConfig || saving !== '', onChange: function (e) { onChange(fieldChecked(e)) } })))
     }
 
     function platformFields(platform) {
       var p = form[platform]
       var label = PLATFORM_LABEL[platform]
-      return h('div', { className: 'dph-set-card', key: platform },
-        h('div', { className: 'dph-set-grid' },
-          h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, label + ' ' + t('settings.tokenRef')),
-            h('input', { className: 'dph-input dph-set-input', value: p.tokenRef, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { tokenRef: fieldValue(e) }) } }),
-            h('span', { className: 'dph-set-hint' }, t('settings.tokenRef.hint').replace('{P}', platform.toUpperCase()).replace('{ENV}', platform === 'github' ? 'GITHUB_TOKEN' : 'GITEE_TOKEN'))),
-          h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, label + ' ' + t('settings.apiBase')),
-            h('input', { className: 'dph-input dph-set-input', value: p.apiBase, placeholder: (data.defaults && data.defaults.apiBase && data.defaults.apiBase[platform]) || '', disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { apiBase: fieldValue(e) }) } }),
-            h('span', { className: 'dph-set-hint' }, t('settings.apiBase.hint').replace('{url}', (data.defaults && data.defaults.apiBase && data.defaults.apiBase[platform]) || '')))),
-        platform === 'github' ? h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ghCommand')),
-          h('input', { className: 'dph-input dph-set-input', value: p.ghCommand, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { ghCommand: fieldValue(e) }) } }),
-          h('span', { className: 'dph-set-hint' }, t('settings.ghCommand.hint'))) : null,
-        h('label', { className: 'dph-set-toggle' }, h('input', { className: 'dph-set-check', type: 'checkbox', checked: p.enabled !== false, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { enabled: fieldChecked(e) }) } }), h('span', null, t('settings.enabled').replace('{platform}', label))))
+      return h('div', { className: 'dtr-set-card', key: platform },
+        h('div', { className: 'dtr-set-grid' },
+          h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, label + ' ' + t('settings.tokenRef')),
+            h('input', { className: 'dtr-input dtr-set-input', value: p.tokenRef, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { tokenRef: fieldValue(e) }) } }),
+            h('span', { className: 'dtr-set-hint' }, t('settings.tokenRef.hint').replace('{P}', platform.toUpperCase()).replace('{ENV}', platform === 'github' ? 'GITHUB_TOKEN' : 'GITEE_TOKEN'))),
+          h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, label + ' ' + t('settings.apiBase')),
+            h('input', { className: 'dtr-input dtr-set-input', value: p.apiBase, placeholder: (data.defaults && data.defaults.apiBase && data.defaults.apiBase[platform]) || '', disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { apiBase: fieldValue(e) }) } }),
+            h('span', { className: 'dtr-set-hint' }, t('settings.apiBase.hint').replace('{url}', (data.defaults && data.defaults.apiBase && data.defaults.apiBase[platform]) || '')))),
+        platform === 'github' ? h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.ghCommand')),
+          h('input', { className: 'dtr-input dtr-set-input', value: p.ghCommand, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { ghCommand: fieldValue(e) }) } }),
+          h('span', { className: 'dtr-set-hint' }, t('settings.ghCommand.hint'))) : null,
+        h('label', { className: 'dtr-set-toggle' }, h('input', { className: 'dtr-set-check', type: 'checkbox', checked: p.enabled !== false, disabled: !writableConfig || saving !== '', onChange: function (e) { patchPlatform(platform, { enabled: fieldChecked(e) }) } }), h('span', null, t('settings.enabled').replace('{platform}', label))))
     }
 
-    return h('div', { className: 'dph-root dph-set-root' },
+    return h('div', { className: 'dtr-root dtr-set-root' },
       h('style', null, CSS),
-      h('div', { className: 'dph-set-shell' },
-        h('header', { className: 'dph-set-header' },
-          h('div', { className: 'dph-set-eyebrow' }, 'DSH · dsh-project-hub'),
-          h('h1', { className: 'dph-set-title' }, t('settings.title')),
-          h('p', { className: 'dph-set-sub' }, t('settings.sub'))),
-        message ? h('div', { className: 'dph-set-msg ' + (message.kind === 'ok' ? 'ok' : 'err'), role: message.kind === 'ok' ? 'status' : 'alert' }, message.text) : null,
-        error ? h('div', { className: 'dph-set-msg err', role: 'alert' }, error.message) : null,
-        !writableConfig ? h('div', { className: 'dph-set-msg err' }, t('settings.readonly.config')) : null,
-        !writableTokens ? h('div', { className: 'dph-set-msg err' }, t('settings.readonly.tokens')) : null,
-        h('section', { className: 'dph-set-section' },
-          h('h2', { className: 'dph-set-section-title' }, t('settings.tokens')),
-          h('p', { className: 'dph-set-hint' }, t('settings.tokens.hint')),
-          h('div', { className: 'dph-set-card' }, tokenRow('github'), h('div', { className: 'dph-set-divider' }), tokenRow('gitee'))),
-        h('section', { className: 'dph-set-section' },
-          h('h2', { className: 'dph-set-section-title' }, t('settings.policy')),
-          h('p', { className: 'dph-set-hint' }, t('settings.policy.hint')),
-          h('div', { className: 'dph-set-card' },
+      h('div', { className: 'dtr-set-shell' },
+        h('header', { className: 'dtr-set-header' },
+          h('div', { className: 'dtr-set-eyebrow' }, 'DSH · dsh-tracker'),
+          h('h1', { className: 'dtr-set-title' }, t('settings.title')),
+          h('p', { className: 'dtr-set-sub' }, t('settings.sub'))),
+        message ? h('div', { className: 'dtr-set-msg ' + (message.kind === 'ok' ? 'ok' : 'err'), role: message.kind === 'ok' ? 'status' : 'alert' }, message.text) : null,
+        error ? h('div', { className: 'dtr-set-msg err', role: 'alert' }, error.message) : null,
+        !writableConfig ? h('div', { className: 'dtr-set-msg err' }, t('settings.readonly.config')) : null,
+        !writableTokens ? h('div', { className: 'dtr-set-msg err' }, t('settings.readonly.tokens')) : null,
+        h('section', { className: 'dtr-set-section' },
+          h('h2', { className: 'dtr-set-section-title' }, t('settings.tokens')),
+          h('p', { className: 'dtr-set-hint' }, t('settings.tokens.hint')),
+          h('div', { className: 'dtr-set-card' }, tokenRow('github'), h('div', { className: 'dtr-set-divider' }), tokenRow('gitee'))),
+        h('section', { className: 'dtr-set-section' },
+          h('h2', { className: 'dtr-set-section-title' }, t('settings.policy')),
+          h('p', { className: 'dtr-set-hint' }, t('settings.policy.hint')),
+          h('div', { className: 'dtr-set-card' },
             toggleRow('write', t('settings.writeEnabled'), t('settings.writeEnabled.hint'), form.writeEnabled, function (v) { patchForm(function () { return { writeEnabled: v } }) }),
-            h('div', { className: 'dph-set-divider' }),
+            h('div', { className: 'dtr-set-divider' }),
             toggleRow('agentwrite', t('settings.agentWrites'), t('settings.agentWrites.hint'), form.agentWrites, function (v) { patchForm(function () { return { agentWrites: v } }) }),
-            h('div', { className: 'dph-set-divider' }),
+            h('div', { className: 'dtr-set-divider' }),
             toggleRow('dry', t('settings.dryRun'), t('settings.dryRun.hint'), form.dryRun, function (v) { patchForm(function () { return { dryRun: v } }) }),
-            h('div', { className: 'dph-set-divider' }),
-            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.allowRepos')),
-              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 3, placeholder: 'owner/repo', value: form.allowRepos, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { allowRepos: fieldValue(e) } }) } }),
-              h('span', { className: 'dph-set-hint' }, t('settings.allowRepos.hint'))),
-            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.allowHosts')),
-              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 2, placeholder: 'api.github.com', value: form.allowHosts, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { allowHosts: fieldValue(e) } }) } }),
-              h('span', { className: 'dph-set-hint' }, t('settings.allowHosts.hint'))),
-            h('div', { className: 'dph-set-actions' },
-              h('button', { type: 'button', className: 'dph-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
-        h('section', { className: 'dph-set-section' },
-          h('h2', { className: 'dph-set-section-title' }, t('settings.localRoots')),
-          h('p', { className: 'dph-set-hint' }, t('settings.localRoots.hint')),
-          h('div', { className: 'dph-set-card' },
-            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.localRoots')),
-              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 3, placeholder: 'D:\\Projects', value: form.localRoots, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { localRoots: fieldValue(e) } }) } }),
-              h('span', { className: 'dph-set-hint' }, t('settings.localRoots.example'))))),
-        h('section', { className: 'dph-set-section' },
-          h('h2', { className: 'dph-set-section-title' }, t('settings.advanced')),
-          h('div', { className: 'dph-set-actions' }, h('button', { type: 'button', className: 'dph-btn', 'aria-expanded': advanced, onClick: function () { setAdvanced(!advanced) } }, t('settings.advanced') + (advanced ? ' ▴' : ' ▾'))),
+            h('div', { className: 'dtr-set-divider' }),
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.allowRepos')),
+              h('textarea', { className: 'dtr-input dtr-set-input dtr-set-textarea', rows: 3, placeholder: 'owner/repo', value: form.allowRepos, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { allowRepos: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.allowRepos.hint'))),
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.allowHosts')),
+              h('textarea', { className: 'dtr-input dtr-set-input dtr-set-textarea', rows: 2, placeholder: 'api.github.com', value: form.allowHosts, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { allowHosts: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.allowHosts.hint'))),
+            h('div', { className: 'dtr-set-actions' },
+              h('button', { type: 'button', className: 'dtr-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
+        h('section', { className: 'dtr-set-section' },
+          h('h2', { className: 'dtr-set-section-title' }, t('settings.localRoots')),
+          h('p', { className: 'dtr-set-hint' }, t('settings.localRoots.hint')),
+          h('div', { className: 'dtr-set-card' },
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.localRoots')),
+              h('textarea', { className: 'dtr-input dtr-set-input dtr-set-textarea', rows: 3, placeholder: 'D:\\Projects', value: form.localRoots, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { localRoots: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.localRoots.example'))))),
+        h('section', { className: 'dtr-set-section' },
+          h('h2', { className: 'dtr-set-section-title' }, t('settings.advanced')),
+          h('div', { className: 'dtr-set-actions' }, h('button', { type: 'button', className: 'dtr-btn', 'aria-expanded': advanced, onClick: function () { setAdvanced(!advanced) } }, t('settings.advanced') + (advanced ? ' ▴' : ' ▾'))),
           advanced ? h('div', null, platformFields('github'), h('div', { style: { height: '10px' } }), platformFields('gitee')) : null),
-        h('section', { className: 'dph-set-section' },
-          h('h2', { className: 'dph-set-section-title' }, t('tickets.settings.title')),
-          h('p', { className: 'dph-set-hint' }, t('tickets.settings.hint')),
-          h('div', { className: 'dph-set-card' },
+        h('section', { className: 'dtr-set-section' },
+          h('h2', { className: 'dtr-set-section-title' }, t('tickets.settings.title')),
+          h('p', { className: 'dtr-set-hint' }, t('tickets.settings.hint')),
+          h('div', { className: 'dtr-set-card' },
             toggleRow('ticketsEnabled', t('settings.ticketsEnabled'), t('settings.ticketsEnabled.hint'), form.ticketsEnabled, function (v) { patchForm(function () { return { ticketsEnabled: v } }) }),
-            h('div', { className: 'dph-set-divider' }),
+            h('div', { className: 'dtr-set-divider' }),
             toggleRow('ticketAutoPr', t('settings.ticketAutoPr'), t('settings.ticketAutoPr.hint'), form.ticketAutoPr, function (v) { patchForm(function () { return { ticketAutoPr: v } }) }),
-            h('div', { className: 'dph-set-divider' }),
+            h('div', { className: 'dtr-set-divider' }),
             toggleRow('ticketAutoRun', t('settings.ticketAutoRun'), t('settings.ticketAutoRun.hint'), form.ticketAutoRun, function (v) { patchForm(function () { return { ticketAutoRun: v } }) }),
-            h('div', { className: 'dph-set-divider' }),
-            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketLabels')),
-              h('input', { className: 'dph-input dph-set-input', value: form.ticketLabels, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketLabels: fieldValue(e) } }) } }),
-              h('span', { className: 'dph-set-hint' }, t('settings.ticketLabels.hint'))),
-            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketMentions')),
-              h('input', { className: 'dph-input dph-set-input', value: form.ticketMentions, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketMentions: fieldValue(e) } }) } }),
-              h('span', { className: 'dph-set-hint' }, t('settings.ticketMentions.hint'))),
-            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketRepos')),
-              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 2, placeholder: 'owner/repo', value: form.ticketRepos, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketRepos: fieldValue(e) } }) } }),
-              h('span', { className: 'dph-set-hint' }, t('settings.ticketRepos.hint'))),
-            h('div', { className: 'dph-set-grid' },
-              h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketPreset')),
-                h('input', { className: 'dph-input dph-set-input', value: form.ticketPreset, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketPreset: fieldValue(e) } }) } }),
-                h('span', { className: 'dph-set-hint' }, t('settings.ticketPreset.hint'))),
-              h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketTimeoutSec')),
-                h('input', { className: 'dph-input dph-set-input', type: 'number', min: 30, max: 3600, value: form.ticketTimeoutSec, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketTimeoutSec: fieldValue(e) } }) } }),
-                h('span', { className: 'dph-set-hint' }, t('settings.ticketTimeoutSec.hint')))),
-            h('div', { className: 'dph-set-actions' },
-              h('button', { type: 'button', className: 'dph-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
-        h('section', { className: 'dph-set-section' },
-          h('h2', { className: 'dph-set-section-title' }, t('settings.more')),
-          h('p', { className: 'dph-set-hint' }, t('settings.more.body')))))
+            h('div', { className: 'dtr-set-divider' }),
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.ticketLabels')),
+              h('input', { className: 'dtr-input dtr-set-input', value: form.ticketLabels, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketLabels: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketLabels.hint'))),
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.ticketMentions')),
+              h('input', { className: 'dtr-input dtr-set-input', value: form.ticketMentions, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketMentions: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketMentions.hint'))),
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.ticketRepos')),
+              h('textarea', { className: 'dtr-input dtr-set-input dtr-set-textarea', rows: 2, placeholder: 'owner/repo', value: form.ticketRepos, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketRepos: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketRepos.hint'))),
+            h('div', { className: 'dtr-set-grid' },
+              h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.ticketPreset')),
+                h('input', { className: 'dtr-input dtr-set-input', value: form.ticketPreset, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketPreset: fieldValue(e) } }) } }),
+                h('span', { className: 'dtr-set-hint' }, t('settings.ticketPreset.hint'))),
+              h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.ticketTimeoutSec')),
+                h('input', { className: 'dtr-input dtr-set-input', type: 'number', min: 30, max: 3600, value: form.ticketTimeoutSec, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketTimeoutSec: fieldValue(e) } }) } }),
+                h('span', { className: 'dtr-set-hint' }, t('settings.ticketTimeoutSec.hint')))),
+            h('div', { className: 'dtr-set-actions' },
+              h('button', { type: 'button', className: 'dtr-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
+        h('section', { className: 'dtr-set-section' },
+          h('h2', { className: 'dtr-set-section-title' }, t('settings.more')),
+          h('p', { className: 'dtr-set-hint' }, t('settings.more.body')))))
   }
 
   window.__ModuleLoader__.load({ id: PACKAGE, factory: factory })

@@ -1,6 +1,6 @@
 /**
- * 项目看板 — browser half. Registers one sidebar entry, one keyed main page and the DSH Settings section.
- * Talks only to this package's owner-authenticated Host routes under /api/dsh-project-hub.
+ * 项目追踪 — browser half. Registers one sidebar entry, one keyed main page and the DSH Settings section.
+ * Talks only to this package's owner-authenticated Host routes under /api/dsh-tracker.
  * Delivered through the DSH client module loader; the only runtime import is react.
  */
 (function () {
@@ -9,10 +9,10 @@
   var React = null
   var h = null
 
-  var PACKAGE = 'dsh-project-hub'
-  var PANEL_ID = 'dsh-project-hub'
-  var NS = 'dshProjectHub'
-  var API_BASE = 'api/dsh-project-hub/'
+  var PACKAGE = 'dsh-tracker'
+  var PANEL_ID = 'dsh-tracker'
+  var NS = 'dshTracker'
+  var API_BASE = 'api/dsh-tracker/'
 
 
   function t(key) {

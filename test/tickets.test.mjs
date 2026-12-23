@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-process.env.PROJECT_HUB_STATE_DIR = path.join(os.tmpdir(), 'dsh-project-hub-tickets-' + process.pid)
+process.env.TRACKER_STATE_DIR = path.join(os.tmpdir(), 'dsh-tracker-tickets-' + process.pid)
 const { createTicket, listTickets, runTicket, cancelTicket, retryTicket, ticketPolicy, lastAssistantText, triggerKeyOf, pollTicketRepo, recoverTickets, pumpTickets, pruneSeen } =
   await import('../lib/tickets.js')
 const { clearScanCache } = await import('../lib/localgit.js')
@@ -68,7 +68,7 @@ function fakeWorkerCtx({ onPrompt, endReason } = {}) {
     get(name) {
       return name === 'sessionController' ? controller : null
     },
-    __stateDir: process.env.PROJECT_HUB_STATE_DIR,
+    __stateDir: process.env.TRACKER_STATE_DIR,
     sessions
   }
   return { ctx, sessions }
@@ -79,12 +79,12 @@ test('ticketPolicy defaults are all off; ticket create refuses without ticketsEn
   assert.equal(policy.enabled, false)
   assert.equal(policy.autoPr, false)
   assert.equal(policy.preset, 'standard')
-  const ctx = { __stateDir: process.env.PROJECT_HUB_STATE_DIR, get: () => null }
+  const ctx = { __stateDir: process.env.TRACKER_STATE_DIR, get: () => null }
   await assert.rejects(() => createTicket(ctx, {}, { platform: 'github', project: 'alice/demo', title: 'x' }), /ticket engine is disabled/)
 })
 
 test('createTicket validates, dedupes by triggerKey, and lists newest first', async () => {
-  const base = process.env.PROJECT_HUB_STATE_DIR + '-dedupe'
+  const base = process.env.TRACKER_STATE_DIR + '-dedupe'
   fs.rmSync(base, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: base }
   const config = { ticketsEnabled: true }
@@ -171,7 +171,7 @@ test('runTicket: worktree worker → commit → draft PR → result comment, tic
 
 test('runTicket without ticketsEnabled refuses; a missing checkout fails the ticket with a clear error', async () => {
   const { ctx } = fakeWorkerCtx()
-  ctx.__stateDir = process.env.PROJECT_HUB_STATE_DIR + '-missing'
+  ctx.__stateDir = process.env.TRACKER_STATE_DIR + '-missing'
   const config = { ticketsEnabled: true, localRoots: [os.tmpdir()] }
   const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'no/such-repo-xyz', title: 'Missing repo' })
   const failed = await runTicket(ctx, config, ticket.id, {})
@@ -182,7 +182,7 @@ test('runTicket without ticketsEnabled refuses; a missing checkout fails the tic
 
 test('cancelTicket marks a queued ticket cancelled; retryTicket re-queues only failed/cancelled', async () => {
   const { ctx } = fakeWorkerCtx()
-  ctx.__stateDir = process.env.PROJECT_HUB_STATE_DIR + '-cancel'
+  ctx.__stateDir = process.env.TRACKER_STATE_DIR + '-cancel'
   fs.rmSync(ctx.__stateDir, { recursive: true, force: true })
   const config = { ticketsEnabled: true }
   const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Cancel me' })
@@ -214,7 +214,7 @@ test('lastAssistantText picks the final non-empty assistant text', () => {
 })
 
 test('pollTicketRepo enqueues label and mention triggers once, skipping bot/own comments', async () => {
-  const state = process.env.PROJECT_HUB_STATE_DIR + '-poll'
+  const state = process.env.TRACKER_STATE_DIR + '-poll'
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
   const config = { ticketsEnabled: true, ticketLabels: ['dsh-fix'], ticketMentions: ['@dsh'], ticketRepos: ['alice/demo'] }
@@ -256,7 +256,7 @@ test('pollTicketRepo enqueues label and mention triggers once, skipping bot/own 
 
 test('ticket routes: list/create/run/cancel/retry/poll with the shared route factory', async () => {
   const { createRoutes } = await import('../lib/routes.js')
-  const state = process.env.PROJECT_HUB_STATE_DIR + '-routes'
+  const state = process.env.TRACKER_STATE_DIR + '-routes'
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
   const config = { ticketsEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo'] }
@@ -264,7 +264,7 @@ test('ticket routes: list/create/run/cancel/retry/poll with the shared route fac
   const call = async (path, init = {}) => {
     const route = routes.find((r) => r.path.endsWith('/' + path.split('?')[0]))
     assert.ok(route, 'route ' + path + ' exists')
-    const res = await route.fetch(new Request('http://x/api/dsh-project-hub/' + path, { headers: { 'content-type': 'application/json' }, ...init }))
+    const res = await route.fetch(new Request('http://x/api/dsh-tracker/' + path, { headers: { 'content-type': 'application/json' }, ...init }))
     return { status: res.status, body: await res.json() }
   }
   const list = await call('tickets')
@@ -287,11 +287,11 @@ test('ticket routes: list/create/run/cancel/retry/poll with the shared route fac
 
 test('ticket routes are disabled by default (ticketsEnabled=false)', async () => {
   const { createRoutes } = await import('../lib/routes.js')
-  const ctx = { get: () => null, __stateDir: process.env.PROJECT_HUB_STATE_DIR + '-off' }
+  const ctx = { get: () => null, __stateDir: process.env.TRACKER_STATE_DIR + '-off' }
   const { routes } = createRoutes({ ctx, config: {}, loadAccounts: async () => [], fetchImpl: async () => json({}) })
   const route = routes.find((r) => r.path.endsWith('/ticket/create'))
   const res = await route.fetch(
-    new Request('http://x/api/dsh-project-hub/ticket/create', {
+    new Request('http://x/api/dsh-tracker/ticket/create', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'x' })
@@ -333,7 +333,7 @@ test('a worker turn that ends with error/aborted is a failed ticket, not done, a
 })
 
 test('recoverTickets marks stale running tickets failed with a clear error, returns empty when disabled', async () => {
-  const state = process.env.PROJECT_HUB_STATE_DIR + '-recover'
+  const state = process.env.TRACKER_STATE_DIR + '-recover'
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
   const config = { ticketsEnabled: true, ticketAutoRun: true }
@@ -355,7 +355,7 @@ test('recoverTickets marks stale running tickets failed with a clear error, retu
 })
 
 test('pumpTickets only runs when ticketAutoRun is on, takes the oldest queued ticket, and starts it once', async () => {
-  const state = process.env.PROJECT_HUB_STATE_DIR + '-pump'
+  const state = process.env.TRACKER_STATE_DIR + '-pump'
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
   const off = await createTicket(ctx, { ticketsEnabled: true }, { platform: 'github', project: 'alice/demo', title: 'Queued off' })

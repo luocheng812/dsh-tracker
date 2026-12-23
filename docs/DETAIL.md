@@ -1,1 +1,1 @@
-![Project board panel illustration](preview.svg)
+![Project tracker panel illustration](preview.svg)

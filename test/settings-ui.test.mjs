@@ -10,13 +10,13 @@ function settingsPayload(over = {}) {
       allowRepos: [],
       dryRun: false,
       allowHosts: [],
-      github: { enabled: true, tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', apiBase: '' },
-      gitee: { enabled: true, tokenRef: 'PROJECT_HUB_GITEE_TOKEN', apiBase: '' },
+      github: { enabled: true, tokenRef: 'TRACKER_GITHUB_TOKEN', apiBase: '' },
+      gitee: { enabled: true, tokenRef: 'TRACKER_GITEE_TOKEN', apiBase: '' },
       ...over
     },
     tokens: {
-      github: { tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', configured: true, source: 'file', masked: 'ghp_…abcd', writable: true, envName: 'GITHUB_TOKEN' },
-      gitee: { tokenRef: 'PROJECT_HUB_GITEE_TOKEN', configured: false, source: null, masked: null, writable: true, envName: 'GITEE_TOKEN' }
+      github: { tokenRef: 'TRACKER_GITHUB_TOKEN', configured: true, source: 'file', masked: 'ghp_…abcd', writable: true, envName: 'GITHUB_TOKEN' },
+      gitee: { tokenRef: 'TRACKER_GITEE_TOKEN', configured: false, source: null, masked: null, writable: true, envName: 'GITEE_TOKEN' }
     },
     writable: { config: true, tokens: true },
     defaults: { tokenRefs: {}, envNames: {}, apiBase: { github: 'https://api.github.com', gitee: 'https://gitee.com/api/v5' } },
@@ -35,7 +35,7 @@ async function openSettings(extra = {}, { lang = 'zh' } = {}) {
     ...extra
   }
   const handler = async (url, init) => {
-    if (String(url).includes('/api/dsh-project-hub/settings') && (init.method ?? 'GET') === 'POST') {
+    if (String(url).includes('/api/dsh-tracker/settings') && (init.method ?? 'GET') === 'POST') {
       const body = init.body ? JSON.parse(init.body) : {}
       calls.push(body)
       const fn = routes['POST settings']
@@ -47,7 +47,7 @@ async function openSettings(extra = {}, { lang = 'zh' } = {}) {
   ui.setHandler(handler)
   const Settings = ui.registrations['settings.section']
   assert.ok(Settings, 'settings.section must be registered')
-  await ui.render(Settings, { id: 'dsh-project-hub' })
+  await ui.render(Settings, { id: 'dsh-tracker' })
   return { ui, calls, Settings }
 }
 
@@ -60,9 +60,9 @@ test('client registers settings.section + settings.section.icon alongside the hu
     assert.ok(ui.registrations['settings.section.icon'])
     // The plugin manager claims a settings.section for its bundle row only when the
     // entry declares the registering package as its module (shows a Configure control).
-    assert.equal(ui.registrationOptions['settings.section'].module, 'dsh-project-hub')
-    assert.equal(ui.registrationOptions['settings.section.icon'].module, 'dsh-project-hub')
-    assert.ok(ui.fetchCalls.some((c) => c.url.includes('api/dsh-project-hub/local')))
+    assert.equal(ui.registrationOptions['settings.section'].module, 'dsh-tracker')
+    assert.equal(ui.registrationOptions['settings.section.icon'].module, 'dsh-tracker')
+    assert.ok(ui.fetchCalls.some((c) => c.url.includes('api/dsh-tracker/local')))
   } finally {
     await ui.unmount()
   }
@@ -72,17 +72,17 @@ test('settings page renders token status without echoing the stored token, and t
   const { ui } = await openSettings()
   try {
     const text = ui.text()
-    assert.match(text, /项目看板设置/)
+    assert.match(text, /项目追踪设置/)
     assert.match(text, /账号令牌/)
     assert.match(text, /已配置/)
     assert.match(text, /未配置/)
     assert.match(text, /ghp_…abcd/)
     assert.equal(text.includes('ghp_secret_value'), false)
     assert.match(text, /允许写操作/)
-    assert.match(text, /允许 DSH agent 通过 project_hub 写操作/)
+    assert.match(text, /允许 DSH agent 通过 tracker 写操作/)
     assert.match(text, /agentWrites/)
     assert.match(text, /dry-run/)
-    assert.match(text, /PROJECT_HUB_GITHUB_TOKEN/)
+    assert.match(text, /TRACKER_GITHUB_TOKEN/)
     const checkboxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
     assert.ok(checkboxes.length >= 2)
     assert.equal(checkboxes[0].checked, false)
@@ -158,7 +158,7 @@ test('settings page surfaces a save error message', async () => {
       if (String(url).includes('/settings') && (init.method ?? 'GET') === 'POST') return jsonResponse({ ok: false, error: { code: 'conflict', message: 'editor rejected' } }, 409)
       return routeTable({ 'GET settings': () => settingsPayload() })(url, init)
     })
-    await ui.render(ui.registrations['settings.section'], { id: 'dsh-project-hub' })
+    await ui.render(ui.registrations['settings.section'], { id: 'dsh-tracker' })
     const boxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
     await ui.click(boxes[0])
     await ui.clickButton('保存设置')

@@ -33,7 +33,7 @@ export async function mountClient({ lang = 'zh' } = {}) {
   const { createRoot } = await import('react-dom/client')
   window.__ModuleLoader__ = {
     load(def) {
-      window.__dshHubModule = def
+      window.__dshTrackerModule = def
     }
   }
   const fetchCalls = []
@@ -45,7 +45,7 @@ export async function mountClient({ lang = 'zh' } = {}) {
   }
   window.confirm = () => true
   window.eval(clientSource)
-  const definition = window.__dshHubModule
+  const definition = window.__dshTrackerModule
   if (!definition) throw new Error('client module did not register')
   const registrations = {}
   const registrationOptions = {}
@@ -158,7 +158,7 @@ export async function mountClient({ lang = 'zh' } = {}) {
 export function routeTable(handlers) {
   return async (url, init = {}) => {
     const u = new URL(url, 'http://localhost/')
-    const name = u.pathname.replace(/^.*\/api\/dsh-project-hub\//, '').replace(/^api\/dsh-project-hub\//, '')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '').replace(/^api\/dsh-tracker\//, '')
     const method = init.method ?? 'GET'
     const key = method + ' ' + name
     const fn = handlers[key] ?? handlers[name]

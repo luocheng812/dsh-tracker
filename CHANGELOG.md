@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.4.0 (2026-12-23) — 改名 dsh-tracker（原 dsh-project-hub）
+
+### Changed
+
+- **插件改名**：`dsh-project-hub` → **`dsh-tracker`**；agent 工具 `project_hub` → **`tracker`**；runtime skill `project-hub` → **`tracker`**；显示名「项目看板 / Project board」→「**项目追踪 / Project tracker**」。
+- **同步改名**：路由前缀 `/api/dsh-tracker`，HTTP effect 标签 `dsh-tracker: …`，state 目录 `%LOCALAPPDATA%\dsh-tracker`（env `TRACKER_STATE_DIR`），凭据引用默认 `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN`（旧引用仍可通过显式 `tokenRef` 配置），CSS 前缀 `dth-`（原 `dph-`），`lib/tracker.js`（原 `lib/hub.js`），`TRACKER_TOOL` / `runTracker` / `createTrackerTool` / `registerTrackerSkill` 等内部符号。
+- **GitHub 仓库**：旧 `luocheng812/dsh-project-hub` → `luocheng812/dsh-tracker`（旧名不再存在）。
+- **测试**：168 tests pass（全部旧名断言改成新名）。
+
+
 ### Added — M2 工单引擎 `ticketsEnabled`（持久队列 → 独立会话 + worktree → 结果回帖/草稿 PR）
 
 - **重启恢复 + 排队泵（同轮）**：`apply` 在 `ticketsEnabled` 时注册 15s ticker：启动时 `recoverTickets` 把上个进程遗留的 `running` 工单标 **failed**（`interrupted by DSH restart/reload…`，可 `ticket_retry`），不会永远卡住；`ticketAutoRun: true` 时 `pumpTickets` 按 `createdAt` FIFO 每 tick 起一张 queued 工单（默认 false 时 queued 仍等 `ticket_run`/界面运行）。`seen` 去重表按时间裁剪到最新 2000 条。

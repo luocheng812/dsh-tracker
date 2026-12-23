@@ -168,22 +168,22 @@ test('GET /local and /local/repo serve read-only repo data and reject unknown di
     const repo = makeRepo(root, 'route-repo', { dirty: true })
     clearScanCache()
     const routes = createRoutes({ ctx: { get: () => null }, config: { localRoots: [root], stateDir: path.join(root, 'state') }, loadAccounts: async () => [] }).routes
-    const list = routes.find((r) => r.path === '/api/dsh-project-hub/local')
-    const one = routes.find((r) => r.path === '/api/dsh-project-hub/local/repo')
+    const list = routes.find((r) => r.path === '/api/dsh-tracker/local')
+    const one = routes.find((r) => r.path === '/api/dsh-tracker/local/repo')
     assert.ok(list && list.methods.includes('GET'))
     assert.ok(one && one.methods.includes('GET'))
-    const res = await list.fetch(new Request('http://x/api/dsh-project-hub/local?refresh=1'))
+    const res = await list.fetch(new Request('http://x/api/dsh-tracker/local?refresh=1'))
     const body = await res.json()
     assert.equal(body.ok, true)
     assert.equal(body.value.counts.total, 1)
     assert.equal(body.value.repos[0].name, 'route-repo')
     assert.equal(body.value.repos[0].changed.length, 1)
-    const detail = await one.fetch(new Request('http://x/api/dsh-project-hub/local/repo?dir=' + encodeURIComponent(repo)))
+    const detail = await one.fetch(new Request('http://x/api/dsh-tracker/local/repo?dir=' + encodeURIComponent(repo)))
     const dbody = await detail.json()
     assert.equal(dbody.ok, true)
     assert.equal(dbody.value.name, 'route-repo')
     assert.ok(Array.isArray(dbody.value.commits))
-    const missing = await one.fetch(new Request('http://x/api/dsh-project-hub/local/repo?dir=' + encodeURIComponent(path.join(root, '..', 'elsewhere'))))
+    const missing = await one.fetch(new Request('http://x/api/dsh-tracker/local/repo?dir=' + encodeURIComponent(path.join(root, '..', 'elsewhere'))))
     assert.equal(missing.status, 404)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
@@ -202,12 +202,12 @@ test('localRoots is editable through the settings route and validated', async ()
     }
     const ctx = {
       get: (name) => (name === 'configEditor' ? editor : null),
-      fiber: { entry: { id: 'dsh-project-hub' } }
+      fiber: { entry: { id: 'dsh-tracker' } }
     }
     const routes = createRoutes({ ctx, config: { stateDir: path.join(root, 'state') }, loadAccounts: async () => [] }).routes
     const route = routes.find((r) => r.path.endsWith('/settings'))
     const res = await route.fetch(
-      new Request('http://x/api/dsh-project-hub/settings', {
+      new Request('http://x/api/dsh-tracker/settings', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ localRoots: [root, ' ' + root + ' ', 'relative/nope'] })
@@ -216,7 +216,7 @@ test('localRoots is editable through the settings route and validated', async ()
     assert.equal(res.status, 400)
     assert.equal(edits.length, 0)
     const res2 = await route.fetch(
-      new Request('http://x/api/dsh-project-hub/settings', {
+      new Request('http://x/api/dsh-tracker/settings', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ localRoots: [root, ' ' + root + ' '] })
@@ -263,22 +263,22 @@ test('scanRepos reports ahead and no-upstream accurately against a bare remote',
   }
 })
 
-test('project_hub local actions list repos and a single repo, read-only', async () => {
-  const { runProjectHub } = await import('../lib/tools.js')
+test('tracker local actions list repos and a single repo, read-only', async () => {
+  const { runTracker } = await import('../lib/tools.js')
   const { mkdtempSync: mk, rmSync } = fs
   const root = mk(path.join(os.tmpdir(), 'dsh-ph-tool-'))
   try {
     makeRepo(root, 'tool-repo')
     clearScanCache()
     const ctx = { get: () => null }
-    const out = await runProjectHub({ action: 'local' }, {}, { ctx, config: { localRoots: [root] } })
+    const out = await runTracker({ action: 'local' }, {}, { ctx, config: { localRoots: [root] } })
     assert.match(out, /本地 git 仓库 \(1\)/)
     assert.match(out, /tool-repo/)
-    const one = await runProjectHub({ action: 'local_repo', dir: path.join(root, 'tool-repo') }, {}, { ctx, config: { localRoots: [root] } })
+    const one = await runTracker({ action: 'local_repo', dir: path.join(root, 'tool-repo') }, {}, { ctx, config: { localRoots: [root] } })
     assert.match(one, /local tool-repo ·/)
     assert.match(one, /init tool-repo/)
-    await assert.rejects(() => runProjectHub({ action: 'local_repo', dir: path.join(root, 'missing') }, {}, { ctx, config: { localRoots: [root] } }), /not found/)
-    await assert.rejects(() => runProjectHub({ action: 'local_repo' }, {}, { ctx, config: { localRoots: [root] } }), /dir/)
+    await assert.rejects(() => runTracker({ action: 'local_repo', dir: path.join(root, 'missing') }, {}, { ctx, config: { localRoots: [root] } }), /not found/)
+    await assert.rejects(() => runTracker({ action: 'local_repo' }, {}, { ctx, config: { localRoots: [root] } }), /dir/)
   } finally {
     rmSync(root, { recursive: true, force: true })
     clearScanCache()
@@ -306,8 +306,8 @@ test('parseStatus collapses porcelain XY pairs to the labels the UI understands'
   assert.equal(st.changed[3].from, 'src/old-name.js')
 })
 
-test('project_hub action=local honors the documented dir filter', async () => {
-  const { runProjectHub } = await import('../lib/tools.js')
+test('tracker action=local honors the documented dir filter', async () => {
+  const { runTracker } = await import('../lib/tools.js')
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-tool-dir-'))
   try {
     makeRepo(root, 'one')
@@ -315,10 +315,10 @@ test('project_hub action=local honors the documented dir filter', async () => {
     clearScanCache()
     const ctx = { get: () => null }
     const config = { localRoots: [root] }
-    const filtered = await runProjectHub({ action: 'local', dir: path.join(root, 'two') }, {}, { ctx, config })
+    const filtered = await runTracker({ action: 'local', dir: path.join(root, 'two') }, {}, { ctx, config })
     assert.match(filtered, /two/)
     assert.equal(filtered.includes('- one ·'), false)
-    const none = await runProjectHub({ action: 'local', dir: path.join(root, 'nope') }, {}, { ctx, config })
+    const none = await runTracker({ action: 'local', dir: path.join(root, 'nope') }, {}, { ctx, config })
     assert.match(none, /匹配 0 \/ 共 2/)
     assert.equal(none.includes('- one ·'), false)
   } finally {

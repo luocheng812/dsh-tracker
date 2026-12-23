@@ -1,10 +1,10 @@
-# 项目看板（dsh-project-hub）
+# 项目追踪（dsh-tracker）
 
-> 源码：https://github.com/luocheng812/dsh-project-hub · Issue：https://github.com/luocheng812/dsh-project-hub/issues
+> 源码：https://github.com/luocheng812/dsh-tracker · Issue：https://github.com/luocheng812/dsh-tracker/issues
 
 在 DeepSeek Harness（DSH）里**先看本地 git 状态，再下钻 GitHub / Gitee 的 Issue、Milestone 与 Pull Request**：一屏回答「哪些项目有没提交/没推送的东西，哪个最后改过」，不用先看别人的 issue 面板。
 
-当前版本 **0.3.3**。安装后从 DSH 侧栏点击「项目看板」（英文界面为 Project board）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub/Gitee 的 issue/milestone/PR。
+当前版本 **0.4.0**。安装后从 DSH 侧栏点击「项目追踪」（英文界面为 Project tracker）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub/Gitee 的 issue/milestone/PR。
 
 > 写操作默认关闭。默认只读；要写入，必须在 profile 的 `cordis.patch.yml` 里显式设置 `writeEnabled: true`，并遵守 `allowRepos`。只读模式下界面隐藏所有写控件，Host 端写路由也一律返回 `forbidden`。
 
@@ -28,13 +28,13 @@
 
 ![远端主界面（暗色）](docs/screenshots/home-dark.png)
 
-![DSH 设置 → 项目看板](docs/screenshots/settings-light.png)
+![DSH 设置 → 项目追踪](docs/screenshots/settings-light.png)
 
 > 截图由 `scripts/preview-ui.mjs` 用真实 `client.js`（React + jsdom + mock Host API）+ headless Chrome 渲染；「我的项目」用的是本机 24 个仓库的真实 `git status`/`git log` 快照，亮/暗主题用 DSH 主题 token 的明暗两套取值。完整列表见 `docs/screenshots/`（含 `milestones-light.png`、`pull-detail-light.png`、`settings-dark.png`）。
 
 ## 默认页：「我的项目」= 你的本地 git 仓库
 
-打开「项目看板」看到的第一屏不是远端 issue，而是**本机的 git 仓库状态**（只读）：
+打开「项目追踪」看到的第一屏不是远端 issue，而是**本机的 git 仓库状态**（只读）：
 
 - 顶部 5 格：`本地仓库`、`需要你处理`（有未提交改动或有未推送提交的仓库数）、`有未提交改动`、`有未推送提交`、`没有上游`。
 - 左列：默认筛「需要注意」，另有「全部 / 未提交 / 未推送」；每条显示仓库名、当前分支、平台、未提交数 / ahead / behind、最后提交日期与主题。支持按名字 / 路径 / 远端（owner/repo）筛选。
@@ -47,7 +47,7 @@
 ### 扫描哪些本地仓库？
 
 - 默认**不用配置**：读取 DSH 的**工作区列表**（`ctx.workspaceRegistry.list()`）以及它们所在的父目录（父目录为一级子目录）。
-- 也可以在 **DSH 设置 →「项目看板」→「本地扫描目录（localRoots）」**里，每行写一个绝对目录（如 `D:\\Projects`、`D:\\Projects\\work`）：扫描该目录本身（若是 git 仓库）以及它的一级子目录里的 `.git`。写配置优先于自动发现。
+- 也可以在 **DSH 设置 →「项目追踪」→「本地扫描目录（localRoots）」**里，每行写一个绝对目录（如 `D:\\Projects`、`D:\\Projects\\work`）：扫描该目录本身（若是 git 仓库）以及它的一级子目录里的 `.git`。写配置优先于自动发现。
 - 只扫描一层：不会递归整个磁盘；找不到的目录、符号链接、很大的仓库都不会被强扫（每条 git 命令 8s 超时；15s 快照缓存，点「刷新」强制重扫）。
 - 实测（2026-12-23 01:00，本机）：默认 DSH 工作区自动发现 **20 个仓库**（未提交 3、未推送 2、无上游 2）；再配 `localRoots` 可看到全部 **24 个**（含 4 个 DSH 插件仓库与 Obsidian 笔记库）。界面截图 `docs/screenshots/local-home-*.png` 就是用这 24 个真实仓库的真实状态下渲染的。
 
@@ -58,21 +58,21 @@
 1. 把本目录放在一个长期保留的位置（DSH 桌面版会把本地目录以 `link:` 记入 `desktop` profile 的依赖，删掉或移动目录等于卸载）。
 2. 在 DSH 的插件管理（Plugin Manager）里以**本地目录**方式添加本目录，安装到 `desktop` profile（也可以用 `plugin_manager` 的 `install_bundle`，target 指向本目录的绝对路径）。
 3. 重启 DSH 使 Host 与 Client 生效。
-4. 打开 DSH 侧栏的「项目看板」，默认看到「我的项目」（本地 git 状态）；切到「远端 Issue / PR」后看顶部的 GitHub / Gitee 账号状态与只读/可写状态。
-5. 打开 **DSH 设置 →「项目看板」**，填入 GitHub / Gitee 令牌并设置可写策略（详见下节「设置页面」）。
+4. 打开 DSH 侧栏的「项目追踪」，默认看到「我的项目」（本地 git 状态）；切到「远端 Issue / PR」后看顶部的 GitHub / Gitee 账号状态与只读/可写状态。
+5. 打开 **DSH 设置 →「项目追踪」**，填入 GitHub / Gitee 令牌并设置可写策略（详见下节「设置页面」）。
 
-本仓库自带的 `cordis.patch.yml` 只有插入行（`id: dsh-project-hub`、`name: dsh-project-hub`，不含 `config`）。要改配置，请在**用户 profile** 的 `cordis.patch.yml` 里用同 `id` 覆盖，见下节。
+本仓库自带的 `cordis.patch.yml` 只有插入行（`id: dsh-tracker`、`name: dsh-tracker`，不含 `config`）。要改配置，请在**用户 profile** 的 `cordis.patch.yml` 里用同 `id` 覆盖，见下节。
 
 ## 设置页面（DSH 官方设置内）
 
 配置入口有两个，打开的是同一页：
 
-1. **插件 →（已安装插件）dsh-project-hub → 「配置 dsh-project-hub」** —— 官方插件页上的配置按钮；
-2. **DSH 设置（Ctrl+, 或侧栏底部「设置」）→ 左侧导航「项目看板」**。
+1. **插件 →（已安装插件）dsh-tracker → 「配置 dsh-tracker」** —— 官方插件页上的配置按钮；
+2. **DSH 设置（Ctrl+, 或侧栏底部「设置」）→ 左侧导航「项目追踪」**。
 
 这个页面就是这个插件全部可改的配置：
 
-- **账号令牌**：GitHub / Gitee 各一个密码输入框，粘贴后点「保存令牌」写入 **DSH 凭据库**（默认引用名 `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`）。页面只显示「已配置 / 未配置」、来源（DSH 凭据库 / 环境变量）和凭据库给出的掩码预览（如 `ghp_…abcd`），**永不回显完整令牌**；保存后输入框清空。可以「清除令牌」（清除后环境变量回退可能仍然生效）。
+- **账号令牌**：GitHub / Gitee 各一个密码输入框，粘贴后点「保存令牌」写入 **DSH 凭据库**（默认引用名 `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN`）。页面只显示「已配置 / 未配置」、来源（DSH 凭据库 / 环境变量）和凭据库给出的掩码预览（如 `ghp_…abcd`），**永不回显完整令牌**；保存后输入框清空。可以「清除令牌」（清除后环境变量回退可能仍然生效）。
 - **可写策略**：
   - `writeEnabled`：允许写操作（默认关闭）
   - `dryRun`：dry-run，只预览不写入
@@ -81,38 +81,38 @@
 - **本地扫描目录（localRoots）**：每行一个绝对目录；留空 = 自动用 DSH 工作区列表。
 - **高级**（折叠区）：`github.enabled` / `gitee.enabled`、`github.tokenRef` / `gitee.tokenRef`、`github.apiBase` / `gitee.apiBase`、`github.ghCommand`。
 - **保存行为**：策略字段通过 DSH 官方的 `configEditor.edit()` 写回 profile 配置（**不直接改 YAML**）；保存后 Loader 会热重载本插件，新的 host 路由实例会以新 policy 生效。只改令牌时只写凭据库、不触发配置重载。每次保存都在审计日志里留一条 `settings.update`（只记字段名，不记令牌值）。
-- **仍然可以在 profile 的 `cordis.patch.yml` 里手写配置**（见下节）；两种方式等效，设置页只是更容易的入口。设置页**不提供** `stateDir` 的编辑（它属于 host 侧路径），请用 `PROJECT_HUB_STATE_DIR` 环境变量或配置块设置。
+- **仍然可以在 profile 的 `cordis.patch.yml` 里手写配置**（见下节）；两种方式等效，设置页只是更容易的入口。设置页**不提供** `stateDir` 的编辑（它属于 host 侧路径），请用 `TRACKER_STATE_DIR` 环境变量或配置块设置。
 
 ### 设置页读写的字段一览
 
-| 字段                                 | 默认                                                   | 含义                                   | 设置页可改                               |
-| ------------------------------------ | ------------------------------------------------------ | -------------------------------------- | ---------------------------------------- |
-| `writeEnabled`                       | `false`                                                | 是否允许写操作                         | ✅                                       |
-| `dryRun`                             | `false`                                                | 写操作只返回计划、不写入               | ✅                                       |
-| `allowRepos`                         | `[]`                                                   | 可写仓库白名单（`owner/repo`）         | ✅                                       |
-| `allowHosts`                         | `[]`                                                   | 额外允许的 apiBase 主机名              | ✅                                       |
-| `github.enabled` / `gitee.enabled`   | `true`                                                 | 是否启用某平台                         | ✅                                       |
-| `github.tokenRef` / `gitee.tokenRef` | `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN` | DSH 凭据库引用名                       | ✅                                       |
-| `github.apiBase` / `gitee.apiBase`   | 官方 API                                               | 自定义 API 基地址                      | ✅                                       |
-| `github.ghCommand`                   | 自动探测                                               | `gh auth token` 回退用可执行文件       | ✅                                       |
-| `localRoots`                         | `[]`                                                   | 本地项目扫描根目录（每行一个绝对路径） | ✅                                       |
-| `ticketsEnabled`                     | `false`                                                | 启用 M2 工单引擎                       | ✅                                       |
-| `ticketAutoRun`                      | `false`                                                | 触发扫描入队后立刻运行 worker          | ✅                                       |
-| `ticketAutoPr`                       | `false`                                                | worker 提交后 push + draft PR          | ✅                                       |
-| `ticketLabels`                       | `[]`                                                   | 标签触发                               | ✅                                       |
-| `ticketMentions`                     | `[]`                                                   | @提及触发                              | ✅                                       |
-| `ticketRepos`                        | `[]`                                                   | 扫描的 `owner/repo`                    | ✅                                       |
-| `ticketPreset`                       | `standard`                                             | worker 会话 preset                     | ✅                                       |
-| `ticketTimeoutSec`                   | `1200`                                                 | worker 超时秒数                        | ✅                                       |
-| `stateDir`                           | `%LOCALAPPDATA%\\dsh-project-hub`                      | 审计/幂等缓存目录                      | ❌（用 `PROJECT_HUB_STATE_DIR` 或 yaml） |
-| `PROJECT_HUB_STATE_DIR`              | 未设置                                                 | 环境变量覆盖 `stateDir`                | ❌                                       |
-| `GITHUB_TOKEN` / `GITEE_TOKEN`       | 未设置                                                 | 凭据库之后的环境变量回退               | ❌（环境变量）                           |
+| 字段                                 | 默认                                           | 含义                                   | 设置页可改                           |
+| ------------------------------------ | ---------------------------------------------- | -------------------------------------- | ------------------------------------ |
+| `writeEnabled`                       | `false`                                        | 是否允许写操作                         | ✅                                   |
+| `dryRun`                             | `false`                                        | 写操作只返回计划、不写入               | ✅                                   |
+| `allowRepos`                         | `[]`                                           | 可写仓库白名单（`owner/repo`）         | ✅                                   |
+| `allowHosts`                         | `[]`                                           | 额外允许的 apiBase 主机名              | ✅                                   |
+| `github.enabled` / `gitee.enabled`   | `true`                                         | 是否启用某平台                         | ✅                                   |
+| `github.tokenRef` / `gitee.tokenRef` | `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN` | DSH 凭据库引用名                       | ✅                                   |
+| `github.apiBase` / `gitee.apiBase`   | 官方 API                                       | 自定义 API 基地址                      | ✅                                   |
+| `github.ghCommand`                   | 自动探测                                       | `gh auth token` 回退用可执行文件       | ✅                                   |
+| `localRoots`                         | `[]`                                           | 本地项目扫描根目录（每行一个绝对路径） | ✅                                   |
+| `ticketsEnabled`                     | `false`                                        | 启用 M2 工单引擎                       | ✅                                   |
+| `ticketAutoRun`                      | `false`                                        | 触发扫描入队后立刻运行 worker          | ✅                                   |
+| `ticketAutoPr`                       | `false`                                        | worker 提交后 push + draft PR          | ✅                                   |
+| `ticketLabels`                       | `[]`                                           | 标签触发                               | ✅                                   |
+| `ticketMentions`                     | `[]`                                           | @提及触发                              | ✅                                   |
+| `ticketRepos`                        | `[]`                                           | 扫描的 `owner/repo`                    | ✅                                   |
+| `ticketPreset`                       | `standard`                                     | worker 会话 preset                     | ✅                                   |
+| `ticketTimeoutSec`                   | `1200`                                         | worker 超时秒数                        | ✅                                   |
+| `stateDir`                           | `%LOCALAPPDATA%\\dsh-tracker`                  | 审计/幂等缓存目录                      | ❌（用 `TRACKER_STATE_DIR` 或 yaml） |
+| `TRACKER_STATE_DIR`                  | 未设置                                         | 环境变量覆盖 `stateDir`                | ❌                                   |
+| `GITHUB_TOKEN` / `GITEE_TOKEN`       | 未设置                                         | 凭据库之后的环境变量回退               | ❌（环境变量）                       |
 
 > 令牌不接受明文写进配置文件：旧的 `github.token` / `gitee.token` 字段会被忽略。设置页只能把令牌存入 DSH 凭据库，或从同一存储里清除。
 
-## 给模型的 `project_hub` 工具（读 + 可选写）
+## 给模型的 `tracker` 工具（读 + 可选写）
 
-插件向 DSH 的 agent 工具注册表注册 `project_hub`（需要当前组合提供 `tools` 服务；没有时插件照常工作，只是没有该工具）。`status` 先报告已连接账号与写策略；读 action 永远可用，**写 action 额外受 `agentWrites` 开关约束**。
+插件向 DSH 的 agent 工具注册表注册 `tracker`（需要当前组合提供 `tools` 服务；没有时插件照常工作，只是没有该工具）。`status` 先报告已连接账号与写策略；读 action 永远可用，**写 action 额外受 `agentWrites` 开关约束**。
 
 **读**（始终可用）：
 
@@ -150,14 +150,14 @@
 - **写门的顺序**：`agentWrites` 未开 → 提示「agent writes are disabled」（不发任何写请求、不碰上游）；然后 `writeEnabled` → `allowRepos`；`dryRun: true`（或配置常开）→ 只返回计划（`plan`）并记审计 `dry_run`，不写上游。
 - **幂等**：写 action 可带 `idempotencyKey`；同一 key 的重试直接重放第一次结果（`replayed: true`），不会重复评论/建单。
 - **审计**：agent 发出的写记录带 `via: "agent"`、`agent`（会话 id）与 `callId`；`GET /audit` 可读。
-- 例：`project_hub({ action: 'issues', platform: 'github', project: 'owner/repo', state: 'open' })`、`project_hub({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`、`project_hub({ action: 'pull_review', platform: 'github', project: 'owner/repo', number: '7', verdict: 'approve', body: 'LGTM' })`。
+- 例：`tracker({ action: 'issues', platform: 'github', project: 'owner/repo', state: 'open' })`、`tracker({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`、`tracker({ action: 'pull_review', platform: 'github', project: 'owner/repo', number: '7', verdict: 'approve', body: 'LGTM' })`。
 - 输出是可读的 Markdown / JSON；出错返回一行 `错误 (code): message` 而不是把异常抛给模型层。写 action 不执行 git commit / push。
 - 读 action 只调用 adapter 的 list/get；写 action 与界面同源，遵守 `allowHosts`（被拒绝的账号不会进入 registry）。
 - 工具用的账号与 UI 完全同源：DSH 凭据库 → 环境变量 →（仅 GitHub）gh CLI。
 
 ## M2 工单引擎（`ticketsEnabled`，默认关闭）
 
-一张**工单**= 一个持久化工作项。开启后，`project_hub` 可以：`ticket_create` 建工单 → `ticket_run` 起一个**独立的 DSH worker 会话**（`agentPreset` 用 `ticketPreset`，默认 `standard`），cwd 指向专属 **git worktree**（`<stateDir>/worktrees/<ticketId>`，分支 `ticket/<ticketId>`）→ worker 只在该 worktree 里改代码 → 引擎 `git add -A && commit` → `ticketAutoPr` 时 push 分支并开 **draft PR** → 有 issue 号时把 worker 总结**回帖**到 issue。
+一张**工单**= 一个持久化工作项。开启后，`tracker` 可以：`ticket_create` 建工单 → `ticket_run` 起一个**独立的 DSH worker 会话**（`agentPreset` 用 `ticketPreset`，默认 `standard`），cwd 指向专属 **git worktree**（`<stateDir>/worktrees/<ticketId>`，分支 `ticket/<ticketId>`）→ worker 只在该 worktree 里改代码 → 引擎 `git add -A && commit` → `ticketAutoPr` 时 push 分支并开 **draft PR** → 有 issue 号时把 worker 总结**回帖**到 issue。
 
 - **队列**：`<stateDir>/tickets.json`（`queued / running / done / failed / cancelled / skipped` + 历史、会话 id、worktree、PR、总结、错误、diff 摘要）。`triggerKey` 去重；最多保留 500 张。当前进程串行跑一张。
 - **默认全部关闭**：`ticketsEnabled` 不是 true 时 7 个工单 action 都返回 `forbidden`，7 条 `/ticket*` 路由同样拒绝。
@@ -175,8 +175,8 @@
 
 ```yaml
 # C:\Users\Administrator\.dsh\profiles\desktop\cordis.patch.yml  （本机实际位置）
-- id: dsh-project-hub
-  name: dsh-project-hub
+- id: dsh-tracker
+  name: dsh-tracker
   config:
     writeEnabled: true
     dryRun: false
@@ -189,38 +189,38 @@
 
 **改它的两个入口（同一页）**：
 
-1. 侧栏「插件」→ 已安装插件 **项目看板 / Project board** → 行内 **「配置 dsh-project-hub」**（0.3.2 起）；
-2. **设置**（侧栏底部，或 Ctrl+, / Web 的 Ctrl+Alt+,）→ 左侧导航「项目看板」。
+1. 侧栏「插件」→ 已安装插件 **项目追踪 / Project tracker** → 行内 **「配置 dsh-tracker」**（0.3.2 起）；
+2. **设置**（侧栏底部，或 Ctrl+, / Web 的 Ctrl+Alt+,）→ 左侧导航「项目追踪」。
 
-页面里可改：`writeEnabled`、`dryRun`、`allowRepos`、`allowHosts`、`localRoots`、GitHub/Gitee 的 `enabled`/`tokenRef`/`apiBase`/`ghCommand`；令牌走 DSH 凭据库（`PROJECT_HUB_GITHUB_TOKEN`/`PROJECT_HUB_GITEE_TOKEN`），不写进 yaml。`stateDir` 只能用环境变量 `PROJECT_HUB_STATE_DIR` 或 config 里的 `stateDir`。
+页面里可改：`writeEnabled`、`dryRun`、`allowRepos`、`allowHosts`、`localRoots`、GitHub/Gitee 的 `enabled`/`tokenRef`/`apiBase`/`ghCommand`；令牌走 DSH 凭据库（`TRACKER_GITHUB_TOKEN`/`TRACKER_GITEE_TOKEN`），不写进 yaml。`stateDir` 只能用环境变量 `TRACKER_STATE_DIR` 或 config 里的 `stateDir`。
 
 ## 配置
 
 在 `desktop` profile 的 `cordis.patch.yml`（顶层是一个 patch 数组）里覆盖本插件行：
 
 ```yaml
-- id: dsh-project-hub
-  name: dsh-project-hub
+- id: dsh-tracker
+  name: dsh-tracker
   config:
     writeEnabled: false # 必须显式设为 true 才允许任何写操作；默认 false
     allowRepos: [] # 例如 ["owner/repo"]；为空表示不限制可写仓库
     dryRun: false # true 时所有写操作只返回计划、不真正写入；也可以单次请求带 dryRun:true
     allowHosts: [] # 可选：除默认 api.github.com / gitee.com 外，允许的 apiBase 主机名
     github:
-      tokenRef: PROJECT_HUB_GITHUB_TOKEN
+      tokenRef: TRACKER_GITHUB_TOKEN
       # apiBase: https://api.github.com
     gitee:
-      tokenRef: PROJECT_HUB_GITEE_TOKEN
+      tokenRef: TRACKER_GITEE_TOKEN
       # apiBase: https://gitee.com/api/v5
 ```
 
-- 这是按 `id` 覆盖该插件行的 `config`；为免遗漏，请把要用的字段都写进这个 `config` 块。也可以直接用 DSH 设置 →「项目看板」页面来改（推荐，保存后热重载本插件）。手改 YAML 后请重启 DSH（或经 plugin_manager 重载）让新配置生效。
-- `writeEnabled`（默认 `false`）：只有值为 `true` 才允许写。为 `false` 时，面板隐藏新建/编辑/删除/评论/评审/合并/关闭/重新打开等写控件，Host 写路由返回 `forbidden`。可在 DSH 设置 →「项目看板」里打开。
+- 这是按 `id` 覆盖该插件行的 `config`；为免遗漏，请把要用的字段都写进这个 `config` 块。也可以直接用 DSH 设置 →「项目追踪」页面来改（推荐，保存后热重载本插件）。手改 YAML 后请重启 DSH（或经 plugin_manager 重载）让新配置生效。
+- `writeEnabled`（默认 `false`）：只有值为 `true` 才允许写。为 `false` 时，面板隐藏新建/编辑/删除/评论/评审/合并/关闭/重新打开等写控件，Host 写路由返回 `forbidden`。可在 DSH 设置 →「项目追踪」里打开。
 - `allowRepos`（默认 `[]`）：写操作的仓库白名单，元素为 `owner/repo`。为空数组表示不限制可写仓库；非空时只有列出的仓库可写。它**只限制写**，不限制读取可见仓库。面板对不在白名单里的仓库仍可浏览，但会隐藏写控件并显示「只读此仓库」提示。
 - `dryRun`（默认 `false`）：为 `true` 时所有写操作只做校验并返回 `{dryRun:true, executed:false, plan}`，不发起任何上游写请求；单个 POST 请求也可以带 `dryRun:true` 做预览。
 - `allowHosts`（默认 `[]`）：额外允许的 apiBase 主机名白名单。内置 API 主机（`api.github.com`、`gitee.com`）始终允许；若在 `github.apiBase` / `gitee.apiBase` 配了其它主机，必须把它加进 `allowHosts`，否则该平台不会加载并在 `/status` 的 `problems` / `/projects` 的 `failures` 里报 `forbidden`。
-- **写操作治理**：写路由会记入本地审计日志（`%LOCALAPPDATA%\\dsh-project-hub\\audit.jsonl`，可用 `PROJECT_HUB_STATE_DIR` 覆盖目录），字段 `{at,action,platform,project,number,outcome,code?,summary?,ms?,idempotencyKey?}`；读取接口 `GET /api/dsh-project-hub/audit?limit=200`。POST 写请求可带 `idempotencyKey`：同一 key 在 24 小时内已成功执行过则直接返回上次结果并带 `replayed:true`，不会重复建单/评论。`dryRun` 的预览也会记审计（`outcome:dry_run`）；失败写不缓存 key（可重试）。
-- `github.tokenRef` / `gitee.tokenRef`：DSH 凭据库中的条目名，默认分别为 `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`。
+- **写操作治理**：写路由会记入本地审计日志（`%LOCALAPPDATA%\\dsh-tracker\\audit.jsonl`，可用 `TRACKER_STATE_DIR` 覆盖目录），字段 `{at,action,platform,project,number,outcome,code?,summary?,ms?,idempotencyKey?}`；读取接口 `GET /api/dsh-tracker/audit?limit=200`。POST 写请求可带 `idempotencyKey`：同一 key 在 24 小时内已成功执行过则直接返回上次结果并带 `replayed:true`，不会重复建单/评论。`dryRun` 的预览也会记审计（`outcome:dry_run`）；失败写不缓存 key（可重试）。
+- `github.tokenRef` / `gitee.tokenRef`：DSH 凭据库中的条目名，默认分别为 `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN`。
 - `github.apiBase` / `gitee.apiBase`（可选）：覆盖 API 基地址，默认 `https://api.github.com` 与 `https://gitee.com/api/v5`。
 - 也可用 `github.enabled: false` / `gitee.enabled: false` 跳过某个平台（可选）。
 - **不再接受配置文件里的明文令牌字段**（旧写法 `github.token` / `gitee.token` 会被忽略、不读取）。令牌只按下面顺序取得：
@@ -253,7 +253,7 @@
 
 ### HTTP 路由（供 API）
 
-面板使用的 Host 路由都在 `/api/dsh-project-hub` 前缀下，注册在 DSH 的 owner 登录态通道上（需要 DSH 登录，不另设令牌）。响应统一为 `{ "ok": true, "value": ... }` 或 `{ "ok": false, "error": { "code", "message" } }`，带 `cache-control: no-store`。
+面板使用的 Host 路由都在 `/api/dsh-tracker` 前缀下，注册在 DSH 的 owner 登录态通道上（需要 DSH 登录，不另设令牌）。响应统一为 `{ "ok": true, "value": ... }` 或 `{ "ok": false, "error": { "code", "message" } }`，带 `cache-control: no-store`。
 
 | 方法 | 路径                | 用途                                                                                                                                               | 写操作 |
 | ---- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -310,7 +310,7 @@
 - 参数校验：`state` 仅接受 `open` / `closed` / `all`，其它值 400 `invalid`；路径校验：`project` 只接受 `owner/repo` 两段且每段仅限字母、数字、`_ . -`（拒绝 `\`、`?`、`#`、空白、`%` 等会改变 URL 路径的字符——WHATWG URL 会把 `\` 当斜杠，`a\..\..\victim/repo` 曾可逃出仓库路径）；`number` 参数`number` 参数只允许字母、数字、`_`、`-`（1–64 字符，Gitee 的 `IL00OX` 等字符串编号可用）；含 `/`、`.`、空白或其它字符的 `number` 返回 400 `invalid`，在调用上游前拒绝——避免数字被直接拼进上游 URL 后穿越到其它仓库/路径（冒烟复现过 `number=1/../../../../repos/...`）。
 - 令牌只来自 DSH 凭据库（`tokenRef`）、进程环境变量，或 GitHub 专用的 `gh auth token` 回退；不写入日志或界面文本，错误信息经脱敏。
 - 写操作不重试（避免重复评论/重复建单）；GET 在可重试的网络/限流错误上最多重试 2 次，单次请求超时 20 秒。GitHub 用 403 表达的限流（`x-ratelimit-remaining: 0`、有 `Retry-After` 或消息含 rate limit）归类为 `rate_limited`（HTTP 429）并按 GET 重试；普通 403 权限错误仍是 `forbidden` 且不重试。
-- 客户端只请求本插件自己的 `/api/dsh-project-hub/*` 路由；不读取其他插件 DOM，不注入外部脚本，不写 `localStorage`。
+- 客户端只请求本插件自己的 `/api/dsh-tracker/*` 路由；不读取其他插件 DOM，不注入外部脚本，不写 `localStorage`。
 
 ## 开发
 

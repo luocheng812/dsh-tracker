@@ -16,7 +16,7 @@ import { mountClient, routeTable } from '../test/helpers/client-harness.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = path.join(root, 'docs', 'screenshots')
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dph-preview-'))
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dtr-preview-'))
 const CHROME = process.env.DPH_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 
 // Mirrors the real DSH design tokens (light + dark), so the preview is honest
@@ -176,8 +176,8 @@ const LOCAL_SNAPSHOT = {
       platform: 'github'
     },
     {
-      name: 'dsh-project-hub',
-      dir: 'D:\\Projects\\dsh-plugins\\dsh-project-hub',
+      name: 'dsh-tracker',
+      dir: 'D:\\Projects\\dsh-plugins\\dsh-tracker',
       branch: 'main',
       detached: false,
       hasCommits: true,
@@ -185,7 +185,7 @@ const LOCAL_SNAPSHOT = {
       ahead: 1,
       behind: 0,
       changed: [],
-      lastCommit: { sha: '2ae4ce3', date: '2026-12-23', author: 'klausluo', subject: 'feat: v0.3.0 — settings page, project_hub tool, rename to 项目看板, UI redesign' },
+      lastCommit: { sha: '2ae4ce3', date: '2026-12-23', author: 'klausluo', subject: 'feat: v0.3.0 — settings page, tracker tool, rename to 项目追踪, UI redesign' },
       remote: 'C:\\Users\\Administrator\\.dsh\\backup\\pre-project-hub-remove-2026-12-22T16-00-17\\dsh-project-hub.bundle',
       slug: '',
       platform: ''
@@ -645,9 +645,9 @@ const LOCAL_DETAILS = {
     unpushed: [],
     stash: 0
   },
-  'D:\\Projects\\dsh-plugins\\dsh-project-hub': {
-    name: 'dsh-project-hub',
-    dir: 'D:\\Projects\\dsh-plugins\\dsh-project-hub',
+  'D:\\Projects\\dsh-plugins\\dsh-tracker': {
+    name: 'dsh-tracker',
+    dir: 'D:\\Projects\\dsh-plugins\\dsh-tracker',
     branch: 'main',
     detached: false,
     hasCommits: true,
@@ -655,12 +655,12 @@ const LOCAL_DETAILS = {
     ahead: 1,
     behind: 0,
     changed: [],
-    lastCommit: { sha: '2ae4ce3', date: '2026-12-23', author: 'klausluo', subject: 'feat: v0.3.0 — settings page, project_hub tool, rename to 项目看板, UI redesign' },
+    lastCommit: { sha: '2ae4ce3', date: '2026-12-23', author: 'klausluo', subject: 'feat: v0.3.0 — settings page, tracker tool, rename to 项目追踪, UI redesign' },
     remote: 'C:\\Users\\Administrator\\.dsh\\backup\\pre-project-hub-remove-2026-12-22T16-00-17\\dsh-project-hub.bundle',
     slug: '',
     platform: '',
     commits: [
-      { sha: '2ae4ce3', date: '2026-12-23', author: 'klausluo', subject: 'feat: v0.3.0 — settings page, project_hub tool, rename to 项目看板, UI redesign' },
+      { sha: '2ae4ce3', date: '2026-12-23', author: 'klausluo', subject: 'feat: v0.3.0 — settings page, tracker tool, rename to 项目追踪, UI redesign' },
       { sha: '242bd52', date: '2026-12-22', author: 'klausluo', subject: 'fix: localize issue/PR state labels in list rows' },
       { sha: '964cece', date: '2026-12-22', author: 'klausluo', subject: 'feat: v0.2.2 — dryRun, audit log, idempotency keys, allowHosts, project paging' },
       { sha: '80bf434', date: '2026-12-22', author: 'klausluo', subject: 'chore: v0.2.1 — migrate to pnpm, add CI workflow' },
@@ -671,7 +671,7 @@ const LOCAL_DETAILS = {
     ],
     branches: [{ name: 'main', sha: '0000000', date: '2026-12-23' }],
     numstat: [],
-    unpushed: [{ sha: '2ae4ce3', date: '2026-12-23', author: 'klausluo', subject: 'feat: v0.3.0 — settings page, project_hub tool, rename to 项目看板, UI redesign' }],
+    unpushed: [{ sha: '2ae4ce3', date: '2026-12-23', author: 'klausluo', subject: 'feat: v0.3.0 — settings page, tracker tool, rename to 项目追踪, UI redesign' }],
     stash: 0
   },
   'D:\\Projects\\dsh-plugins\\dsh-selfevolve': {
@@ -1404,7 +1404,7 @@ const ISSUES = [
 
 const ISSUE_128 = {
   ...ISSUES[0],
-  body: '## 现象\n\n在冷启动后 2 秒内快速切换到项目枢纽，列表会短暂闪白，随后才出现内容。\n\n## 复现步骤\n\n1. 清除浏览器缓存，重启 DSH\n2. 打开项目枢纽并连续切换两个仓库\n3. 观察列表区域约 300ms 的白屏\n\n## 期望\n\n保留上一帧内容，或至少显示骨架屏；切换仓库时不要卸载已加载的列表容器。',
+  body: '## 现象\n\n在冷启动后 2 秒内快速切换到项目追踪，列表会短暂闪白，随后才出现内容。\n\n## 复现步骤\n\n1. 清除浏览器缓存，重启 DSH\n2. 打开项目追踪并连续切换两个仓库\n3. 观察列表区域约 300ms 的白屏\n\n## 期望\n\n保留上一帧内容，或至少显示骨架屏；切换仓库时不要卸载已加载的列表容器。',
   createdAt: '2026-12-18T03:22:00Z',
   webUrl: 'https://github.com/acme/hub/issues/128',
   assignees: [{ login: 'mira' }]
@@ -1466,7 +1466,7 @@ const PULLS = [
   {
     id: 'p87',
     number: 87,
-    title: '重做项目枢纽主面板的信息层级',
+    title: '重做项目追踪主面板的信息层级',
     state: 'open',
     isDraft: false,
     head: { ref: 'feat/visual-refresh', sha: 'a1b2c3d' },
@@ -1549,7 +1549,7 @@ function baseRoutes(writeEnabled) {
       baseSha: 'd4e5f6a',
       headSha: 'a1b2c3d',
       patch:
-        'diff --git a/src/03-page.js b/src/03-page.js\n--- a/src/03-page.js\n+++ b/src/03-page.js\n@@ -1,3 +1,4 @@\n+<button class="dph-btn primary">新建 Issue</button>\n <div class="dph-toolbar">',
+        'diff --git a/src/03-page.js b/src/03-page.js\n--- a/src/03-page.js\n+++ b/src/03-page.js\n@@ -1,3 +1,4 @@\n+<button class="dtr-btn primary">新建 Issue</button>\n <div class="dtr-toolbar">',
       truncated: false
     },
     'pull/comments': {
@@ -1576,7 +1576,7 @@ function snapshot(ui, theme) {
   if (!ui.container.querySelector('style')) throw new Error('the rendered client did not include its <style> block')
   const html = doc.documentElement.outerHTML
   const head =
-    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>dsh-project-hub · ' +
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>dsh-tracker · ' +
     (theme || 'light') +
     ' preview</title><style>\n' +
     tokenCss(theme || 'light') +
@@ -1659,12 +1659,12 @@ async function renderNewIssue() {
   await withUi(baseRoutes(true), async (ui) => {
     await openRepo(ui)
     await ui.clickButton('新建 Issue')
-    const form = ui.container.querySelector('.dph-form')
+    const form = ui.container.querySelector('.dtr-form')
     if (!form) throw new Error('new issue form did not render')
-    const inputs = form.querySelectorAll('.dph-input')
+    const inputs = form.querySelectorAll('.dtr-input')
     await ui.setValue(inputs[0], '为 Issue 列表增加键盘导航与快捷操作')
     await ui.setValue(
-      form.querySelector('.dph-textarea'),
+      form.querySelector('.dtr-textarea'),
       '## 背景\n\n目前只能用鼠标逐条浏览 Issue，希望支持 ↑/↓ 选择、Enter 打开。\n\n## 验收\n\n- [ ] 方向键可在列表内移动焦点\n- [ ] Esc 返回列表时恢复原来的滚动位置'
     )
     await ui.setValue(inputs[1], 'enhancement, a11y')
@@ -1692,7 +1692,7 @@ async function renderPullDetail() {
     await openRepo(ui)
     await ui.clickButton('Pull Request')
     await ui.flush()
-    await ui.clickButton('重做项目枢纽主面板的信息层级')
+    await ui.clickButton('重做项目追踪主面板的信息层级')
     await ui.flush()
     html = snapshot(ui, 'light')
   })
@@ -1711,12 +1711,12 @@ async function renderSettings() {
           dryRun: false,
           allowHosts: ['api.github.com'],
           localRoots: ['D:/Projects', 'D:/Projects/work'],
-          github: { enabled: true, tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', apiBase: '', ghCommand: '' },
-          gitee: { enabled: true, tokenRef: 'PROJECT_HUB_GITEE_TOKEN', apiBase: '' }
+          github: { enabled: true, tokenRef: 'TRACKER_GITHUB_TOKEN', apiBase: '', ghCommand: '' },
+          gitee: { enabled: true, tokenRef: 'TRACKER_GITEE_TOKEN', apiBase: '' }
         },
         tokens: {
-          github: { tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', configured: true, source: 'file', masked: 'ghp_••••bcd', writable: true, envName: 'GITHUB_TOKEN' },
-          gitee: { tokenRef: 'PROJECT_HUB_GITEE_TOKEN', configured: false, source: null, masked: null, writable: true, envName: 'GITEE_TOKEN' }
+          github: { tokenRef: 'TRACKER_GITHUB_TOKEN', configured: true, source: 'file', masked: 'ghp_••••bcd', writable: true, envName: 'GITHUB_TOKEN' },
+          gitee: { tokenRef: 'TRACKER_GITEE_TOKEN', configured: false, source: null, masked: null, writable: true, envName: 'GITEE_TOKEN' }
         },
         writable: { config: true, tokens: true },
         defaults: { tokenRefs: {}, envNames: {}, apiBase: { github: 'https://api.github.com', gitee: 'https://gitee.com/api/v5' } },
@@ -1727,7 +1727,7 @@ async function renderSettings() {
   try {
     const Settings = ui.registrations['settings.section']
     if (!Settings) throw new Error('settings.section was not registered')
-    await ui.render(Settings, { id: 'dsh-project-hub' })
+    await ui.render(Settings, { id: 'dsh-tracker' })
     await ui.flush()
     html = snapshot(ui, 'light')
   } finally {
@@ -1747,12 +1747,12 @@ async function renderSettingsDark() {
           allowRepos: ['acme/hub'],
           dryRun: false,
           allowHosts: ['api.github.com'],
-          github: { enabled: true, tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', apiBase: '', ghCommand: '' },
-          gitee: { enabled: true, tokenRef: 'PROJECT_HUB_GITEE_TOKEN', apiBase: '' }
+          github: { enabled: true, tokenRef: 'TRACKER_GITHUB_TOKEN', apiBase: '', ghCommand: '' },
+          gitee: { enabled: true, tokenRef: 'TRACKER_GITEE_TOKEN', apiBase: '' }
         },
         tokens: {
-          github: { tokenRef: 'PROJECT_HUB_GITHUB_TOKEN', configured: true, source: 'file', masked: 'ghp_••••bcd', writable: true, envName: 'GITHUB_TOKEN' },
-          gitee: { tokenRef: 'PROJECT_HUB_GITEE_TOKEN', configured: false, source: null, masked: null, writable: true, envName: 'GITEE_TOKEN' }
+          github: { tokenRef: 'TRACKER_GITHUB_TOKEN', configured: true, source: 'file', masked: 'ghp_••••bcd', writable: true, envName: 'GITHUB_TOKEN' },
+          gitee: { tokenRef: 'TRACKER_GITEE_TOKEN', configured: false, source: null, masked: null, writable: true, envName: 'GITEE_TOKEN' }
         },
         writable: { config: true, tokens: true },
         defaults: { tokenRefs: {}, envNames: {}, apiBase: { github: 'https://api.github.com', gitee: 'https://gitee.com/api/v5' } },
@@ -1762,7 +1762,7 @@ async function renderSettingsDark() {
   )
   try {
     const Settings = ui.registrations['settings.section']
-    await ui.render(Settings, { id: 'dsh-project-hub' })
+    await ui.render(Settings, { id: 'dsh-tracker' })
     await ui.flush()
     html = snapshot(ui, 'dark')
   } finally {
