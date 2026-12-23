@@ -108,6 +108,8 @@
     'projects.all': '全部平台',
     'projects.search': '筛选仓库…',
     'projects.empty': '没有可见的仓库',
+    'projects.select': '从左侧选一个仓库查看 Issue、Milestone 和 PR',
+    'projects.failed': '仓库列表加载失败，点「刷新」重试',
     'projects.partial': '部分平台加载仓库失败：',
     'projects.more': '加载更多仓库',
     'projects.private': '私有',
@@ -263,7 +265,7 @@
     'settings.more': '其余配置',
     'settings.more.body': '还可通过 profile 的 cordis.patch.yml 配置 stateDir（审计与幂等缓存的目录，默认 %LOCALAPPDATA%\\dsh-project-hub，或用环境变量 PROJECT_HUB_STATE_DIR）。令牌不接受明文写入配置文件；旧字段 github.token / gitee.token 会被忽略。界面保存会写回 profile patch，并热重载本插件。',
     'settings.localRoots': '本地扫描目录（localRoots）',
-    'settings.localRoots.hint': '「我的项目」要扫描的本地项目根目录：每行一个绝对路径。留空时自动使用 DSH 工作区列表及其父目录，不需要这里配置。',
+    'settings.localRoots.hint': '「我的项目」页要扫描的本地项目根目录：每行一个绝对路径。留空时自动使用 DSH 工作区列表及其父目录，不需要这里配置。',
     'settings.localRoots.example': '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
     'settings.back': '返回项目看板',
     'mode.local': '我的项目',
@@ -281,7 +283,7 @@
     'local.search': '筛选本地仓库（名字 / 路径 / 远端）…',
     'local.empty.attention': '全部干净，没有需要处理的仓库',
     'local.empty.all': '还没有发现本地 git 仓库',
-    'local.empty.hint': '到 DSH 设置 →「我的项目」的「本地扫描目录（localRoots）」里添加项目根目录，例如 D:\\Projects；留空时自动读取 DSH 工作区及其父目录。',
+    'local.empty.hint': '到 DSH 设置 →「项目看板」→「本地扫描目录（localRoots）」里添加项目根目录，例如 D:\\Projects；留空时自动读取 DSH 工作区及其父目录。',
     'local.detail.none': '从左侧选一个仓库',
     'local.clean': '工作区干净',
     'local.changed': '未提交的改动',
@@ -313,6 +315,8 @@
     'projects.all': 'All platforms',
     'projects.search': 'Filter repositories…',
     'projects.empty': 'No visible repositories',
+    'projects.select': 'Choose a repository on the left to see its issues, milestones and pull requests',
+    'projects.failed': 'Could not load repositories — click Refresh to retry',
     'projects.partial': 'Some platform repository lists failed to load:',
     'projects.more': 'Load more repositories',
     'projects.private': 'private',
@@ -1746,9 +1750,16 @@
     var projectMoreHook = React.useState(false)
     var projectMore = projectMoreHook[0]
     var setProjectMore = projectMoreHook[1]
+    var remoteLoadedHook = React.useState(false)
+    var remoteLoaded = remoteLoadedHook[0]
+    var setRemoteLoaded = remoteLoadedHook[1]
+    var pendingRemoteHook = React.useState('')
+    var pendingRemote = pendingRemoteHook[0]
+    var setPendingRemote = pendingRemoteHook[1]
     var load = React.useCallback(function () {
       setBusy(true)
       setError(null)
+      setRemoteLoaded(true)
       Promise.all([api('status'), api('projects')]).then(function (results) {
         setStatus(results[0])
         setProjects(results[1].items)
@@ -1756,10 +1767,20 @@
         setProjectMore(!!(results[1].page && results[1].page.nextPage))
         var fails = results[1].failures || []
         setProjectsNote(fails.length ? t('projects.partial') + ' ' + fails.map(function (f) { return (f.platform === 'github' ? 'GitHub' : 'Gitee') + ': ' + f.message }).join('; ') : null)
+        setSelected(function (prev) {
+          if (prev) return prev
+          if (!pendingRemote) return prev
+          var hit = (results[1].items || []).filter(function (p) { return p.path === pendingRemote })[0]
+          return hit || prev
+        })
+        setPendingRemote('')
         setBusy(false)
       }).catch(function (err) { setError(err); setBusy(false) })
-    }, [])
-    React.useEffect(function () { load() }, [load])
+    }, [pendingRemote])
+    // Local-first: GitHub/Gitee are only contacted after the user opens the remote tab.
+    React.useEffect(function () {
+      if (mode === 'remote' && !remoteLoaded) load()
+    }, [mode, remoteLoaded, load])
 
     function loadMore() {
       if (busy) return
@@ -1784,6 +1805,7 @@
     function openRemoteForLocal(repo) {
       var hit = (projects || []).filter(function (p) { return p.platform === repo.platform && p.path === repo.slug })[0]
       if (hit) setSelected(hit)
+      else setPendingRemote(repo.slug || '')
       setMode('remote')
       setTab('issues')
     }
@@ -1798,7 +1820,7 @@
               h('h2', { className: 'dph-title' }, t('page.title')),
               h('div', { className: 'dph-subtitle' }, t('page.subtitle')))),
           h('div', { className: 'dph-header-actions' },
-            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local') setTick(function (t) { return t + 1 }); else load() }, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
         h('div', { className: 'dph-modebar', role: 'tablist' },
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dph-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dph-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote'))),
@@ -1820,7 +1842,7 @@
             h('input', { className: 'dph-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, 'aria-label': t('projects.search'), style: { marginBottom: '10px' } }),
             h(Segmented, { options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }, { value: 'github', label: 'GitHub', active: platformFilter === 'github' }, { value: 'gitee', label: 'Gitee', active: platformFilter === 'gitee' }], onChange: setPlatformFilter }),
             projectsNote ? h('div', { className: 'dph-note' }, projectsNote) : null,
-            projects === null ? h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dph-repos' },
+            projects === null ? error ? h(Empty, { icon: 'inbox' }, t('projects.failed')) : h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dph-repos' },
               filtered.map(function (p) {
                 var active = selected && projectKey(selected) === projectKey(p)
                 return h('button', { key: projectKey(p), type: 'button', className: 'dph-repo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { setSelected(p); setError(null) } },
@@ -1839,7 +1861,7 @@
                 [['issues', t('tabs.issues'), 'issue'], ['milestones', t('tabs.milestones'), 'milestone'], ['pulls', t('tabs.pulls'), 'pull']].map(function (item) {
                   return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dph-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
                 })),
-              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.empty')))))))
+              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.select')))))))
   }
 
   function factory(require) {

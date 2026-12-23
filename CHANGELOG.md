@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.3 (2026-12-23) — functional audit fixes after local-first
+
+### Fixed
+- **Local-first view no longer calls GitHub/Gitee on open.** Mount used to fire `/status` + `/projects` (live token verification + repo list) even in「我的项目」; on a slow network the header 刷新 was also disabled by that remote request's `busy`. Remote data now loads only when 远端 Issue / PR is opened, and 刷新 is disabled by busy only in remote mode.
+- **查看远端 Issue / PR** from a local repo now selects that repo after projects load (previously the click happened while `projects` was still empty and selected nothing); `pendingRemote` is applied on the first remote load.
+- **`.M` / `M.` chips → readable MOD.** porcelain v2 XY pairs (e.g. `.M`, `MM`, `R.`, `.R`) were shown raw/CONFLICT-less because codeLabel only knew `M`; `parseStatus` now collapses XY to one of `?? M A D R C U` and rename rows keep `from`.
+- **`project_hub(action='local', dir=...)` now honors the documented `dir` filter** (schema promised it; implementation only had `q`). Header shows `匹配 N / 共 M` when filtered.
+- Remote tab with no repository selected showed「没有可见的仓库」— even when the list was populated. Now「从左侧选一个仓库查看 Issue、Milestone 和 PR」.
+- A failed remote load left the list at「读取中…」forever. Now it shows「仓库列表加载失败，点「刷新」重试」with the error banner.
+- Settings hint pointed to「我的项目」navigation; the actual section is「项目看板」. Fixed in zh/en.
+
+### Tests
+- client: lazy remote load (mount in local mode must not call status/projects), local→remote selection, failed remote load placeholder. localgit: XY code table, `dir` filter. 130 tests pass.
 ## 0.3.2 (2026-12-23)
 
 ### Fixed — the plugin's settings page is now reachable from 插件 → dsh-project-hub

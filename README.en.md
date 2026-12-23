@@ -38,6 +38,8 @@ The first screen is **local git state**, not a remote issue table (read-only):
 - Left list: defaults to "Needs attention" (dirty / ahead) with All / Uncommitted / Unpushed filters; each row shows repo name, branch, platform, dirty/ahead/behind counts, last commit date and subject. Filter by name, path or owner/repo.
 - Right detail: uncommitted changes (per file M/A/D/R/NEW + add/remove line counts), unpushed commits, recent commits, branches and the remote URL. "Open remote issues / PRs" switches to the Remote tab and selects the same owner/repo when connected.
 - `localRoots` setting (DSH Settings → Project board → Local scan roots): one absolute directory per line; empty means auto-discover from the DSH workspace list and their parent directories. Scanning is one level deep; never recursive over the disk.
+- **No network by default**: GitHub / Gitee APIs (`/status`, `/projects`) are only called after you open the "Remote issues / PRs" tab; "My projects" reads local git only, so slow networks or a dead token cannot hold up the local view.
+- **Errors are surfaced**: a failed remote load shows "Could not load repositories — click Refresh to retry" in the list area; with no repository selected the detail pane says "Choose a repository on the left…".
 - On 2026-12-23 01:00 this machine auto-discovered **20 repos** from DSH workspaces (3 dirty, 2 ahead, 2 without upstream); with localRoots configured it showed all **24** (including the DSH plugin repos and Obsidian vaults). The `local-home-*` screenshots render those real repositories.
 
 ## Install

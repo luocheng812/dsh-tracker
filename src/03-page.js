@@ -723,9 +723,16 @@
     var projectMoreHook = React.useState(false)
     var projectMore = projectMoreHook[0]
     var setProjectMore = projectMoreHook[1]
+    var remoteLoadedHook = React.useState(false)
+    var remoteLoaded = remoteLoadedHook[0]
+    var setRemoteLoaded = remoteLoadedHook[1]
+    var pendingRemoteHook = React.useState('')
+    var pendingRemote = pendingRemoteHook[0]
+    var setPendingRemote = pendingRemoteHook[1]
     var load = React.useCallback(function () {
       setBusy(true)
       setError(null)
+      setRemoteLoaded(true)
       Promise.all([api('status'), api('projects')]).then(function (results) {
         setStatus(results[0])
         setProjects(results[1].items)
@@ -733,10 +740,20 @@
         setProjectMore(!!(results[1].page && results[1].page.nextPage))
         var fails = results[1].failures || []
         setProjectsNote(fails.length ? t('projects.partial') + ' ' + fails.map(function (f) { return (f.platform === 'github' ? 'GitHub' : 'Gitee') + ': ' + f.message }).join('; ') : null)
+        setSelected(function (prev) {
+          if (prev) return prev
+          if (!pendingRemote) return prev
+          var hit = (results[1].items || []).filter(function (p) { return p.path === pendingRemote })[0]
+          return hit || prev
+        })
+        setPendingRemote('')
         setBusy(false)
       }).catch(function (err) { setError(err); setBusy(false) })
-    }, [])
-    React.useEffect(function () { load() }, [load])
+    }, [pendingRemote])
+    // Local-first: GitHub/Gitee are only contacted after the user opens the remote tab.
+    React.useEffect(function () {
+      if (mode === 'remote' && !remoteLoaded) load()
+    }, [mode, remoteLoaded, load])
 
     function loadMore() {
       if (busy) return
@@ -761,6 +778,7 @@
     function openRemoteForLocal(repo) {
       var hit = (projects || []).filter(function (p) { return p.platform === repo.platform && p.path === repo.slug })[0]
       if (hit) setSelected(hit)
+      else setPendingRemote(repo.slug || '')
       setMode('remote')
       setTab('issues')
     }
@@ -775,7 +793,7 @@
               h('h2', { className: 'dph-title' }, t('page.title')),
               h('div', { className: 'dph-subtitle' }, t('page.subtitle')))),
           h('div', { className: 'dph-header-actions' },
-            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local') setTick(function (t) { return t + 1 }); else load() }, disabled: busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
         h('div', { className: 'dph-modebar', role: 'tablist' },
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dph-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dph-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote'))),
@@ -797,7 +815,7 @@
             h('input', { className: 'dph-input', placeholder: t('projects.search'), value: search, onChange: function (e) { setSearch(fieldValue(e)) }, 'aria-label': t('projects.search'), style: { marginBottom: '10px' } }),
             h(Segmented, { options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }, { value: 'github', label: 'GitHub', active: platformFilter === 'github' }, { value: 'gitee', label: 'Gitee', active: platformFilter === 'gitee' }], onChange: setPlatformFilter }),
             projectsNote ? h('div', { className: 'dph-note' }, projectsNote) : null,
-            projects === null ? h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dph-repos' },
+            projects === null ? error ? h(Empty, { icon: 'inbox' }, t('projects.failed')) : h(Empty, { loading: true }, t('loading')) : filtered.length === 0 ? h(Empty, { icon: 'inbox' }, t('projects.empty')) : h('div', { className: 'dph-repos' },
               filtered.map(function (p) {
                 var active = selected && projectKey(selected) === projectKey(p)
                 return h('button', { key: projectKey(p), type: 'button', className: 'dph-repo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { setSelected(p); setError(null) } },
@@ -816,7 +834,7 @@
                 [['issues', t('tabs.issues'), 'issue'], ['milestones', t('tabs.milestones'), 'milestone'], ['pulls', t('tabs.pulls'), 'pull']].map(function (item) {
                   return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': tab === item[0], className: 'dph-tab' + (tab === item[0] ? ' active' : ''), onClick: function () { setTab(item[0]) } }, h(Glyph, { name: item[2] }), item[1])
                 })),
-              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.empty')))))))
+              tab === 'issues' ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : tab === 'milestones' ? h(MilestonesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps }) : h(PullsView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })) : h(Empty, { icon: 'inbox' }, t('projects.select')))))))
   }
 
   function factory(require) {

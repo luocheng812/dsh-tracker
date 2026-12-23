@@ -284,3 +284,45 @@ test('project_hub local actions list repos and a single repo, read-only', async 
     clearScanCache()
   }
 })
+
+test('parseStatus collapses porcelain XY pairs to the labels the UI understands', () => {
+  const text = [
+    '# branch.oid 1234567',
+    '# branch.head main',
+    '1 .M N... 100644 100644 100644 a b src/worktree.js',
+    '1 M. N... 100644 100644 100644 a b src/staged.js',
+    '1 MM N... 100644 100644 100644 a b src/both.js',
+    '2 R. N... 100644 100644 100644 a b R100 src/new-name.js\tsrc/old-name.js',
+    '2 .R N... 100644 100644 100644 a b R100 src/new2.js\tsrc/old2.js',
+    '? src/new-file.js',
+    'u UU N... 100644 100644 100644 100644 a b c src/conflict.js'
+  ].join('\n')
+  const st = parseStatus(text)
+  assert.deepEqual(
+    st.changed.map((c) => c.code),
+    ['M', 'M', 'M', 'R', 'R', '??', 'U']
+  )
+  assert.equal(st.changed[3].file, 'src/new-name.js')
+  assert.equal(st.changed[3].from, 'src/old-name.js')
+})
+
+test('project_hub action=local honors the documented dir filter', async () => {
+  const { runProjectHub } = await import('../lib/tools.js')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-tool-dir-'))
+  try {
+    makeRepo(root, 'one')
+    makeRepo(root, 'two')
+    clearScanCache()
+    const ctx = { get: () => null }
+    const config = { localRoots: [root] }
+    const filtered = await runProjectHub({ action: 'local', dir: path.join(root, 'two') }, {}, { ctx, config })
+    assert.match(filtered, /two/)
+    assert.equal(filtered.includes('- one ·'), false)
+    const none = await runProjectHub({ action: 'local', dir: path.join(root, 'nope') }, {}, { ctx, config })
+    assert.match(none, /匹配 0 \/ 共 2/)
+    assert.equal(none.includes('- one ·'), false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    clearScanCache()
+  }
+})

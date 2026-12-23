@@ -39,6 +39,8 @@
 - 右列详情：**未提交改动**（逐文件 `M/A/D/R/NEW` 标记 + 增删行数）、**未推送提交**、**最近提交**、**分支列表**、**远端地址**。
 - `查看远端 Issue / PR` 会切到「远端 Issue / PR」页签并定位到同名 owner/repo（如已连接）。
 - **只读**：只用 `git status` / `git log` / `git for-each-ref` / `git diff --numstat` / `git stash list`；不会 commit、push、切换分支或改文件。
+- **默认不触网**：只有切到「远端 Issue / PR」页签后才会调用 GitHub / Gitee API（`/status`、`/projects`）；「我的项目」页只读本机 git。因此网络慢或令牌失效不会拖住本地视图。
+- **出错有提示**：远端加载失败时列表位显示「仓库列表加载失败，点「刷新」重试」；未选仓库时右侧提示「从左侧选一个仓库查看 Issue、Milestone 和 PR」。
 
 ### 扫描哪些本地仓库？
 
@@ -54,7 +56,7 @@
 1. 把本目录放在一个长期保留的位置（DSH 桌面版会把本地目录以 `link:` 记入 `desktop` profile 的依赖，删掉或移动目录等于卸载）。
 2. 在 DSH 的插件管理（Plugin Manager）里以**本地目录**方式添加本目录，安装到 `desktop` profile（也可以用 `plugin_manager` 的 `install_bundle`，target 指向本目录的绝对路径）。
 3. 重启 DSH 使 Host 与 Client 生效。
-4. 打开 DSH 侧栏的「项目看板」，确认顶部出现账号状态与只读/可写状态。
+4. 打开 DSH 侧栏的「项目看板」，默认看到「我的项目」（本地 git 状态）；切到「远端 Issue / PR」后看顶部的 GitHub / Gitee 账号状态与只读/可写状态。
 5. 打开 **DSH 设置 →「项目看板」**，填入 GitHub / Gitee 令牌并设置可写策略（详见下节「设置页面」）。
 
 本仓库自带的 `cordis.patch.yml` 只有插入行（`id: dsh-project-hub`、`name: dsh-project-hub`，不含 `config`）。要改配置，请在**用户 profile** 的 `cordis.patch.yml` 里用同 `id` 覆盖，见下节。

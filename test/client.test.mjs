@@ -578,3 +578,89 @@ test('local-first view shows a helpful empty state with settings hint and no wri
     await ui.unmount()
   }
 })
+
+test('local-first load does not contact GitHub/Gitee until the remote tab is opened', async () => {
+  const ui = await mountClient()
+  ui.setHandler(
+    routeTable({
+      ...baseRoutes(false),
+      local: LOCAL_SNAP,
+      'local/repo': (q) => ({ ...LOCAL_DETAIL, dir: q.dir, name: 'dirty-one' })
+    })
+  )
+  try {
+    await ui.flush()
+    const urls = ui.fetchCalls.map((c) => c.url)
+    assert.ok(urls.some((u) => u.includes('api/dsh-project-hub/local')))
+    assert.equal(
+      urls.some((u) => /api\/dsh-project-hub\/(status|projects)/.test(u)),
+      false,
+      'mount in local mode must stay offline: ' + urls.join(', ')
+    )
+    await ui.clickButton('远端 Issue / PR')
+    await ui.flush()
+    const after = ui.fetchCalls.map((c) => c.url)
+    assert.ok(after.some((u) => u.includes('api/dsh-project-hub/status')))
+    assert.ok(after.some((u) => u.includes('api/dsh-project-hub/projects')))
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('查看远端 Issue / PR from a local repo opens remote mode and selects that repo once projects load', async () => {
+  const snap = {
+    ...LOCAL_SNAP,
+    counts: { total: 1, dirty: 1, ahead: 0, noUpstream: 0, noCommits: 0 },
+    repos: [{ ...LOCAL_SNAP.repos[0], slug: 'alice/demo', platform: 'github', remote: 'https://github.com/alice/demo.git' }]
+  }
+  const ui = await mountClient()
+  ui.setHandler(routeTable({ ...baseRoutes(false), local: snap, 'local/repo': (q) => ({ ...LOCAL_DETAIL, ...snap.repos[0], dir: q.dir }) }))
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    await ui.flush()
+    await ui.clickButton('查看远端 Issue / PR')
+    await ui.flush()
+    await ui.flush()
+    assert.match(ui.text(), /alice\/demo/)
+    assert.match(ui.text(), /Hello issue/)
+    const urls = ui.fetchCalls.map((c) => c.url)
+    assert.ok(urls.some((u) => u.includes('api/dsh-project-hub/issues')))
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('mounting the hub in local mode only fetches local endpoints', async () => {
+  const ui = await mountClient()
+  ui.setHandler(routeTable({ ...baseRoutes(false), local: LOCAL_SNAP, 'local/repo': (q) => ({ ...LOCAL_DETAIL, dir: q.dir }) }))
+  try {
+    await ui.flush()
+    const urls = ui.fetchCalls.map((c) => c.url)
+    assert.ok(urls.includes('api/dsh-project-hub/local'))
+    assert.equal(
+      urls.some((u) => /api\/dsh-project-hub\/(status|projects|issues|pulls|milestones)/.test(u)),
+      false
+    )
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('a failed remote load replaces the loading placeholder with a retry hint', async () => {
+  const ui = await mountClient()
+  ui.setHandler(async (url) => {
+    if (String(url).endsWith('/local')) return jsonResponse({ ok: true, value: LOCAL_SNAP })
+    return jsonResponse({ ok: false, error: { code: 'unavailable', message: 'boom network' } }, 500)
+  })
+  try {
+    await ui.flush()
+    await ui.clickButton('远端 Issue / PR')
+    await ui.flush()
+    assert.match(ui.text(), /boom network/)
+    assert.equal(ui.text().includes('读取中'), false)
+    assert.match(ui.text(), /仓库列表加载失败/)
+  } finally {
+    await ui.unmount()
+  }
+})
