@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **#8 工单写入口统一写门 + dryRun 绝不 push + dir 限域**：工单 HTTP 路由 `create`/`run`/`retry`/`poll` 改走共享 `writeEnabled` + `allowRepos` 写门；agent 工具的 `ticket_create`/`ticket_run`/`ticket_retry`/`ticket_poll` 另需 `agentWrites`（`ticket_cancel` 为安全动作，始终可用，dryRun 仅预览）。配置或请求 `dryRun: true` 时 `runTicket` 仍做本地 commit，但不 `git push`、不开 PR、不回帖；autoPr push 成败写 `ticket.push` 审计。`ticket_create` 的 `dir` 必须是 `localRoots` / DSH workspace 根内的绝对路径（create、dryRun 计划、`resolveTicketRepo` 三处校验），越界 `forbidden`。
+
 ## 0.4.0 (2026-12-23) — 改名 dsh-tracker（原 dsh-project-hub）
 
 ### Changed
