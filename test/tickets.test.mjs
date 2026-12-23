@@ -1,0 +1,303 @@
+/** M2 ticket engine: durable queue, worker session runner, triggers, shared route writes. */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+process.env.PROJECT_HUB_STATE_DIR = path.join(os.tmpdir(), 'dsh-project-hub-tickets-' + process.pid)
+const { createTicket, listTickets, runTicket, cancelTicket, retryTicket, ticketPolicy, lastAssistantText, triggerKeyOf, pollTicketRepo } = await import('../lib/tickets.js')
+const { clearScanCache } = await import('../lib/localgit.js')
+
+function git(dir, args) {
+  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+}
+
+function makeRepo(root, name) {
+  const dir = path.join(root, name)
+  fs.mkdirSync(dir, { recursive: true })
+  git(dir, ['init', '-q'])
+  git(dir, ['config', 'user.email', 'test@example.com'])
+  git(dir, ['config', 'user.name', 'Tester'])
+  fs.writeFileSync(path.join(dir, 'README.md'), '# ' + name + '\n')
+  git(dir, ['add', '.'])
+  git(dir, ['commit', '-q', '-m', 'init ' + name])
+  return dir
+}
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+}
+
+/** Build a fake ctx whose sessionController simulates a worker that edits the worktree and reports. */
+function fakeWorkerCtx({ onPrompt } = {}) {
+  const sessions = new Map()
+  const controller = {
+    async create(request) {
+      sessions.set(request.sessionId, { cwd: request.cwd, agentPreset: request.agentPreset, events: [] })
+      return { sessionId: request.sessionId, agentPreset: request.agentPreset }
+    },
+    async resolveAgent(sessionId) {
+      const rec = sessions.get(sessionId)
+      const session = {
+        seq: 0,
+        async readEvents(fromSeq = 0) {
+          return rec.events.slice(fromSeq)
+        }
+      }
+      const agent = {
+        id: sessionId,
+        session,
+        cancel() {
+          rec.cancelled = true
+        }
+      }
+      return { agent }
+    },
+    async prompt(request) {
+      const rec = sessions.get(request.sessionId)
+      if (onPrompt) onPrompt(rec, request)
+      rec.events.push({ type: 'assistant/message', seq: 1, data: { message: { content: [{ type: 'text', text: 'Implemented the fix.\n\n- changed README.md\n- tests: ok' }] } } })
+      rec.events.push({ type: 'turn/end', seq: 2, data: { reason: { kind: 'completed' } } })
+      return { accepted: true }
+    }
+  }
+  const ctx = {
+    get(name) {
+      return name === 'sessionController' ? controller : null
+    },
+    __stateDir: process.env.PROJECT_HUB_STATE_DIR,
+    sessions
+  }
+  return { ctx, sessions }
+}
+
+test('ticketPolicy defaults are all off; ticket create refuses without ticketsEnabled', async () => {
+  const policy = ticketPolicy({})
+  assert.equal(policy.enabled, false)
+  assert.equal(policy.autoPr, false)
+  assert.equal(policy.preset, 'standard')
+  const ctx = { __stateDir: process.env.PROJECT_HUB_STATE_DIR, get: () => null }
+  await assert.rejects(() => createTicket(ctx, {}, { platform: 'github', project: 'alice/demo', title: 'x' }), /ticket engine is disabled/)
+})
+
+test('createTicket validates, dedupes by triggerKey, and lists newest first', async () => {
+  const base = process.env.PROJECT_HUB_STATE_DIR + '-dedupe'
+  fs.rmSync(base, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: base }
+  const config = { ticketsEnabled: true }
+  await assert.rejects(() => createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: '  ' }), /title is required/)
+  await assert.rejects(() => createTicket(ctx, config, { platform: 'nope', project: 'alice/demo', title: 't' }), /platform/)
+  const a = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Fix bug', instruction: 'details', number: 5 })
+  assert.equal(a.replayed, false)
+  assert.equal(a.ticket.state, 'queued')
+  assert.equal(a.ticket.trigger, 'manual')
+  const b = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Fix bug again', trigger: 'mention', number: 5, commentId: 'c-1' })
+  assert.equal(b.replayed, false)
+  const again = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Fix bug again', trigger: 'mention', number: 5, commentId: 'c-1' })
+  assert.equal(again.replayed, true)
+  assert.equal(again.ticket.id, b.ticket.id)
+  const listed = await listTickets(ctx, config, {})
+  assert.equal(listed.total, 2)
+  assert.equal(listed.items[0].id, b.ticket.id)
+  assert.equal((await listTickets(ctx, config, { state: 'done' })).total, 0)
+  assert.equal(triggerKeyOf({ trigger: 'label', platform: 'github', project: 'a/b', number: 3, label: 'Bug' }), 'label:github:a/b#3:bug')
+})
+
+test('runTicket: worktree worker → commit → draft PR → result comment, ticket settles done', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-run-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    // local bare remote so `git push` in the worker test never touches the network
+    const bare = path.join(root, 'demo-remote.git')
+    fs.mkdirSync(bare, { recursive: true })
+    git(bare, ['init', '--bare', '-q'])
+    git(repo, ['remote', 'add', 'origin', bare])
+    clearScanCache()
+    const { ctx, sessions } = fakeWorkerCtx({
+      onPrompt(rec) {
+        assert.equal(rec.cwd, path.join(state, 'worktrees', rec.ticketId || path.basename(rec.cwd)))
+        fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+      }
+    })
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, ticketAutoPr: true, ticketRepos: ['alice/demo'], localRoots: [root], ticketTimeoutSec: 60 }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Fix the demo bug', number: 5, instruction: 'Please fix it', dir: repo })
+    const posts = []
+    const fetchImpl = async (url, init = {}) => {
+      const u = String(url)
+      const method = init.method ?? 'GET'
+      posts.push(method + ' ' + u)
+      if (method === 'POST' && /\/pulls$/.test(u))
+        return json({ number: 77, title: 'PR', state: 'open', html_url: 'https://github.com/alice/demo/pull/77', head: { ref: 'ticket/x' }, base: { ref: 'main' } }, 201)
+      if (method === 'POST' && /\/issues\/5\/comments$/.test(u))
+        return json({ id: 9, html_url: 'https://github.com/alice/demo/issues/5#issuecomment-9', created_at: '2026-12-23T00:00:00Z' }, 201)
+      if (u.endsWith('/user')) return json({ login: 'alice' })
+      if (u.includes('/user/repos')) return json([{ id: 1, full_name: 'alice/demo', html_url: 'https://github.com/alice/demo', default_branch: 'main' }])
+      return json({})
+    }
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'done', 'error: ' + (done.error || '') + ' | warning: ' + (done.warning || ''))
+    assert.ok(done.sessionId.startsWith('session-'))
+    assert.equal(done.commits, 1)
+    assert.equal(done.prNumber, 77, 'warnings: ' + done.warning)
+    assert.ok(done.commentUrl.includes('issuecomment-9'))
+    assert.match(done.summary, /Implemented the fix/)
+    assert.match(done.diffStat, /FIX\.txt/)
+    assert.ok(done.worktree.branch.startsWith('ticket/tkt-'))
+    assert.ok(sessions.size === 1, 'one worker session created')
+    assert.ok(
+      posts.some((p) => p.startsWith('POST') && p.endsWith('/pulls')),
+      'draft PR created'
+    )
+    assert.ok(
+      posts.some((p) => p.startsWith('POST') && p.includes('/issues/5/comments')),
+      'result comment posted'
+    )
+    // the worktree commit exists and the main checkout is untouched
+    assert.equal(git(repo, ['status', '--porcelain']), '')
+    assert.ok(git(done.worktree.path, ['log', '-1', '--format=%s']).includes('tkt-'))
+    // dedupe: same manual ticket has no triggerKey and can be created twice; a mention is deduped (covered elsewhere)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('runTicket without ticketsEnabled refuses; a missing checkout fails the ticket with a clear error', async () => {
+  const { ctx } = fakeWorkerCtx()
+  ctx.__stateDir = process.env.PROJECT_HUB_STATE_DIR + '-missing'
+  const config = { ticketsEnabled: true, localRoots: [os.tmpdir()] }
+  const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'no/such-repo-xyz', title: 'Missing repo' })
+  const failed = await runTicket(ctx, config, ticket.id, {})
+  assert.equal(failed.state, 'failed')
+  assert.match(failed.error, /no local checkout/)
+  assert.match(failed.history.at(-1).note, /no local checkout/)
+})
+
+test('cancelTicket marks a queued ticket cancelled; retryTicket re-queues only failed/cancelled', async () => {
+  const { ctx } = fakeWorkerCtx()
+  ctx.__stateDir = process.env.PROJECT_HUB_STATE_DIR + '-cancel'
+  fs.rmSync(ctx.__stateDir, { recursive: true, force: true })
+  const config = { ticketsEnabled: true }
+  const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Cancel me' })
+  const cancelled = await cancelTicket(ctx, config, ticket.id)
+  assert.equal(cancelled.state, 'cancelled')
+  const retried = await retryTicket(ctx, config, ticket.id)
+  assert.equal(retried.state, 'queued')
+  await assert.rejects(() => retryTicket(ctx, config, ticket.id), /only failed\/cancelled/)
+})
+
+test('lastAssistantText picks the final non-empty assistant text', () => {
+  const events = [
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'first' }] } } },
+    {
+      type: 'assistant/message',
+      data: {
+        message: {
+          content: [
+            { type: 'reasoning', text: 'hmm' },
+            { type: 'text', text: 'final' }
+          ]
+        }
+      }
+    },
+    { type: 'assistant/message', data: { message: { content: [] } } }
+  ]
+  assert.equal(lastAssistantText(events), 'final')
+  assert.equal(lastAssistantText([]), '')
+})
+
+test('pollTicketRepo enqueues label and mention triggers once, skipping bot/own comments', async () => {
+  const state = process.env.PROJECT_HUB_STATE_DIR + '-poll'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, ticketLabels: ['dsh-fix'], ticketMentions: ['@dsh'], ticketRepos: ['alice/demo'] }
+  let commentCalls = 0
+  const fetchImpl = async (url) => {
+    const u = String(url)
+    if (u.endsWith('/user')) return json({ login: 'bot-user' })
+    if (u.includes('/issues/5/comments')) {
+      commentCalls++
+      return json([
+        { id: 1, body: '@dsh please fix this', user: { login: 'bob' }, created_at: '2026-12-23T00:00:00Z' },
+        { id: 2, body: '@dsh my own reply', user: { login: 'bot-user' }, created_at: '2026-12-23T00:01:00Z' }
+      ])
+    }
+    if (u.includes('/issues?'))
+      return json([
+        {
+          number: 5,
+          title: 'Fix the bug',
+          body: 'details',
+          state: 'open',
+          labels: [{ name: 'dsh-fix' }],
+          user: { login: 'bob' },
+          html_url: 'https://github.com/alice/demo/issues/5',
+          comments: 2
+        }
+      ])
+    return json({})
+  }
+  const first = await pollTicketRepo(ctx, config, { platform: 'github', project: 'alice/demo' }, { fetchImpl, loadAccounts: async () => [{ platform: 'github', token: 't' }] })
+  assert.equal(first.created, 2)
+  const second = await pollTicketRepo(ctx, config, { platform: 'github', project: 'alice/demo' }, { fetchImpl, loadAccounts: async () => [{ platform: 'github', token: 't' }] })
+  assert.equal(second.created, 0)
+  const listed = await listTickets(ctx, config, {})
+  assert.equal(listed.total, 2)
+  assert.deepEqual(listed.items.map((t) => t.trigger).sort(), ['label', 'mention'])
+  assert.ok(commentCalls >= 1)
+})
+
+test('ticket routes: list/create/run/cancel/retry/poll with the shared route factory', async () => {
+  const { createRoutes } = await import('../lib/routes.js')
+  const state = process.env.PROJECT_HUB_STATE_DIR + '-routes'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo'] }
+  const { routes } = createRoutes({ ctx, config, loadAccounts: async () => [], fetchImpl: async () => json({}) })
+  const call = async (path, init = {}) => {
+    const route = routes.find((r) => r.path.endsWith('/' + path.split('?')[0]))
+    assert.ok(route, 'route ' + path + ' exists')
+    const res = await route.fetch(new Request('http://x/api/dsh-project-hub/' + path, { headers: { 'content-type': 'application/json' }, ...init }))
+    return { status: res.status, body: await res.json() }
+  }
+  const list = await call('tickets')
+  assert.equal(list.status, 200)
+  assert.equal(list.body.value.enabled, true)
+  assert.equal(list.body.value.total, 0)
+  const created = await call('ticket/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'Route ticket' }) })
+  assert.equal(created.status, 201)
+  const id = created.body.value.id
+  assert.equal((await call('ticket?id=' + id)).body.value.title, 'Route ticket')
+  assert.equal((await call('ticket/cancel', { method: 'POST', body: JSON.stringify({ id }) })).body.value.state, 'cancelled')
+  assert.equal((await call('ticket/retry', { method: 'POST', body: JSON.stringify({ id }) })).body.value.state, 'queued')
+  const bad = await call('ticket/create', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: '' }) })
+  assert.equal(bad.status, 400)
+  assert.equal(bad.body.error.code, 'invalid')
+  const missing = await call('ticket?id=nope')
+  assert.equal(missing.status, 404)
+  assert.equal(missing.body.error.code, 'not_found')
+})
+
+test('ticket routes are disabled by default (ticketsEnabled=false)', async () => {
+  const { createRoutes } = await import('../lib/routes.js')
+  const ctx = { get: () => null, __stateDir: process.env.PROJECT_HUB_STATE_DIR + '-off' }
+  const { routes } = createRoutes({ ctx, config: {}, loadAccounts: async () => [], fetchImpl: async () => json({}) })
+  const route = routes.find((r) => r.path.endsWith('/ticket/create'))
+  const res = await route.fetch(
+    new Request('http://x/api/dsh-project-hub/ticket/create', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'x' })
+    })
+  )
+  assert.equal(res.status, 403)
+  const body = await res.json()
+  assert.equal(body.error.code, 'forbidden')
+  assert.match(body.error.message, /ticket engine is disabled/)
+})

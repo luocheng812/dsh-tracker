@@ -296,6 +296,71 @@
     'settings.localRoots': '本地扫描目录（localRoots）',
     'settings.localRoots.hint': '「我的项目」页要扫描的本地项目根目录：每行一个绝对路径。留空时自动使用 DSH 工作区列表及其父目录，不需要这里配置。',
     'settings.localRoots.example': '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
+    'mode.tickets': '工单',
+    'tickets.title': '工单队列',
+    'tickets.hint': '一张工单 = 一个持久化工作项：引擎为它开独立 DSH 会话 + git worktree，worker 改完代码后引擎提交、可开草稿 PR、把结果回帖到 issue。默认关闭（ticketsEnabled）。',
+    'tickets.engine.off': '工单引擎已关闭（ticketsEnabled=false）。在设置 →「工单引擎」打开后才能查看、创建和运行工单。',
+    'tickets.engine.on': '工单引擎已开启',
+    'tickets.autoPr.on': '自动草稿 PR: 开启',
+    'tickets.autoPr.off': '自动草稿 PR: 关闭',
+    'tickets.running': '运行中',
+    'tickets.empty': '还没有工单',
+    'tickets.empty.hint': '在下面填一个工单（平台、仓库、标题），或到 Issue 里加标签 / @提及触发（需 ticketLabels / ticketMentions）。',
+    'tickets.state': '状态',
+    'tickets.state.queued': '排队中',
+    'tickets.state.running': '运行中',
+    'tickets.state.done': '已完成',
+    'tickets.state.failed': '失败',
+    'tickets.state.cancelled': '已取消',
+    'tickets.state.skipped': '已跳过',
+    'tickets.trigger.manual': '手动',
+    'tickets.trigger.mention': '@提及',
+    'tickets.trigger.label': '标签',
+    'tickets.new': '新建工单',
+    'tickets.new.title': '标题',
+    'tickets.new.body': '说明（可选，Markdown）',
+    'tickets.new.platform': '平台',
+    'tickets.new.project': '仓库（owner/repo）',
+    'tickets.new.number': 'Issue 编号（可选）',
+    'tickets.new.create': '创建工单',
+    'tickets.new.createRun': '创建并运行',
+    'tickets.detail': '工单详情',
+    'tickets.select': '从左侧选一张工单',
+    'tickets.run': '运行',
+    'tickets.cancel': '取消',
+    'tickets.retry': '重试',
+    'tickets.poll': '扫描触发',
+    'tickets.refresh': '刷新',
+    'tickets.run.hint': '运行会在后台的独立 DSH 会话 + git worktree 中执行；可随时取消。',
+    'tickets.detail.summary': 'Worker 总结',
+    'tickets.detail.history': '历史',
+    'tickets.detail.error': '错误',
+    'tickets.detail.warning': '提醒',
+    'tickets.detail.session': 'Worker 会话',
+    'tickets.detail.pr': 'PR',
+    'tickets.detail.branch': '分支',
+    'tickets.detail.created': '创建时间',
+    'tickets.detail.attempts': '尝试',
+    'tickets.detail.worktree': 'Worktree',
+    'tickets.detail.commits': '提交数',
+    'tickets.settings.title': '工单引擎',
+    'tickets.settings.hint': 'M2：标签/@提及触发 → 持久队列 → 每工单独立会话 + worktree → 结果回帖 / 草稿 PR。全部默认关闭。',
+    'settings.ticketsEnabled': '启用工单引擎（ticketsEnabled）',
+    'settings.ticketsEnabled.hint': '开启后可在「工单」页建工单、运行 worker，并可用 ticket_poll 扫描触发。默认关闭。',
+    'settings.ticketAutoRun': '触发后自动运行（ticketAutoRun）',
+    'settings.ticketAutoRun.hint': '自动轮询发现新工单时立刻交给 worker 会话（否则只入队列，等 ticket_run 或界面点运行）。',
+    'settings.ticketAutoPr': '自动开草稿 PR（ticketAutoPr）',
+    'settings.ticketAutoPr.hint': 'worker 改动提交后自动 push 分支并开 draft PR。需要 writeEnabled；不自动合并。',
+    'settings.ticketLabels': '标签触发（ticketLabels）',
+    'settings.ticketLabels.hint': '逗号分隔；带这些标签的 open issue 在 ticket_poll 时会入队一张工单。',
+    'settings.ticketMentions': '@提及触发（ticketMentions）',
+    'settings.ticketMentions.hint': '逗号分隔，如 @你的机器人账号；issue 评论里出现这些文本会入队工单（跳过自己发的评论）。',
+    'settings.ticketRepos': '工单仓库（ticketRepos）',
+    'settings.ticketRepos.hint': '逗号或换行分隔，owner/repo 或 github:owner/repo；留空则 ticket_poll 不扫描任何仓库。',
+    'settings.ticketPreset': 'Worker 预设（ticketPreset）',
+    'settings.ticketPreset.hint': 'worker 会话使用的 DSH agent preset，默认 standard。',
+    'settings.ticketTimeoutSec': 'Worker 超时（秒，ticketTimeoutSec）',
+    'settings.ticketTimeoutSec.hint': '单张工单最长运行时间，30–3600 秒，默认 1200。超时会取消该 worker 并标失败。',
     'settings.back': '返回项目看板',
     'mode.local': '我的项目',
     'mode.remote': '远端 Issue / PR',
@@ -567,6 +632,71 @@
     'settings.localRoots': 'Local scan roots (localRoots)',
     'settings.localRoots.hint': 'Absolute directories to scan for "My projects": one per line. Leave empty to auto-use the DSH workspace list and their parent folders.',
     'settings.localRoots.example': 'One absolute directory per line, e.g. D:\\Projects or D:\\Projects\\work. Read-only scan: git status/log only, never commit, push or switch branches.',
+    'mode.tickets': 'Tickets',
+    'tickets.title': 'Ticket queue',
+    'tickets.hint': 'One ticket = one durable work order: the engine starts an independent DSH session + git worktree for it; the worker edits code, then the engine commits, optionally opens a draft PR and comments the result back on the issue. Off by default (ticketsEnabled).',
+    'tickets.engine.off': 'Ticket engine is off (ticketsEnabled=false). Enable it in Settings → Ticket engine to view, create and run tickets.',
+    'tickets.engine.on': 'Ticket engine enabled',
+    'tickets.autoPr.on': 'Auto draft PR: on',
+    'tickets.autoPr.off': 'Auto draft PR: off',
+    'tickets.running': 'Running',
+    'tickets.empty': 'No tickets yet',
+    'tickets.empty.hint': 'Create a ticket below (platform, repo, title), or add the trigger label / @mention on an issue (needs ticketLabels / ticketMentions).',
+    'tickets.state': 'State',
+    'tickets.state.queued': 'Queued',
+    'tickets.state.running': 'Running',
+    'tickets.state.done': 'Done',
+    'tickets.state.failed': 'Failed',
+    'tickets.state.cancelled': 'Cancelled',
+    'tickets.state.skipped': 'Skipped',
+    'tickets.trigger.manual': 'Manual',
+    'tickets.trigger.mention': '@mention',
+    'tickets.trigger.label': 'Label',
+    'tickets.new': 'New ticket',
+    'tickets.new.title': 'Title',
+    'tickets.new.body': 'Instruction (optional, Markdown)',
+    'tickets.new.platform': 'Platform',
+    'tickets.new.project': 'Repo (owner/repo)',
+    'tickets.new.number': 'Issue number (optional)',
+    'tickets.new.create': 'Create ticket',
+    'tickets.new.createRun': 'Create and run',
+    'tickets.detail': 'Ticket detail',
+    'tickets.select': 'Pick a ticket on the left',
+    'tickets.run': 'Run',
+    'tickets.cancel': 'Cancel',
+    'tickets.retry': 'Retry',
+    'tickets.poll': 'Scan triggers',
+    'tickets.refresh': 'Refresh',
+    'tickets.run.hint': 'Running starts an independent DSH session + git worktree in the background; you can cancel any time.',
+    'tickets.detail.summary': 'Worker summary',
+    'tickets.detail.history': 'History',
+    'tickets.detail.error': 'Error',
+    'tickets.detail.warning': 'Warning',
+    'tickets.detail.session': 'Worker session',
+    'tickets.detail.pr': 'PR',
+    'tickets.detail.branch': 'Branch',
+    'tickets.detail.created': 'Created',
+    'tickets.detail.attempts': 'Attempts',
+    'tickets.detail.worktree': 'Worktree',
+    'tickets.detail.commits': 'Commits',
+    'tickets.settings.title': 'Ticket engine',
+    'tickets.settings.hint': 'M2: label / @mention triggers → durable queue → per-ticket session + worktree → result comment / draft PR. All off by default.',
+    'settings.ticketsEnabled': 'Enable ticket engine (ticketsEnabled)',
+    'settings.ticketsEnabled.hint': 'When on, the Tickets page can create/run tickets and ticket_poll scans triggers. Off by default.',
+    'settings.ticketAutoRun': 'Run on trigger (ticketAutoRun)',
+    'settings.ticketAutoRun.hint': 'When the 60s poller finds a new ticket, start its worker session immediately (otherwise the ticket only queues until ticket_run or the Run button).',
+    'settings.ticketAutoPr': 'Auto draft PR (ticketAutoPr)',
+    'settings.ticketAutoPr.hint': 'After the worker commit, push the branch and open a draft PR. Requires writeEnabled; never auto-merges.',
+    'settings.ticketLabels': 'Label triggers (ticketLabels)',
+    'settings.ticketLabels.hint': 'Comma separated; an open issue with one of these labels becomes a ticket on ticket_poll.',
+    'settings.ticketMentions': '@mention triggers (ticketMentions)',
+    'settings.ticketMentions.hint': 'Comma separated, e.g. @your-bot; issue comments containing it become tickets (own comments are skipped).',
+    'settings.ticketRepos': 'Ticket repos (ticketRepos)',
+    'settings.ticketRepos.hint': 'Comma or newline separated, owner/repo or github:owner/repo; empty means ticket_poll scans nothing.',
+    'settings.ticketPreset': 'Worker preset (ticketPreset)',
+    'settings.ticketPreset.hint': 'DSH agent preset for the worker session; default standard.',
+    'settings.ticketTimeoutSec': 'Worker timeout (seconds, ticketTimeoutSec)',
+    'settings.ticketTimeoutSec.hint': 'Max run time per ticket, 30–3600 seconds, default 1200. On timeout the worker is cancelled and the ticket fails.'
   }
 
   var CSS = `
@@ -1999,11 +2129,12 @@
               h('h2', { className: 'dph-title' }, t('page.title')),
               h('div', { className: 'dph-subtitle' }, t('page.subtitle')))),
           h('div', { className: 'dph-header-actions' },
-            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+            h('button', { type: 'button', className: 'dph-btn', onClick: function () { if (mode === 'local' || mode === 'tickets') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
         h('div', { className: 'dph-modebar', role: 'tablist' },
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dph-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dph-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote'))),
-        mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dph-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dph-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets'))),
+        mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
         h('div', { className: 'dph-status' },
           status ? status.accounts.map(function (a) {
             return h('span', { key: a.platform, className: 'dph-chip ' + (a.authenticated ? 'ok' : 'bad') },
@@ -2289,6 +2420,171 @@
         repo.remote ? h('code', { className: 'dph-remoteurl' }, repo.remote) : h('p', { className: 'dph-lzero' }, t('local.remote.none'))))
   }
 
+  /* ---- M2 ticket view: durable work orders + worker sessions ---- */
+
+  function TicketsView(props) {
+    var onChanged = props.onChanged
+    var tick = props.tick
+    var listHook = React.useState(null)
+    var list = listHook[0]
+    var setList = listHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var busyHook = React.useState(false)
+    var busy = busyHook[0]
+    var setBusy = busyHook[1]
+    var selectedHook = React.useState(null)
+    var selected = selectedHook[0]
+    var setSelected = selectedHook[1]
+    var detailHook = React.useState(null)
+    var detail = detailHook[0]
+    var setDetail = detailHook[1]
+    var stateFilterHook = React.useState('')
+    var stateFilter = stateFilterHook[0]
+    var setStateFilter = stateFilterHook[1]
+    var titleHook = React.useState('')
+    var newTitle = titleHook[0]
+    var setNewTitle = titleHook[1]
+    var bodyHook = React.useState('')
+    var newBody = bodyHook[0]
+    var setNewBody = bodyHook[1]
+    var platformHook = React.useState('github')
+    var newPlatform = platformHook[0]
+    var setNewPlatform = platformHook[1]
+    var projectHook = React.useState('')
+    var newProject = projectHook[0]
+    var setNewProject = projectHook[1]
+    var numberHook = React.useState('')
+    var newNumber = numberHook[0]
+    var setNewNumber = numberHook[1]
+    var noticeHook = React.useState(null)
+    var notice = noticeHook[0]
+    var setNotice = noticeHook[1]
+    var timerRef = React.useRef(null)
+
+    var load = React.useCallback(function () {
+      api('tickets' + (stateFilter ? '?state=' + encodeURIComponent(stateFilter) : ''))
+        .then(function (value) { setList(value); setError(null) })
+        .catch(function (err) { setError(err) })
+    }, [stateFilter])
+
+    React.useEffect(function () { load() }, [load, tick])
+
+    React.useEffect(function () {
+      if (detail && detail.state === 'running') {
+        timerRef.current = setInterval(function () { load() }, 3000)
+        return function () { if (timerRef.current) clearInterval(timerRef.current) }
+      }
+    }, [detail && detail.state, load])
+
+    React.useEffect(function () {
+      if (!selected) { setDetail(null); return }
+      api('ticket?id=' + encodeURIComponent(selected))
+        .then(function (value) { setDetail(value) })
+        .catch(function (err) { setError(err) })
+    }, [selected, tick, list && list.total])
+
+    function after() {
+      load()
+      if (selected) api('ticket?id=' + encodeURIComponent(selected)).then(function (value) { setDetail(value) }).catch(function () {})
+      if (onChanged) onChanged()
+    }
+
+    function create(runNow) {
+      if (busy) return
+      if (!newTitle.trim() || !newProject.trim()) { setNotice({ kind: 'err', text: t('tickets.new.title') + ' / ' + t('tickets.new.project') }); return }
+      setBusy(true); setNotice(null)
+      api('ticket/create', { method: 'POST', body: { platform: newPlatform, project: newProject.trim(), title: newTitle.trim(), body: newBody, number: newNumber.trim() || undefined } })
+        .then(function (value) {
+          setSelected(value.id); setNewTitle(''); setNewBody(''); setNewNumber('')
+          if (runNow) return api('ticket/run', { method: 'POST', body: { id: value.id } })
+          return null
+        })
+        .then(function () { setBusy(false); after() })
+        .catch(function (err) { setBusy(false); setNotice({ kind: 'err', text: err.message }) })
+    }
+
+    function act(path, id) {
+      if (busy) return
+      setBusy(true); setNotice(null)
+      api(path, { method: 'POST', body: { id: id } })
+        .then(function () { setBusy(false); after() })
+        .catch(function (err) { setBusy(false); setNotice({ kind: 'err', text: err.message }) })
+    }
+
+    function poll() {
+      if (busy) return
+      setBusy(true); setNotice(null)
+      api('ticket/poll', { method: 'POST', body: {} })
+        .then(function (value) { setBusy(false); setNotice({ kind: 'ok', text: t('tickets.poll') + ': ' + (value && value.created != null ? value.created : JSON.stringify(value).slice(0, 200)) }); after() })
+        .catch(function (err) { setBusy(false); setNotice({ kind: 'err', text: err.message }) })
+    }
+
+    if (list && list.enabled === false) {
+      return h('div', { className: 'dph-card dph-main' }, h(Empty, { icon: 'inbox' }, t('tickets.engine.off')))
+    }
+    var items = (list && list.items) || []
+    var counts = { queued: 0, running: 0, done: 0, failed: 0 }
+    for (var i = 0; i < items.length; i++) if (counts[items[i].state] != null) counts[items[i].state]++
+
+    return h('div', null,
+      h('div', { className: 'dph-stats' },
+        h('div', { className: 'dph-stat' }, h('div', { className: 'dph-stat-num' }, counts.queued), h('div', { className: 'dph-stat-label' }, t('tickets.state.queued'))),
+        h('div', { className: 'dph-stat' + (counts.running > 0 ? ' alert' : '') }, h('div', { className: 'dph-stat-num' }, counts.running), h('div', { className: 'dph-stat-label' }, t('tickets.state.running'))),
+        h('div', { className: 'dph-stat' }, h('div', { className: 'dph-stat-num' }, counts.done), h('div', { className: 'dph-stat-label' }, t('tickets.state.done'))),
+        h('div', { className: 'dph-stat' + (counts.failed > 0 ? ' alert' : '') }, h('div', { className: 'dph-stat-num' }, counts.failed), h('div', { className: 'dph-stat-label' }, t('tickets.state.failed')))),
+      h('p', { className: 'dph-set-hint' }, t('tickets.hint')),
+      error ? h(ErrorBanner, { error: error }) : null,
+      notice ? h('div', { className: 'dph-note' }, notice.text) : null,
+      h('div', { className: 'dph-lgrid' },
+        h('div', { className: 'dph-card dph-lside' },
+          h('div', { className: 'dph-lside-head' }, h('h3', null, t('tickets.title')), h('span', { className: 'dph-lcount' }, items.length)),
+          h(Segmented, { options: [{ value: '', label: t('local.filter.all'), active: stateFilter === '' }, { value: 'queued', label: t('tickets.state.queued'), active: stateFilter === 'queued' }, { value: 'running', label: t('tickets.state.running'), active: stateFilter === 'running' }, { value: 'failed', label: t('tickets.state.failed'), active: stateFilter === 'failed' }, { value: 'done', label: t('tickets.state.done'), active: stateFilter === 'done' }], onChange: setStateFilter, busy: busy }),
+          h('div', { className: 'dph-row-actions', style: { margin: '8px 0' } }, h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: poll }, t('tickets.poll')), h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { load() } }, t('tickets.refresh'))),
+          items.length === 0 ? h(Empty, { icon: 'inbox' }, t('tickets.empty')) : h('div', { className: 'dph-repos' },
+            items.map(function (item) {
+              return h('button', { key: item.id, type: 'button', className: 'dph-repo' + (selected === item.id ? ' active' : ''), 'aria-pressed': selected === item.id, onClick: function () { setSelected(item.id) } },
+                h('div', { className: 'name' }, item.title),
+                h('div', { className: 'meta' }, h('span', { className: 'dph-badge' }, t('tickets.state.' + item.state)), h('span', null, item.platform + ':' + item.project + (item.number ? ' #' + item.number : '')), h('span', null, t('tickets.trigger.' + item.trigger))))
+            }))),
+        h('div', { className: 'dph-card dph-main' },
+          h('div', { className: 'dph-tabs', role: 'tablist', style: { marginBottom: '12px' } }, h('button', { type: 'button', className: 'dph-tab active' }, t('tickets.new'))),
+          h('div', { className: 'dph-form' },
+            h('div', { className: 'dph-form-row' },
+              h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.platform')), h('select', { className: 'dph-input', value: newPlatform, onChange: function (e) { setNewPlatform(fieldValue(e)) } }, h('option', { value: 'github' }, 'GitHub'), h('option', { value: 'gitee' }, 'Gitee'))),
+              h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.project')), h('input', { className: 'dph-input', value: newProject, placeholder: 'owner/repo', onChange: function (e) { setNewProject(fieldValue(e)) } }))),
+            h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.title')), h('input', { className: 'dph-input', value: newTitle, onChange: function (e) { setNewTitle(fieldValue(e)) } })),
+            h('div', { className: 'dph-form-row' },
+              h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.number')), h('input', { className: 'dph-input', value: newNumber, onChange: function (e) { setNewNumber(fieldValue(e)) } }))),
+            h('label', { className: 'dph-field' }, h('span', null, t('tickets.new.body')), h('textarea', { className: 'dph-input', rows: 3, value: newBody, onChange: function (e) { setNewBody(fieldValue(e)) } })),
+            h('div', { className: 'dph-row-actions' },
+              h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { create(false) } }, t('tickets.new.create')),
+              h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: function () { create(true) } }, t('tickets.new.createRun'))))),
+      selected ? h('div', { className: 'dph-card', style: { marginTop: '12px' } },
+        detail ? h('div', null,
+          h('div', { className: 'dph-detail-head' }, h('h3', null, detail.id), h('span', { className: 'dph-badge' }, t('tickets.state.' + detail.state))),
+          h('p', { className: 'dph-note' }, detail.platform + ':' + detail.project + (detail.number ? ' #' + detail.number : '') + ' · ' + detail.title),
+          detail.state === 'queued' ? h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: function () { act('ticket/run', detail.id) } }, t('tickets.run')), h('button', { type: 'button', className: 'dph-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel'))) : null,
+          detail.state === 'running' ? h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel')), h('span', { className: 'dph-set-hint' }, t('tickets.run.hint'))) : null,
+          detail.state === 'failed' || detail.state === 'cancelled' ? h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn primary', disabled: busy, onClick: function () { act('ticket/retry', detail.id) } }, t('tickets.retry'))) : null,
+          detail.error ? h('div', { className: 'dph-error', role: 'alert' }, detail.error) : null,
+          detail.warning ? h('div', { className: 'dph-note' }, detail.warning) : null,
+          detail.summary ? h('div', null, h('h4', null, t('tickets.detail.summary')), h('pre', { className: 'dph-pre' }, String(detail.summary).slice(0, 6000))) : null,
+          h('div', { className: 'dph-kv' },
+            detail.sessionId ? h('div', null, t('tickets.detail.session') + ': ' + detail.sessionId) : null,
+            detail.worktree && detail.worktree.branch ? h('div', null, t('tickets.detail.branch') + ': ' + detail.worktree.branch) : null,
+            detail.worktree && detail.worktree.path ? h('div', null, t('tickets.detail.worktree') + ': ' + detail.worktree.path) : null,
+            detail.prNumber ? h('div', null, t('tickets.detail.pr') + ': #' + detail.prNumber + ' ' + (detail.prUrl || '')) : null,
+            detail.commits != null ? h('div', null, t('tickets.detail.commits') + ': ' + detail.commits) : null,
+            detail.attempts != null ? h('div', null, t('tickets.detail.attempts') + ': ' + detail.attempts) : null),
+          detail.history && detail.history.length ? h('div', null, h('h4', null, t('tickets.detail.history')), h('ul', { className: 'dph-commits' }, detail.history.slice(-20).map(function (entry, index) { return h('li', { key: index }, h('span', { className: 'dph-commit-subject' }, '[' + entry.state + '] ' + entry.note), h('span', { className: 'dph-commit-meta' }, String(entry.at).slice(0, 19).replace('T', ' '))) }))) : null
+        ) : h(Empty, { loading: true }, t('loading'))
+      ) : h('div', { className: 'dph-card', style: { marginTop: '12px' } }, h(Empty, { icon: 'inbox' }, t('tickets.select')))
+    )
+    )
+  }
+
   /* ---- DSH Settings page: tokens (via credentials service) + governance policy (via configEditor) ---- */
 
   var REPO_PART_RE = /^[\p{L}\p{N}_.-]{1,100}$/u
@@ -2313,6 +2609,14 @@
       allowRepos: (values.allowRepos || []).join('\n'),
       allowHosts: (values.allowHosts || []).join('\n'),
       localRoots: (values.localRoots || []).join('\n'),
+      ticketsEnabled: values.ticketsEnabled === true,
+      ticketAutoPr: values.ticketAutoPr === true,
+      ticketAutoRun: values.ticketAutoRun === true,
+      ticketLabels: (values.ticketLabels || []).join(', '),
+      ticketMentions: (values.ticketMentions || []).join(', '),
+      ticketRepos: (values.ticketRepos || []).join('\n'),
+      ticketPreset: values.ticketPreset || 'standard',
+      ticketTimeoutSec: String(values.ticketTimeoutSec || 1200),
       github: { enabled: github.enabled !== false, tokenRef: github.tokenRef || '', apiBase: github.apiBase || '', ghCommand: github.ghCommand || '' },
       gitee: { enabled: gitee.enabled !== false, tokenRef: gitee.tokenRef || '', apiBase: gitee.apiBase || '' }
     }
@@ -2381,6 +2685,14 @@
         allowRepos: repos,
         allowHosts: hosts,
         localRoots: roots,
+        ticketsEnabled: form.ticketsEnabled === true,
+        ticketAutoPr: form.ticketAutoPr === true,
+        ticketAutoRun: form.ticketAutoRun === true,
+        ticketLabels: settingsList(form.ticketLabels),
+        ticketMentions: settingsList(form.ticketMentions),
+        ticketRepos: settingsList(form.ticketRepos),
+        ticketPreset: String(form.ticketPreset || 'standard').trim(),
+        ticketTimeoutSec: Number(form.ticketTimeoutSec || 1200),
         github: { enabled: form.github.enabled !== false, tokenRef: String(form.github.tokenRef || '').trim(), apiBase: String(form.github.apiBase || '').trim() },
         gitee: { enabled: form.gitee.enabled !== false, tokenRef: String(form.gitee.tokenRef || '').trim(), apiBase: String(form.gitee.apiBase || '').trim() }
       }
@@ -2523,6 +2835,34 @@
           h('h2', { className: 'dph-set-section-title' }, t('settings.advanced')),
           h('div', { className: 'dph-set-actions' }, h('button', { type: 'button', className: 'dph-btn', 'aria-expanded': advanced, onClick: function () { setAdvanced(!advanced) } }, t('settings.advanced') + (advanced ? ' ▴' : ' ▾'))),
           advanced ? h('div', null, platformFields('github'), h('div', { style: { height: '10px' } }), platformFields('gitee')) : null),
+        h('section', { className: 'dph-set-section' },
+          h('h2', { className: 'dph-set-section-title' }, t('tickets.settings.title')),
+          h('p', { className: 'dph-set-hint' }, t('tickets.settings.hint')),
+          h('div', { className: 'dph-set-card' },
+            toggleRow('ticketsEnabled', t('settings.ticketsEnabled'), t('settings.ticketsEnabled.hint'), form.ticketsEnabled, function (v) { patchForm(function () { return { ticketsEnabled: v } }) }),
+            h('div', { className: 'dph-set-divider' }),
+            toggleRow('ticketAutoPr', t('settings.ticketAutoPr'), t('settings.ticketAutoPr.hint'), form.ticketAutoPr, function (v) { patchForm(function () { return { ticketAutoPr: v } }) }),
+            h('div', { className: 'dph-set-divider' }),
+            toggleRow('ticketAutoRun', t('settings.ticketAutoRun'), t('settings.ticketAutoRun.hint'), form.ticketAutoRun, function (v) { patchForm(function () { return { ticketAutoRun: v } }) }),
+            h('div', { className: 'dph-set-divider' }),
+            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketLabels')),
+              h('input', { className: 'dph-input dph-set-input', value: form.ticketLabels, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketLabels: fieldValue(e) } }) } }),
+              h('span', { className: 'dph-set-hint' }, t('settings.ticketLabels.hint'))),
+            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketMentions')),
+              h('input', { className: 'dph-input dph-set-input', value: form.ticketMentions, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketMentions: fieldValue(e) } }) } }),
+              h('span', { className: 'dph-set-hint' }, t('settings.ticketMentions.hint'))),
+            h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketRepos')),
+              h('textarea', { className: 'dph-input dph-set-input dph-set-textarea', rows: 2, placeholder: 'owner/repo', value: form.ticketRepos, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketRepos: fieldValue(e) } }) } }),
+              h('span', { className: 'dph-set-hint' }, t('settings.ticketRepos.hint'))),
+            h('div', { className: 'dph-set-grid' },
+              h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketPreset')),
+                h('input', { className: 'dph-input dph-set-input', value: form.ticketPreset, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketPreset: fieldValue(e) } }) } }),
+                h('span', { className: 'dph-set-hint' }, t('settings.ticketPreset.hint'))),
+              h('label', { className: 'dph-set-field' }, h('span', { className: 'dph-set-label' }, t('settings.ticketTimeoutSec')),
+                h('input', { className: 'dph-input dph-set-input', type: 'number', min: 30, max: 3600, value: form.ticketTimeoutSec, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketTimeoutSec: fieldValue(e) } }) } }),
+                h('span', { className: 'dph-set-hint' }, t('settings.ticketTimeoutSec.hint')))),
+            h('div', { className: 'dph-set-actions' },
+              h('button', { type: 'button', className: 'dph-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
         h('section', { className: 'dph-set-section' },
           h('h2', { className: 'dph-set-section-title' }, t('settings.more')),
           h('p', { className: 'dph-set-hint' }, t('settings.more.body')))))

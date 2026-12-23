@@ -1,5 +1,14 @@
 ## 界面截图
 
+| `ticketsEnabled` | `false` | 启用 M2 工单引擎 | ✅ |
+| `ticketAutoRun` | `false` | 触发扫描入队后立刻运行 worker | ✅ |
+| `ticketAutoPr` | `false` | worker 提交后 push + draft PR | ✅ |
+| `ticketLabels` | `[]` | 标签触发 | ✅ |
+| `ticketMentions` | `[]` | @提及触发 | ✅ |
+| `ticketRepos` | `[]` | 扫描的 `owner/repo` | ✅ |
+| `ticketPreset` | `standard` | worker 会话 preset | ✅ |
+| `ticketTimeoutSec` | `1200` | worker 超时秒数 | ✅ |
+
 **默认页：我的项目（本地 git，真实 24 个仓库状态）**
 
 ![我的项目 · 亮色](docs/screenshots/local-home-light.png)
@@ -144,6 +153,19 @@
 - 读 action 只调用 adapter 的 list/get；写 action 与界面同源，遵守 `allowHosts`（被拒绝的账号不会进入 registry）。
 - 工具用的账号与 UI 完全同源：DSH 凭据库 → 环境变量 →（仅 GitHub）gh CLI。
 
+## M2 工单引擎（`ticketsEnabled`，默认关闭）
+
+一张**工单**= 一个持久化工作项。开启后，`project_hub` 可以：`ticket_create` 建工单 → `ticket_run` 起一个**独立的 DSH worker 会话**（`agentPreset` 用 `ticketPreset`，默认 `standard`），cwd 指向专属 **git worktree**（`<stateDir>/worktrees/<ticketId>`，分支 `ticket/<ticketId>`）→ worker 只在该 worktree 里改代码 → 引擎 `git add -A && commit` → `ticketAutoPr` 时 push 分支并开 **draft PR** → 有 issue 号时把 worker 总结**回帖**到 issue。
+
+- **队列**：`<stateDir>/tickets.json`（`queued / running / done / failed / cancelled / skipped` + 历史、会话 id、worktree、PR、总结、错误、diff 摘要）。`triggerKey` 去重；最多保留 500 张。当前进程串行跑一张。
+- **默认全部关闭**：`ticketsEnabled` 不是 true 时 7 个工单 action 都返回 `forbidden`，7 条 `/ticket*` 路由同样拒绝。
+- **不自动合并**：自动 PR 永远 `draft: true`；不 push 到主分支（只 push `ticket/<id>`）。worker 被提示「不要自己 commit/push」，提交与回帖由引擎在 worker 结束后统一做，幂等键 `ticket-pr:<id>` / `ticket-result:<id>`，受 `writeEnabled` / `allowRepos` 约束，审计归因 `ticket:<id>`。
+- **触发扫描**：`ticket_poll` 按 `ticketRepos` 扫描（`owner/repo` 或 `github:owner/repo`）：open issue 带 `ticketLabels` 任一标签 → 入队；issue 评论命中 `ticketMentions` 任一文本（大小写不敏感，跳过自己发的评论）→ 入队。`seen` 持久化，同一标签/评论只触发一次。当 `ticketsEnabled && ticketRepos 非空` 时 `apply` 每 60s 自动轮询；`ticketAutoRun: true` 时新入队的工单立刻起 worker（否则只排队，等 `ticket_run` / 界面「运行」）。
+- **超时**：`ticketTimeoutSec`（30–3600，默认 1200）；超时取消该 worker 并把工单标 `failed`。`ticket_cancel` 可取消 queued/running；`ticket_retry` 只接受 failed/cancelled/skipped。
+- **界面**：顶部新增「工单」页签（队列 + 状态筛选、新建/创建并运行、详情：总结/历史/会话/分支/PR、运行/取消/重试/扫描触发）；设置页新增「工单引擎」分组。
+- **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create`、`POST /ticket/run`、`POST /ticket/cancel`、`POST /ticket/retry`、`POST /ticket/poll`（全部要求 `ticketsEnabled`，写入仍受 `writeEnabled` / `allowRepos`）。
+- **未验证**：真实 DSH `sessionController.create → resolveAgent → prompt → turn/end` 的完整 worker 闭环目前只在单测里用假 sessionController + 本地 bare remote 验证，**尚未在真机跑过一张工单**；`ticketAutoPr` 的真机 push/PR 也未验证。
+
 ## 配置怎么写、写在哪
 
 这个插件的配置是 **DSH profile 的 cordis.patch.yml 里的一条插件行**，不是插件目录里的独立配置文件：
@@ -254,6 +276,13 @@
 | POST | `/pull/review`      | 评审：GitHub `verdict` 为 `approve` / `request_changes` / `comment`（可带 `body`）；Gitee `verdict` 只能为 `force`                                 | 是     |
 | POST | `/pull/merge`       | 合并：必须带 `expectedHeadSha`；`method` 为 `merge` / `squash` / `rebase`；`deleteBranch` 布尔                                                     | 是     |
 | POST | `/pull/close`       | 关闭 PR；带 `reopen: true` 则重新打开                                                                                                              | 是     |
+| GET  | `/tickets`          | 工单队列（`state`、`limit`）；返回 `enabled` / `policy`                                                                                            | 否     |
+| GET  | `/ticket`           | 单张工单（`id`）                                                                                                                                   | 否     |
+| POST | `/ticket/create`    | 新建工单（`platform`、`project`、`title`、`body?`、`number?`、`dir?`、`run?`）                                                                     | 是     |
+| POST | `/ticket/run`       | 运行 queued 工单（`id`），后台独立会话 + worktree                                                                                                  | 是     |
+| POST | `/ticket/cancel`    | 取消工单（`id`）                                                                                                                                   | 是     |
+| POST | `/ticket/retry`     | failed/cancelled 工单重新排队（`id`）                                                                                                              | 是     |
+| POST | `/ticket/poll`      | 扫描触发（`platform?`+`project?` 限定单仓库）                                                                                                      | 是     |
 
 所有写路由都先检查 `writeEnabled === true`，再检查 `allowRepos`（非空时 `project` 必须在列表里）；不满足返回 `forbidden`（HTTP 403），不发起上游写请求。合并前会重新读取 PR 并校验 head SHA：缺失或已移动返回 `conflict`（HTTP 409），不尝试合并；Gitee 取不到 head SHA 时同样放弃合并（fail closed）。GitHub 把 `sha` 一并提交合并请求做服务端校验；Gitee 合并接口没有该参数，比对后到请求前仍有很窄的竞争窗口。`/pull/merge` 的 `closeRelatedIssue` 仅传给 Gitee（`close_related_issue`），GitHub 忽略。
 

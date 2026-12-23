@@ -718,3 +718,69 @@ test('write mode can post a GitHub inline review comment with line/path', async 
     await ui.unmount()
   }
 })
+
+test('tickets mode renders the queue, creates a ticket and shows the worker summary', async () => {
+  const ui = await mountClient()
+  const ticket = {
+    id: 'tkt-abc-123',
+    trigger: 'manual',
+    platform: 'github',
+    project: 'alice/demo',
+    number: 5,
+    title: 'Fix the demo bug',
+    state: 'done',
+    attempts: 1,
+    summary: 'Implemented the fix in README.md',
+    history: [
+      { at: now, state: 'queued', note: 'created (manual)' },
+      { at: now, state: 'done', note: 'worker finished' }
+    ]
+  }
+  const calls = []
+  ui.setHandler(async (url, init) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-project-hub\//, '')
+    calls.push({ name, method: init.method || 'GET', body: init.body })
+    if (name === 'tickets') return jsonResponse({ ok: true, value: { enabled: true, policy: { enabled: true }, items: [ticket], total: 1 } })
+    if (name === 'ticket') return jsonResponse({ ok: true, value: ticket })
+    if (name === 'ticket/create') return jsonResponse({ ok: true, value: { ...ticket, id: 'tkt-new-1' } }, 201)
+    if (name === 'ticket/poll') return jsonResponse({ ok: true, value: { created: 0 } })
+    return jsonResponse({ ok: false, error: { code: 'not_found', message: 'no handler ' + name } }, 404)
+  })
+  try {
+    await ui.clickButton('工单')
+    await ui.flush()
+    assert.match(ui.text(), /工单队列/)
+    assert.match(ui.text(), /Fix the demo bug/)
+    await ui.clickButton('Fix the demo bug')
+    await ui.flush()
+    assert.match(ui.text(), /Worker 总结/)
+    assert.match(ui.text(), /Implemented the fix in README\.md/)
+    assert.match(ui.text(), /已完成/)
+    const titleInput = [...ui.container.querySelectorAll('input.dph-input')].find((el) => !el.placeholder)
+    const projectInput = [...ui.container.querySelectorAll('input[placeholder="owner/repo"]')][0]
+    await ui.setValue(projectInput, 'alice/demo')
+    await ui.setValue(titleInput, 'New ticket')
+    const createButton = ui.buttons().find((b) => b.textContent.trim() === '创建工单')
+    await ui.click(createButton)
+    await ui.flush()
+    assert.ok(calls.some((c) => c.name === 'ticket/create' && c.body.title === 'New ticket' && c.body.project === 'alice/demo'))
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('tickets mode shows the disabled notice when ticketsEnabled is false', async () => {
+  const ui = await mountClient()
+  ui.setHandler(async (url) => {
+    if (String(url).includes('/tickets')) return jsonResponse({ ok: true, value: { enabled: false, policy: { enabled: false }, items: [], total: 0 } })
+    return jsonResponse({ ok: true, value: {} })
+  })
+  try {
+    await ui.clickButton('工单')
+    await ui.flush()
+    assert.match(ui.text(), /工单引擎已关闭/)
+  } finally {
+    await ui.unmount()
+  }
+})

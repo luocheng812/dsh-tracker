@@ -221,7 +221,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 29)
+  assert.equal(routes.length, 36)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -363,4 +363,60 @@ test('status reports agentWrites on/off separately from writeEnabled', async () 
   assert.match(off, /Agent 写操作（agentWrites）: 关闭/)
   const on = await writeRun({ action: 'status' }, WRITE_ON)
   assert.match(on, /Agent 写操作（agentWrites）: 已开启/)
+})
+
+test('ticket actions are gated by ticketsEnabled and ticket_create/list work with the tool', async () => {
+  const state = process.env.PROJECT_HUB_STATE_DIR + '-tool-tickets'
+  const fs = await import('node:fs')
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const base = { ticketsEnabled: true }
+  const out = await runProjectHub({ action: 'tickets' }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
+  assert.match(out, /工单队列/)
+  assert.match(out, /工单引擎: 已开启/)
+  assert.match(out, /\(空\)/)
+  const created = await runProjectHub(
+    { action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'Tool ticket', body: 'do it' },
+    {},
+    { ctx, config: base, loadAccounts: async () => [], fetchImpl }
+  )
+  assert.match(created, /ticket_create · 已创建/)
+  const id = /ticketId: (tkt-[^\s]+)/.exec(created)[1]
+  const read = await runProjectHub({ action: 'ticket', ticketId: id }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
+  assert.match(read, /# 工单 tkt-/)
+  assert.match(read, /Tool ticket/)
+  const listed = await runProjectHub({ action: 'tickets' }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
+  assert.match(listed, new RegExp(id))
+  // default off: forbidden
+  let off = ''
+  try {
+    off = await runProjectHub({ action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'x' }, {}, { ctx, config: {}, loadAccounts: async () => [], fetchImpl })
+  } catch (error) {
+    off = '错误 (' + error.code + '): ' + error.message
+  }
+  assert.match(off, /错误 \(forbidden\): ticket engine is disabled/)
+})
+
+test('ticket_create with run=true queues a background worker and ticket shows the outcome', async () => {
+  const state = process.env.PROJECT_HUB_STATE_DIR + '-tool-ticket-run'
+  const fs = await import('node:fs')
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  // No sessionController ⇒ running the ticket should fail with a clear message, not hang.
+  const created = await runProjectHub(
+    { action: 'ticket_create', platform: 'github', project: 'no/repo-here', title: 'Will fail', run: true },
+    {},
+    { ctx, config: { ticketsEnabled: true, localRoots: [process.env.TEMP || '.'] }, loadAccounts: async () => [], fetchImpl }
+  )
+  assert.match(created, /ticket_create · 已创建/)
+  const id = /ticketId: (tkt-[^\s]+)/.exec(created)[1]
+  // wait for background run to settle
+  let ticket = null
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 100))
+    ticket = JSON.parse(fs.readFileSync(state + '/tickets.json', 'utf8')).tickets.find((t) => t.id === id)
+    if (ticket && ticket.state === 'failed') break
+  }
+  assert.equal(ticket.state, 'failed')
+  assert.match(ticket.error, /no local checkout/)
 })

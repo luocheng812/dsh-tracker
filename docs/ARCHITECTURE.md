@@ -80,3 +80,17 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 - **审计归因**：`lib/governance.js` 的 audit 记录可带 `via` / `agent` / `callId`；`lib/writegateway.js` 用 `AsyncLocalStorage`（`runAsAgent(actor, fn)`）在写路由调用期间注入 `{via:'agent', agent: 会话 id, callId}`。HTTP 路由调用的写记录没有这些字段。
 - **安全**：agent 写不经过审批弹窗（当前会话 approval 策略可为 `never`），因此默认 `agentWrites=false` 且须用户显式在配置/设置页开启；关闭时返回 `forbidden` 且不发任何上游请求。写 action 不执行 git commit/push。
 - **测试**：`test/tools.test.mjs` 新增 9 个写 action 测试（默认拒绝、writeEnabled=false 拒绝、allowRepos 拒绝、dryRun 计划、issue_comment 成功 + 审计 via/agent/callId、idempotencyKey 重放、pull_review/pull_merge/milestone_create 参数映射、缺参 invalid、status 显示 agentWrites）。全量 149 tests pass。
+
+## 0.3.3 之后：M2 工单引擎（`lib/tickets.js` + `/ticket*` 路由 + 独立 worker 会话）
+
+- **模块**：`lib/tickets.js`：`ticketPolicy` / `ticketRepoList`、工单 store（`tickets.json`，`serialize` 串行写，`createTicket`+`triggerKey` 去重）、`runTicket`（worktree → worker → commit → draft PR → 回帖）、`queueTicketRun`（模块级串行队列）、`cancelTicket` / `retryTicket`、`pollTicketRepo` / `pollTicketTriggers`（标签 + 提及，`seen` 去重）。
+- **配置**：`ticketsEnabled`（默认 false，总开关）、`ticketAutoRun`、`ticketAutoPr`、`ticketLabels`、`ticketMentions`、`ticketRepos`、`ticketPreset`（默认 `standard`）、`ticketTimeoutSec`（30–3600，默认 1200）。`lib/settings.js` 的 `EDITABLE_KEYS` / `describeSettings` / `parseSettingsUpdate`、设置页 `HubSettingsSection`（工单引擎分组）与 zh/en i18n 同步；`ticketPolicy` 另可读，默认全关。
+- **worker 会话**：`runTicket` 取 `ctx.get("sessionController")` → `create({sessionId, cwd: worktree.path, agentPreset})` → `resolveAgent` → `controller.prompt({requestId, sessionId, mode:"queue", content:[…]}, signal)` → 轮询 `agent.session.readEvents(startSeq)` 等 `turn/end`。超时用 `agent.cancel({kind:"user"})` 并抛错；`lastAssistantText` 取最后一条 `assistant/message` 的 text 块作为 summary。`turn/end` 的 `reason.kind` 目前只用于等待结束（未按 completed 细分）。
+- **worktree**：`git -C <repo> worktree add -b ticket/<id> <stateDir>/worktrees/<id> <baseBranch>`（base 取 origin/HEAD → main/master → 当前分支）；repo 用 `ticket.dir` 或 `scanRepos` 的 slug 匹配；结束后 `git add -A && commit`（`-c user.name=dsh-project-hub -c user.email=dsh-project-hub@localhost`），`diff --stat` 存 `diffStat`。
+- **写回**：`callRoute` 以 `runAsAgent({agent: ticket.id, callId: "ticket-runner:" + id}, …)` 调 `createRoutes(...)` 里的 `/pull/create`（draft, `idempotencyKey: ticket-pr:<id>`）与 `/issue/comment`（`idempotencyKey: ticket-result:<id>`）；失败只记 `warning`，不把已完成工单改 failed。
+- **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create|run|cancel|retry|poll`（`assertTicketsEnabled` → `forbidden`）。
+- **工具**：`lib/tools.js` 的 `TICKET_ACTIONS`（7 个）在 platform/project 必填检查前分派到 `runProjectHubTickets`；schema 增加 `ticketId` / `run` / `issueUrl`；`status` 增加 `工单引擎（ticketsEnabled）` 行；runtime skill 增「工单 action（M2）」一节。
+- **定时轮询**：`index.js` 的 `apply` 在 `ticketsEnabled && ticketRepos.length` 时用 `ctx.effect` 注册 60s `setInterval`（`unref`），每 tick `pollTicketTriggers`；`ticketAutoRun` 时把新 tickets 依次 `queueTicketRun`。
+- **UI**：`src/03b-tickets.js` 的 `TicketsView`（modebar「工单」），zh/en i18n（`tickets.*` / `mode.tickets` / `ticket.settings.*`）。
+- **测试**：`test/tickets.test.mjs`（9：策略默认关 / 创建校验去重列表 / 真 git worktree worker 成功链路含本地 bare remote push + draft PR + 评论 / 缺 checkout failed / cancel+retry / lastAssistantText / poll 标签+提及+seen+跳过自己 / 路由 + 禁用）、`tools.test.mjs`（+2）、`client.test.mjs`（+2）、`settings-ui.test.mjs` 及 route count 29→36 更新；全量 **163 tests pass**。
+- **未实测**：真实 `sessionController` worker 闭环与真实草稿 PR/push 未在真机演练；单测用假 controller + 本地 bare remote。

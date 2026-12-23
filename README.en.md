@@ -92,6 +92,19 @@ Write actions (off unless `writeEnabled` **and** `agentWrites` are both true): `
 
 Example: `project_hub({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`. Errors come back as `错误 (code): message` instead of throwing. The tool uses the same accounts as the UI (credential store → env → GitHub `gh` fallback) and respects `allowHosts`.
 
+## M2 ticket engine (`ticketsEnabled`, off by default)
+
+A **ticket** is a durable work order. With `ticketsEnabled: true`, `project_hub` can create one (`ticket_create`), then `ticket_run` starts an **independent DSH worker session** (`ticketPreset`, default `standard`) whose cwd is a dedicated **git worktree** (`<stateDir>/worktrees/<ticketId>`, branch `ticket/<ticketId>`). The worker edits only that worktree; the engine then commits (`git add -A && commit`), optionally pushes and opens a **draft PR** (`ticketAutoPr`), and comments the worker summary back on the source issue.
+
+- Queue: `<stateDir>/tickets.json` (`queued / running / done / failed / cancelled / skipped` + history, session id, worktree, PR, summary, error, diffstat). `triggerKey` dedupes; up to 500 tickets are kept. One ticket runs at a time per process.
+- **Off by default**: with `ticketsEnabled` not true, all 7 ticket actions and 7 `/ticket*` routes return `forbidden`.
+- **Never auto-merges**: auto PRs are always `draft: true`; only `ticket/<id>` is pushed. The worker is told not to commit/push; the engine commits and comments after the turn, with idempotency keys `ticket-pr:<id>` / `ticket-result:<id>`, subject to `writeEnabled` / `allowRepos`, audited as `ticket:<id>`.
+- Triggers (`ticket_poll`): scans `ticketRepos` (`owner/repo` or `github:owner/repo`); an open issue carrying any `ticketLabels` entry queues a ticket; an issue comment containing any `ticketMentions` string (case-insensitive, own comments skipped) queues a ticket. `seen` is persisted so one label/comment triggers once. With `ticketsEnabled && ticketRepos` set, `apply` polls every 60s; `ticketAutoRun: true` starts the worker immediately (otherwise the ticket stays queued until `ticket_run` / the Run button).
+- Timeout: `ticketTimeoutSec` (30–3600, default 1200) cancels the worker and fails the ticket. `ticket_cancel` cancels queued/running; `ticket_retry` accepts failed/cancelled/skipped only.
+- UI: a new **Tickets** tab (queue + state filter, create / create-and-run, detail with summary/history/session/branch/PR, run/cancel/retry/scan) and a **Ticket engine** settings group.
+- Routes: `GET /tickets`, `GET /ticket`, `POST /ticket/create|run|cancel|retry|poll` (all need `ticketsEnabled`; writes still subject to `writeEnabled` / `allowRepos`).
+- **Not verified yet**: the real DSH `sessionController.create → resolveAgent → prompt → turn/end` worker loop is covered only by unit tests with a fake controller and a local bare remote; **no ticket has been run on the real install yet**, and real `ticketAutoPr` push/PR is unverified.
+
 ## Configuration
 
 Override the row in the `desktop` profile's `cordis.patch.yml` (its top level is an array of patch entries):

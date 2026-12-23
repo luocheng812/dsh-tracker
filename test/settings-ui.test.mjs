@@ -174,9 +174,10 @@ test('settings page exposes localRoots and saves it with the policy', async () =
   const { ui, calls } = await openSettings()
   try {
     const textareas = [...ui.container.querySelectorAll('textarea')]
-    assert.equal(textareas.length, 3)
+    assert.equal(textareas.length, 4)
     assert.match(ui.text(), /本地扫描目录/)
-    await ui.setValue(textareas[2], 'D:\\Projects\nD:\\Projects\\work')
+    const localRootsArea = textareas.find((el) => (el.closest('label')?.textContent || '').includes('本地扫描目录')) || textareas[2]
+    await ui.setValue(localRootsArea, 'D:\\Projects\nD:\\Projects\\work')
     await ui.clickButton('保存设置')
     await ui.flush()
     assert.equal(calls.length, 1)
