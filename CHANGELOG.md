@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed — #9 运行中工单详情自动刷新
+
+- `TicketsView` 的 3 秒定时器在工单 `running` 时同时刷新列表**和当前选中的详情**（之前只刷新列表，`total` 不变导致 `/ticket?id=` 永不重拉、详情卡在 running）。抽出的 `loadDetail` 保留 `detailSeq` 请求序号保护，过期响应不会覆盖新响应；工单变为 done 后 effect 清理定时器。新增 2 个 client 测试（定时器触发 detail 并更新为 done；迟到的旧响应被丢弃）。
+
 ### Fixed — #7 mention 工单信任边界
 
 - **@提及 不再自动起 worker**：`ticketMentions` 命中的外部评论工单一律 `requiresApproval:true`；即使 `ticketAutoRun:true`，`pumpTickets`、轮询后的 `queueTicketRun`、直接 `runTicket` 都拒绝/跳过，直到人经 `ticket_run` 或界面「确认并运行」显式批准（retry 后重新确认）。UI 显示「待确认」徽标/提示，详情可见 worker 沙箱。
