@@ -12,7 +12,7 @@
 - **7 条 HTTP 路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create|run|cancel|retry|poll`（统一错误格式 / 状态码；`ticket/create` 走 `assertTicketsEnabled`）。
 - **设置页「工单引擎」**：`ticketsEnabled`、`ticketAutoPr`、`ticketLabels`、`ticketMentions`、`ticketRepos`、`ticketPreset`、`ticketTimeoutSec` 可写；`lib/settings.js` 解析校验同步。
 - **UI「工单」页签**：队列 + 状态筛选、新建（创建 / 创建并运行）、详情（总结、历史、会话、分支、PR）、运行/取消/重试/扫描触发；zh/en i18n。
-- **测试**：新增 `test/tickets.test.mjs`（9 个：策略、去重/列表、真 git worktree worker 成功链路含 draft PR/评论、缺 checkout 失败、cancel/retry、lastAssistantText、触发扫描去重、路由/禁用），tools/client/settings-ui 增补；全量 **163 tests pass**。
+- **测试**：新增 `test/tickets.test.mjs`（9 个：策略、去重/列表、真 git worktree worker 成功链路含 draft PR/评论、缺 checkout 失败、cancel/retry、lastAssistantText、触发扫描去重、路由/禁用），tools/client/settings-ui 增补；全量 **164 tests pass**（含 settings.test 新增 ticket 字段校验 1 个）。
 ### Added — agent write actions gated by `agentWrites` and shared with the UI routes
 
 - **`project_hub` 写 action**：`issue_create`、`issue_update`、`issue_comment`、`pull_create`、`pull_comment`、`pull_review_comment`、`pull_review`、`pull_merge`、`pull_close`、`milestone_create`、`milestone_update`、`milestone_delete`。参数与 UI 面板一致，另支持 `dryRun` 与 `idempotencyKey`。

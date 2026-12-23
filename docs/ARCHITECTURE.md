@@ -92,5 +92,5 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 - **工具**：`lib/tools.js` 的 `TICKET_ACTIONS`（7 个）在 platform/project 必填检查前分派到 `runProjectHubTickets`；schema 增加 `ticketId` / `run` / `issueUrl`；`status` 增加 `工单引擎（ticketsEnabled）` 行；runtime skill 增「工单 action（M2）」一节。
 - **定时轮询**：`index.js` 的 `apply` 在 `ticketsEnabled && ticketRepos.length` 时用 `ctx.effect` 注册 60s `setInterval`（`unref`），每 tick `pollTicketTriggers`；`ticketAutoRun` 时把新 tickets 依次 `queueTicketRun`。
 - **UI**：`src/03b-tickets.js` 的 `TicketsView`（modebar「工单」），zh/en i18n（`tickets.*` / `mode.tickets` / `ticket.settings.*`）。
-- **测试**：`test/tickets.test.mjs`（9：策略默认关 / 创建校验去重列表 / 真 git worktree worker 成功链路含本地 bare remote push + draft PR + 评论 / 缺 checkout failed / cancel+retry / lastAssistantText / poll 标签+提及+seen+跳过自己 / 路由 + 禁用）、`tools.test.mjs`（+2）、`client.test.mjs`（+2）、`settings-ui.test.mjs` 及 route count 29→36 更新；全量 **163 tests pass**。
+- **测试**：`test/tickets.test.mjs`（9：策略默认关 / 创建校验去重列表 / 真 git worktree worker 成功链路含本地 bare remote push + draft PR + 评论 / 缺 checkout failed / cancel+retry / lastAssistantText / poll 标签+提及+seen+跳过自己 / 路由 + 禁用）、`tools.test.mjs`（+2）、`client.test.mjs`（+2）、`settings-ui.test.mjs` 及 route count 29→36 更新；全量 **164 tests pass**。
 - **未实测**：真实 `sessionController` worker 闭环与真实草稿 PR/push 未在真机演练；单测用假 controller + 本地 bare remote。
