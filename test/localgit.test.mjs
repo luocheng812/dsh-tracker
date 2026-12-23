@@ -123,6 +123,28 @@ test('readRepoDetail lists commits, branches and unpushed commits', async () => 
   }
 })
 
+test('readRepoDetail reports +/- counts for staged-only modifications and merges staged+unstaged stat', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-detail-staged-'))
+  try {
+    const repo = makeRepo(root, 'staged-repo')
+    fs.writeFileSync(path.join(repo, 'README.md'), '# changed\nsecond line\n')
+    git(repo, ['add', 'README.md'])
+    let det = await readRepoDetail(repo)
+    assert.equal(det.numstat.length, 1, 'a staged-only modification must still appear in numstat')
+    assert.equal(det.numstat[0].file, 'README.md')
+    assert.equal(det.numstat[0].add, 2)
+    assert.equal(det.numstat[0].del, 1)
+    // Further unstaged edit on top of the staged change is added to the same file entry.
+    fs.writeFileSync(path.join(repo, 'README.md'), '# changed\nsecond line\nthird line\n')
+    det = await readRepoDetail(repo)
+    assert.equal(det.numstat.length, 1)
+    assert.equal(det.numstat[0].add, 3)
+    assert.equal(det.numstat[0].del, 1)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('scanRepos prefers config localRoots and reports counts; cache can be bypassed', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-scan-'))
   try {
