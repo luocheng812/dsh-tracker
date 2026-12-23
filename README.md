@@ -99,24 +99,50 @@
 
 > 令牌不接受明文写进配置文件：旧的 `github.token` / `gitee.token` 字段会被忽略。设置页只能把令牌存入 DSH 凭据库，或从同一存储里清除。
 
-## 给模型的只读工具 `project_hub`
+## 给模型的 `project_hub` 工具（读 + 可选写）
 
-插件现在会向 DSH 的 agent 工具注册表注册一个**只读**工具 `project_hub`（需要当前组合提供 `tools` 服务；没有时插件照常工作，只是没有该工具）。模型可以直接调用它来回答「有哪些 issue / 哪些 PR 要处理」。
+插件向 DSH 的 agent 工具注册表注册 `project_hub`（需要当前组合提供 `tools` 服务；没有时插件照常工作，只是没有该工具）。`status` 先报告已连接账号与写策略；读 action 永远可用，**写 action 额外受 `agentWrites` 开关约束**。
 
-| `action`     | 必填                  | 作用                                                                                                      |
-| ------------ | --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `status`     | —                     | 有哪些账号已连接 / 未连接，当前写策略                                                                     |
-| `projects`   | —                     | 可见仓库列表（可选 `platform`、`q`、`page`、`limit`）                                                     |
-| `issues`     | `platform`, `project` | Issue 列表（可选 `state`=`open`/`closed`/`all`、`q`、`labels`、`assignee`、`milestone`、`page`、`limit`） |
-| `issue`      | 上述 + `number`       | 单个 Issue 详情（正文、标签、负责人、Milestone、评论）                                                    |
-| `pulls`      | `platform`, `project` | Pull Request / MR 列表（可选 `state`、`page`、`limit`）                                                   |
-| `pull`       | 上述 + `number`       | 单个 PR 详情（分支、head SHA、增删行统计、正文、评论）                                                    |
-| `milestones` | `platform`, `project` | Milestone 列表（可选 `state`）                                                                            |
+**读**（始终可用）：
 
-- 例：`project_hub({ action: 'issues', platform: 'github', project: 'owner/repo', state: 'open' })`、`project_hub({ action: 'pulls', platform: 'gitee', project: 'owner/repo' })`。
-- 输出是可读的 Markdown 文本（列表带编号、状态、标题、标签、作者、更新时间、链接；分页时提示「还有下一页：传 page=N」），出错时返回一行 `错误 (code): message` 而不是把异常抛给模型层。
-- 完全**只读**：只调用 adapter 的 list/get 方法，不会新建/修改任何东西；也遵守 `allowHosts`（被拒绝的账号不会进入 registry）。
-- 工具用的账号与 UI 完全同源：DSH 凭据库 → 环境变量 →（仅 GitHub）gh CLI。无需另配 key。
+| `action`               | 必填                  | 作用                                                                                                      |
+| ---------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `status`               | —                     | 已连接 / 未连接账号、写策略（writeEnabled / agentWrites / dryRun / allowRepos）                           |
+| `projects`             | —                     | 可见仓库列表（可选 `platform`、`q`、`page`、`limit`）                                                     |
+| `issues`               | `platform`, `project` | Issue 列表（可选 `state`=`open`/`closed`/`all`、`q`、`labels`、`assignee`、`milestone`、`page`、`limit`） |
+| `issue`                | 上述 + `number`       | 单个 Issue 详情（正文、标签、负责人、Milestone、评论）                                                    |
+| `pulls`                | `platform`, `project` | Pull Request / MR 列表（可选 `state`、`page`、`limit`）                                                   |
+| `pull`                 | 上述 + `number`       | 单个 PR 详情（分支、head SHA、增删行统计、正文、评论）                                                    |
+| `pull_checks`          | 上述 + `number`       | PR head 的 CI 检查与汇总状态                                                                              |
+| `pull_review_comments` | 上述 + `number`       | 行内评审评论（文件 / 行号 / 是否已解决）                                                                  |
+| `milestones`           | `platform`, `project` | Milestone 列表（可选 `state`）                                                                            |
+| `local`                | —                     | 本机 git 仓库快照（`dir` 可精确过滤）                                                                     |
+| `local_repo`           | `dir`                 | 单仓库详情（变更文件、未推送提交、最近提交、分支）                                                        |
+
+**写**（**必须**同时满足 `writeEnabled: true` 与 `agentWrites: true`；默认 `agentWrites` 关闭；仍受 `allowRepos` / `dryRun` / 审计约束）。每个写 action 直接调用与界面**同一条** HTTP 路由，校验、写门控、dry-run、幂等、审计只有一份实现：
+
+| `action`              | 必填                                              | 作用                                                                                                     |
+| --------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `issue_create`        | `platform`, `project`, `title`                    | 新建 Issue（可选 `body`、`labels`、`assignee`、`milestone`）                                             |
+| `issue_update`        | 上述 + `number`                                   | 修改 Issue（`title`、`body`、`state`、`labels`、`assignee`、`milestone`；`milestone: "none"` 清空）      |
+| `issue_comment`       | `platform`, `project`, `number`, `body`           | 发 Issue 评论                                                                                            |
+| `pull_create`         | `platform`, `project`, `title`, `head`, `base`    | 新建 PR（可选 `body`、`draft`）                                                                          |
+| `pull_comment`        | `platform`, `project`, `number`, `body`           | 发 PR 对话评论                                                                                           |
+| `pull_review_comment` | 上述 + `path`, `line`(GitHub) / `position`(Gitee) | 发行内评审评论（可选 `commitId`、`side`）                                                                |
+| `pull_review`         | `platform`, `project`, `number`, `verdict`        | 提交评审：GitHub `approve` / `request_changes` / `comment`；Gitee `force`                                |
+| `pull_merge`          | 上述 + `expectedHeadSha`                          | 合并 PR（可选 `method`=`merge`/`squash`/`rebase`、`deleteBranch`、`closeRelatedIssue`）；head 变了会拒绝 |
+| `pull_close`          | `platform`, `project`, `number`                   | 关闭 PR；`reopen: true` 则重新打开                                                                       |
+| `milestone_create`    | `platform`, `project`, `title`                    | 新建 Milestone（`dueOn`、`description`、`state`；Gitee 必须有 `dueOn`）                                  |
+| `milestone_update`    | 上述 + `number`                                   | 修改 Milestone（`title`、`description`、`dueOn`、`state`）                                               |
+| `milestone_delete`    | 上述 + `number`                                   | 删除 Milestone                                                                                           |
+
+- **写门的顺序**：`agentWrites` 未开 → 提示「agent writes are disabled」（不发任何写请求、不碰上游）；然后 `writeEnabled` → `allowRepos`；`dryRun: true`（或配置常开）→ 只返回计划（`plan`）并记审计 `dry_run`，不写上游。
+- **幂等**：写 action 可带 `idempotencyKey`；同一 key 的重试直接重放第一次结果（`replayed: true`），不会重复评论/建单。
+- **审计**：agent 发出的写记录带 `via: "agent"`、`agent`（会话 id）与 `callId`；`GET /audit` 可读。
+- 例：`project_hub({ action: 'issues', platform: 'github', project: 'owner/repo', state: 'open' })`、`project_hub({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`、`project_hub({ action: 'pull_review', platform: 'github', project: 'owner/repo', number: '7', verdict: 'approve', body: 'LGTM' })`。
+- 输出是可读的 Markdown / JSON；出错返回一行 `错误 (code): message` 而不是把异常抛给模型层。写 action 不执行 git commit / push。
+- 读 action 只调用 adapter 的 list/get；写 action 与界面同源，遵守 `allowHosts`（被拒绝的账号不会进入 registry）。
+- 工具用的账号与 UI 完全同源：DSH 凭据库 → 环境变量 →（仅 GitHub）gh CLI。
 
 ## 配置怎么写、写在哪
 

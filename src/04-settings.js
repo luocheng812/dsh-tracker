@@ -17,6 +17,7 @@
     var gitee = values.gitee || {}
     return {
       writeEnabled: values.writeEnabled === true,
+      agentWrites: values.agentWrites === true,
       dryRun: values.dryRun === true,
       allowRepos: (values.allowRepos || []).join('\n'),
       allowHosts: (values.allowHosts || []).join('\n'),
@@ -84,6 +85,7 @@
       }
       var payload = {
         writeEnabled: form.writeEnabled === true,
+        agentWrites: form.agentWrites === true,
         dryRun: form.dryRun === true,
         allowRepos: repos,
         allowHosts: hosts,
@@ -206,6 +208,8 @@
           h('p', { className: 'dph-set-hint' }, t('settings.policy.hint')),
           h('div', { className: 'dph-set-card' },
             toggleRow('write', t('settings.writeEnabled'), t('settings.writeEnabled.hint'), form.writeEnabled, function (v) { patchForm(function () { return { writeEnabled: v } }) }),
+            h('div', { className: 'dph-set-divider' }),
+            toggleRow('agentwrite', t('settings.agentWrites'), t('settings.agentWrites.hint'), form.agentWrites, function (v) { patchForm(function () { return { agentWrites: v } }) }),
             h('div', { className: 'dph-set-divider' }),
             toggleRow('dry', t('settings.dryRun'), t('settings.dryRun.hint'), form.dryRun, function (v) { patchForm(function () { return { dryRun: v } }) }),
             h('div', { className: 'dph-set-divider' }),

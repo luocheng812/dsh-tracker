@@ -2,15 +2,15 @@
 
 ## 分层
 
-| 层         | 位置                                             | 职责                                                                                                                                                                                                                                 |
-| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Host 入口  | `index.js`                                       | `apply(ctx, config)`：装配 `installRoutes`，并在可选的 `ctx.inject(['tools'], ...)` 中注册只读 `project_hub` 工具（没有 tools 服务时不报错）                                                                                         |
-| HTTP 路由  | `lib/routes.js`                                  | 注册 `/api/dsh-project-hub/*` 的 owner-authenticated exact Fetch 路由；统一 JSON、错误码、写开关与 `allowRepos`；`/status` 暴露策略与能力矩阵                                                                                        |
-| 平台适配   | `lib/platforms/{github,gitee}.js`                | 把平台响应归一为统一 Issue / Milestone / PullRequest / Comment；写操作不重试；令牌脱敏；声明 `CAPABILITIES`                                                                                                                          |
-| 公共层     | `lib/platforms/{http,shared,errors,registry}.js` | fetch 封装（超时/错误分类/GET 重试/`rawText`）、URL/时间/用户/分页工具、错误类型、适配器注册表与由声明派生的能力矩阵                                                                                                                 |
-| 配置       | `lib/config.js`                                  | 从 DSH credentials 或环境变量解析令牌（不接受 config 明文 token）；默认只读                                                                                                                                                          |
-| Client     | `src/*.js` → `client.js`                         | 单 bundle 无构建依赖（`src/00–05` 拼接）；侧栏入口 + main 整页 + DSH 官方 Settings 的「项目看板」设置页（`settings.section` / `settings.section.icon`）；三视图（Issue / Milestone / PR）；React + jsdom UI 测试直接挂载 `client.js` |
-| 设置与工具 | `lib/settings.js`、`lib/tools.js`、`lib/hub.js`  | `/settings` 的读写与校验（令牌只经 DSH credentials 的 describe/set/unset，配置只经 configEditor.edit）；`project_hub` 只读工具；`hub.js` 给 routes 与工具共用 policy/allowHosts/registry 构造                                        |
+| 层         | 位置                                             | 职责                                                                                                                                                                                                                                          |
+| ---------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host 入口  | `index.js`                                       | `apply(ctx, config)`：装配 `installRoutes`，并在可选的 `ctx.inject(['tools'], ...)` 中注册 `project_hub` 工具（读 action 始终可用；写 action 受 `writeEnabled` + `agentWrites` 门控；没有 tools 服务时不报错）                                |
+| HTTP 路由  | `lib/routes.js`                                  | 注册 `/api/dsh-project-hub/*` 的 owner-authenticated exact Fetch 路由；统一 JSON、错误码、写开关与 `allowRepos`；`/status` 暴露策略与能力矩阵                                                                                                 |
+| 平台适配   | `lib/platforms/{github,gitee}.js`                | 把平台响应归一为统一 Issue / Milestone / PullRequest / Comment；写操作不重试；令牌脱敏；声明 `CAPABILITIES`                                                                                                                                   |
+| 公共层     | `lib/platforms/{http,shared,errors,registry}.js` | fetch 封装（超时/错误分类/GET 重试/`rawText`）、URL/时间/用户/分页工具、错误类型、适配器注册表与由声明派生的能力矩阵                                                                                                                          |
+| 配置       | `lib/config.js`                                  | 从 DSH credentials 或环境变量解析令牌（不接受 config 明文 token）；默认只读                                                                                                                                                                   |
+| Client     | `src/*.js` → `client.js`                         | 单 bundle 无构建依赖（`src/00–05` 拼接）；侧栏入口 + main 整页 + DSH 官方 Settings 的「项目看板」设置页（`settings.section` / `settings.section.icon`）；三视图（Issue / Milestone / PR）；React + jsdom UI 测试直接挂载 `client.js`          |
+| 设置与工具 | `lib/settings.js`、`lib/tools.js`、`lib/hub.js`  | `/settings` 的读写与校验（令牌只经 DSH credentials 的 describe/set/unset，配置只经 configEditor.edit）；`project_hub` 工具（读 + 受门控的写 action，写 action 复用 HTTP 路由）；`hub.js` 给 routes 与工具共用 policy/allowHosts/registry 构造 |
 
 ## 数据流
 
@@ -71,3 +71,12 @@ client.js (React) --fetch /api/dsh-project-hub/...--> lib/routes.js
 - **runtime skill**：`lib/skill.js` 导出 `registerProjectHubSkill`，`apply` 里 `ctx.inject(['skills'], ...)` 调 `skills.register({name:'project-hub', source:'runtime', provider:'dsh-project-hub', content, description})`；告诉 DSH agent 何时用 `project_hub`、各 action 的必填参数和配置入口。没有 skills 服务时不报错。
 - **UI**：PullsView 详情增加 CI 检查（总体状态/每项/详情链接/刷新）、已提交评审（GitHub）、行内评审评论列表与发布表单（path/位置/正文）。`submitInline` 先刷新再 setNotice，成功提示不被清掉。
 - **测试**：适配器 GitHub/Gitee 各 2–3 个、路由 2 个、工具 2 个、client 2 个、skill 1 个；140 tests pass。
+
+## 0.3.3 之后：agent 写 action（`agentWrites` + 复用 HTTP 路由）
+
+- **共享写门控** `lib/writegateway.js`：从 `lib/routes.js` 抽出 `createWriteGateway({ ctx, config, policy })` → `{ audit, isDryRun, dryRunValue, performWrite, assertWriteAllowed }`。路由与 agent 工具写 action 共用同一套 `writeEnabled` / `allowRepos` / `dryRun` / 幂等 / 审计逻辑，不维护两套。`lib/routes.js` 的 `createRoutes` 返回值新增 `gateway`。
+- **agent 写开关** `config.agentWrites`（`policyOf(config).agentWrites`，默认 false）：与 `writeEnabled` 独立，只有两者都为 true 时工具写 action 才放行；仍受 `allowRepos`、`dryRun` 约束。`status` / 工具输出会显示 `Agent 写操作（agentWrites）: 已开启 / 关闭（默认）`。`lib/settings.js` 的 `EDITABLE_KEYS`/`describeSettings`/`parseSettingsUpdate` 与设置页 `HubSettingsSection` 均支持 `agentWrites`（新增开关与 zh/en i18n）。
+- **工具写 action**（`lib/tools.js` + `lib/toolwrite.js`）：`issue_create`、`issue_update`、`issue_comment`、`pull_create`、`pull_comment`、`pull_review_comment`、`pull_review`、`pull_merge`、`pull_close`、`milestone_create`、`milestone_update`、`milestone_delete`。`runProjectHubWrite` 先查 `agentWrites`，再把工具参数映射成 UI 用同一路由的 POST body，调用 `createRoutes(...).routes` 里对应 route 的 `fetch`（与界面走同一实现）。工具 schema 增加 `title/body/head/base/draft/verdict/force/path/line/position/side/commitId/expectedHeadSha/method/deleteBranch/closeRelatedIssue/reopen/dueOn/description/dryRun/idempotencyKey`。
+- **审计归因**：`lib/governance.js` 的 audit 记录可带 `via` / `agent` / `callId`；`lib/writegateway.js` 用 `AsyncLocalStorage`（`runAsAgent(actor, fn)`）在写路由调用期间注入 `{via:'agent', agent: 会话 id, callId}`。HTTP 路由调用的写记录没有这些字段。
+- **安全**：agent 写不经过审批弹窗（当前会话 approval 策略可为 `never`），因此默认 `agentWrites=false` 且须用户显式在配置/设置页开启；关闭时返回 `forbidden` 且不发任何上游请求。写 action 不执行 git commit/push。
+- **测试**：`test/tools.test.mjs` 新增 9 个写 action 测试（默认拒绝、writeEnabled=false 拒绝、allowRepos 拒绝、dryRun 计划、issue_comment 成功 + 审计 via/agent/callId、idempotencyKey 重放、pull_review/pull_merge/milestone_create 参数映射、缺参 invalid、status 显示 agentWrites）。全量 149 tests pass。

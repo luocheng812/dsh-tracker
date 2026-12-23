@@ -201,3 +201,23 @@ test('POST settings rejects cross-site requests (CSRF guard)', async () => {
   )
   assert.equal(res.status, 403)
 })
+
+test('GET settings reports agentWrites and POST validates/saves it as a boolean', async () => {
+  const seen = []
+  const editor = {
+    async edit(entry, change) {
+      seen.push(change({ writeEnabled: true }, {}))
+    }
+  }
+  const route = setup({ config: { writeEnabled: true, agentWrites: true }, editor })
+  const got = await (await route.fetch(new Request(BASE))).json()
+  assert.equal(got.value.values.agentWrites, true)
+  const bad = await route.fetch(new Request(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agentWrites: 'yes' }) }))
+  assert.equal(bad.status, 400)
+  assert.match((await bad.json()).error.message, /agentWrites must be a boolean/)
+  assert.equal(seen.length, 0)
+  const ok = await route.fetch(new Request(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agentWrites: false }) }))
+  assert.equal(ok.status, 200)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].agentWrites, false)
+})

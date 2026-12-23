@@ -3,7 +3,7 @@
   "version": "0.3.3",
   "private": true,
   "type": "module",
-  "description": "项目看板（Project board）：先看本地 git 项目状态（未提交/未推送/提交），再下钻 GitHub 与 Gitee 的 Issue、Milestone 与 PR；带设置页与 project_hub 只读工具。",
+  "description": "项目看板（Project board）：先看本地 git 项目状态（未提交/未推送/提交），再下钻 GitHub 与 Gitee 的 Issue、Milestone 与 PR；带设置页与 project_hub 工具（读 + 受 agentWrites 门控的写 action）。",
   "icon": "icon.svg",
   "exports": {
     ".": "./index.js",

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "项目看板",
-    "description": "默认页「我的项目」先读你本机 git 仓库的本地状态（未提交改动、未推送提交、最近提交、分支、远端），只读不写；顶部「远端 Issue / PR」页签再下钻 GitHub 与 Gitee 的 Issue、Milestone 与 PR。设置页可配令牌、写策略与 localRoots；PR 详情可看 CI 检查、已提交评审与行内评审评论并发表行内评论；project_hub 工具新增 pull_checks / pull_review_comments 只读 action，并提供 project-hub skill 告诉 agent 怎么用。",
+    "description": "默认页「我的项目」先读你本机 git 仓库的本地状态（未提交改动、未推送提交、最近提交、分支、远端），只读不写；顶部「远端 Issue / PR」页签再下钻 GitHub 与 Gitee 的 Issue、Milestone 与 PR。设置页可配令牌、写策略与 localRoots；PR 详情可看 CI 检查、已提交评审与行内评审评论并发表行内评论；project_hub 工具可读 pull_checks / pull_review_comments 等，也可在 writeEnabled + agentWrites 同时开启时调用 issue_create / issue_comment / pull_review 等写 action；另有 project-hub skill 告诉 agent 怎么用。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

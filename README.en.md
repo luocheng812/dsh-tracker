@@ -82,21 +82,15 @@ That page is the plugin's complete configuration surface:
 | `github.ghCommand`                   | auto-detected                                          | Executable for the `gh auth token` fallback | yes                                  |
 | `stateDir`                           | `%LOCALAPPDATA%\\dsh-project-hub`                      | Audit / idempotency directory               | no (yaml or `PROJECT_HUB_STATE_DIR`) |
 
-## Read-only `project_hub` agent tool
+## `project_hub` agent tool (read + optional gated writes)
 
-The plugin registers a **read-only** `project_hub` tool in DSH's agent tool registry (when the composition provides a `tools` service; otherwise the plugin works as before). The model can call it to answer "which issues exist / which PRs need attention?".
+The plugin registers `project_hub` in DSH's agent tool registry (when the composition provides a `tools` service). `status` reports connected accounts and the write policy. Read actions are always available; **write actions additionally require `agentWrites: true`** (off by default) in addition to `writeEnabled: true`, and remain bounded by `allowRepos`, `dryRun` and the local audit log.
 
-| `action`     | Required              | Purpose                                                                                                      |
-| ------------ | --------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `status`     | —                     | Connected / failed accounts and the current write policy                                                     |
-| `projects`   | —                     | Visible repositories (optional `platform`, `q`, `page`, `limit`)                                             |
-| `issues`     | `platform`, `project` | Issue list (optional `state`=`open`/`closed`/`all`, `q`, `labels`, `assignee`, `milestone`, `page`, `limit`) |
-| `issue`      | above + `number`      | One issue with body, labels, assignees, milestone and comments                                               |
-| `pulls`      | `platform`, `project` | PR / MR list (optional `state`, `page`, `limit`)                                                             |
-| `pull`       | above + `number`      | One PR with branches, head SHA, stats, body and comments                                                     |
-| `milestones` | `platform`, `project` | Milestone list (optional `state`)                                                                            |
+Read actions: `status`, `projects`, `issues`, `issue`, `pulls`, `pull`, `pull_checks`, `pull_review_comments`, `milestones`, `local`, `local_repo` (same parameters as before).
 
-Example: `project_hub({ action: 'issues', platform: 'github', project: 'owner/repo', state: 'open' })`. Output is readable Markdown; paging is reported as "pass page=N for the next page"; errors come back as `错误 (code): message` instead of throwing. The tool is fully read-only, uses exactly the same accounts as the UI (credential store → env → GitHub `gh` fallback), and respects `allowHosts`.
+Write actions (off unless `writeEnabled` **and** `agentWrites` are both true): `issue_create`, `issue_update`, `issue_comment`, `pull_create`, `pull_comment`, `pull_review_comment`, `pull_review`, `pull_merge`, `pull_close`, `milestone_create`, `milestone_update`, `milestone_delete`. Each one maps to the **same HTTP route the UI calls**, so validation, `writeEnabled`/`allowRepos`, `dryRun`, idempotency and audit are implemented once. Pass `dryRun: true` to see the plan without an upstream write, and `idempotencyKey` to make retries replay the first result instead of writing twice. Audit entries for agent writes carry `via: "agent"`, the session id and the `callId`. The tool never runs git commit/push.
+
+Example: `project_hub({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`. Errors come back as `错误 (code): message` instead of throwing. The tool uses the same accounts as the UI (credential store → env → GitHub `gh` fallback) and respects `allowHosts`.
 
 ## Configuration
 

@@ -1,11 +1,12 @@
 /**
  * dsh-project-hub — Host half.
  *
- * Registers owner-authenticated HTTP routes on the DSH connection service and an optional
- * read-only `project_hub` agent tool. The plugin reads GitHub and Gitee through their REST
- * APIs with tokens supplied by the DSH credentials store; it never prints a token and never
- * writes unless writeEnabled is explicitly set in the plugin config. All registrations are
- * scoped to this plugin's effect and unwind on unload.
+ * Registers owner-authenticated HTTP routes on the DSH connection service, a `project_hub`
+ * agent tool (read actions; write actions only when writeEnabled and agentWrites are both
+ * explicitly enabled) and a runtime skill. The plugin reads GitHub and Gitee through their
+ * REST APIs with tokens supplied by the DSH credentials store; it never prints a token and
+ * never writes unless writeEnabled is explicitly set in the plugin config. All registrations
+ * are scoped to this plugin's effect and unwind on unload.
  */
 import { installRoutes } from './lib/routes.js'
 import { createProjectHubTool } from './lib/tools.js'

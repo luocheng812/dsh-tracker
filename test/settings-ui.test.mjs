@@ -79,6 +79,8 @@ test('settings page renders token status without echoing the stored token, and t
     assert.match(text, /ghp_…abcd/)
     assert.equal(text.includes('ghp_secret_value'), false)
     assert.match(text, /允许写操作/)
+    assert.match(text, /允许 DSH agent 通过 project_hub 写操作/)
+    assert.match(text, /agentWrites/)
     assert.match(text, /dry-run/)
     assert.match(text, /PROJECT_HUB_GITHUB_TOKEN/)
     const checkboxes = [...ui.container.querySelectorAll('input[type=checkbox]')]

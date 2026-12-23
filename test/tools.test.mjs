@@ -15,6 +15,19 @@ const calls = []
 const fetchImpl = async (url, init = {}) => {
   calls.push({ url: String(url), method: init.method ?? 'GET' })
   const u = String(url)
+  const method = init.method ?? 'GET'
+  if (method === 'POST' && /\/repos\/alice\/demo\/issues$/.test(u))
+    return json({ number: 42, title: 'New issue', state: 'open', html_url: 'https://github.com/alice/demo/issues/42' }, 201)
+  if (method === 'POST' && /\/issues\/\d+\/comments$/.test(u))
+    return json({ id: 900, html_url: 'https://github.com/alice/demo/issues/5#issuecomment-900', created_at: '2026-12-23T10:00:00Z' }, 201)
+  if (method === 'POST' && /\/pulls\/\d+\/comments$/.test(u))
+    return json({ id: 901, body: 'nit', path: 'a.js', line: 9, user: { login: 'alice' }, created_at: '2026-12-23T10:00:00Z' }, 201)
+  if (method === 'POST' && /\/pulls\/\d+\/reviews$/.test(u))
+    return json({ id: 902, state: 'APPROVED', html_url: 'https://github.com/alice/demo/pull/7#pullrequestreview-902' }, 200)
+  if (method === 'PUT' && /\/pulls\/\d+\/merge$/.test(u)) return json({ merged: true, sha: 'abc', message: 'merged' }, 200)
+  if (method === 'POST' && /\/milestones$/.test(u)) return json({ number: 8, title: 'v2', state: 'open' }, 201)
+  if (method === 'PATCH' && /\/issues\/5$/.test(u)) return json({ number: 5, title: 'Updated', state: 'open', labels: [] }, 200)
+  if (method === 'POST' && /\/pulls$/.test(u)) return json({ number: 9, title: 'PR', state: 'open', head: { ref: 'fix', sha: 'abc' }, base: { ref: 'main' } }, 201)
   if (u.endsWith('/user')) return json({ login: 'alice', name: 'Alice' })
   if (u.includes('/user/repos'))
     return json([{ id: 1, full_name: 'alice/demo', html_url: 'https://github.com/alice/demo', default_branch: 'main', private: false, description: 'demo repo' }])
@@ -250,4 +263,104 @@ test('apply registers a runtime project-hub skill when the skills service is pre
   assert.match(registered[0].content, /pull_checks/)
   assert.match(registered[0].content, /cordis\.patch\.yml/)
   assert.equal(typeof registerProjectHubSkill, 'function')
+})
+
+async function writeRun(args, config, exec = { agent: { id: 'session-test' }, callId: 'call-1' }) {
+  calls.length = 0
+  try {
+    return await runProjectHub(args, exec, {
+      ctx: { get: () => null },
+      config,
+      loadAccounts: async () => [{ platform: 'github', token: 't' }],
+      fetchImpl
+    })
+  } catch (error) {
+    return `错误 (${error?.code ?? 'unavailable'}): ${String(error?.message ?? error)}`
+  }
+}
+
+const WRITE_ON = { writeEnabled: true, agentWrites: true, allowRepos: [] }
+
+test('write actions are blocked by default with a clear agentWrites error and no upstream writes', async () => {
+  const out = await writeRun({ action: 'issue_comment', platform: 'github', project: 'alice/demo', number: '5', body: 'hi' }, { writeEnabled: true })
+  assert.match(out, /agent writes are disabled/)
+  assert.match(out, /agentWrites/)
+  assert.equal(calls.length, 0)
+})
+
+test('write actions are blocked when writeEnabled is false even with agentWrites on', async () => {
+  const out = await writeRun({ action: 'issue_comment', platform: 'github', project: 'alice/demo', number: '5', body: 'hi' }, { writeEnabled: false, agentWrites: true })
+  assert.match(out, /错误 \(forbidden\)/)
+  assert.match(out, /writes are disabled/)
+  assert.ok(calls.every((c) => c.method === 'GET'))
+})
+
+test('write actions respect allowRepos', async () => {
+  const out = await writeRun({ action: 'issue_comment', platform: 'github', project: 'alice/other', number: '5', body: 'hi' }, { ...WRITE_ON, allowRepos: ['alice/demo'] })
+  assert.match(out, /not in allowRepos/)
+  assert.equal(calls.length, 0)
+})
+
+test('dryRun returns the shared route plan, writes nothing and audits dry_run', async () => {
+  const out = await writeRun({ action: 'issue_create', platform: 'github', project: 'alice/demo', title: 'Dry run', dryRun: true }, WRITE_ON)
+  assert.match(out, /dry-run · issue_create/)
+  assert.match(out, /未向平台发送任何写请求/)
+  assert.match(out, /"action": "issue.create"/)
+  assert.equal(calls.length, 0)
+})
+
+test('issue_comment executes through the shared route, audits the agent identity and reads back a result', async () => {
+  const out = await writeRun({ action: 'issue_comment', platform: 'github', project: 'alice/demo', number: '5', body: 'looks good' }, WRITE_ON, {
+    agent: { id: 'session-abc' },
+    callId: 'call-77'
+  })
+  assert.match(out, /issue_comment · 已执行/)
+  assert.match(out, /issuecomment-900/)
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 1)
+  assert.match(calls.find((c) => c.method === 'POST').url, /\/repos\/alice\/demo\/issues\/5\/comments$/)
+  const { readAudit } = await import('../lib/governance.js')
+  const audit = await readAudit(null, {}, { limit: 50 })
+  const entry = audit.entries.filter((e) => e.action === 'issue.comment').at(-1)
+  assert.equal(entry.outcome, 'ok')
+  assert.equal(entry.via, 'agent')
+  assert.equal(entry.agent, 'session-abc')
+  assert.equal(entry.callId, 'call-77')
+})
+
+test('same idempotencyKey replays an agent write without a second POST', async () => {
+  const key = 'tool-idem-' + Date.now()
+  const args = { action: 'issue_create', platform: 'github', project: 'alice/demo', title: 'Once', idempotencyKey: key }
+  const first = await writeRun(args, WRITE_ON)
+  const postsAfterFirst = calls.filter((c) => c.method === 'POST').length
+  const second = await writeRun(args, WRITE_ON)
+  const postsAfterSecond = calls.filter((c) => c.method === 'POST').length
+  assert.match(first, /已执行/)
+  assert.match(second, /已重放/)
+  assert.equal(postsAfterFirst, 1)
+  assert.equal(postsAfterSecond, 0, 'replay must not issue another POST')
+})
+
+test('pull_review, pull_merge and milestone_create map tool args to the route payloads', async () => {
+  const review = await writeRun({ action: 'pull_review', platform: 'github', project: 'alice/demo', number: '7', verdict: 'approve', body: 'LGTM' }, WRITE_ON)
+  assert.match(review, /pull_review · 已执行/)
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 1)
+  const merge = await writeRun({ action: 'pull_merge', platform: 'github', project: 'alice/demo', number: '7', expectedHeadSha: 'abc', method: 'squash' }, WRITE_ON)
+  assert.match(merge, /pull_merge · 已执行/)
+  assert.ok(calls.some((c) => c.method === 'PUT'))
+  const ms = await writeRun({ action: 'milestone_create', platform: 'github', project: 'alice/demo', title: 'v2' }, WRITE_ON)
+  assert.match(ms, /milestone_create · 已执行/)
+})
+
+test('write action argument errors come back as friendly invalid errors, not thrown', async () => {
+  const out = await writeRun({ action: 'issue_comment', platform: 'github', project: 'alice/demo', number: '5' }, WRITE_ON)
+  assert.match(out, /错误 \(invalid\)/)
+  const out2 = await writeRun({ action: 'pull_merge', platform: 'github', project: 'alice/demo', number: '7' }, WRITE_ON)
+  assert.match(out2, /expectedHeadSha/)
+})
+
+test('status reports agentWrites on/off separately from writeEnabled', async () => {
+  const off = await writeRun({ action: 'status' }, { writeEnabled: true })
+  assert.match(off, /Agent 写操作（agentWrites）: 关闭/)
+  const on = await writeRun({ action: 'status' }, WRITE_ON)
+  assert.match(on, /Agent 写操作（agentWrites）: 已开启/)
 })

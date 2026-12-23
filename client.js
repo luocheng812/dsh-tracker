@@ -265,6 +265,8 @@
     'settings.policy.hint': 'writeEnabled 默认关闭；只有显式开启后，界面和 Host 才允许写操作。',
     'settings.writeEnabled': '允许写操作（writeEnabled）',
     'settings.writeEnabled.hint': '开启后可在界面新建/编辑 Issue、PR、Milestone 等；仍受 allowRepos 与 allowHosts 限制。',
+    'settings.agentWrites': '允许 DSH agent 通过 project_hub 写操作（agentWrites）',
+    'settings.agentWrites.hint': '默认关闭。开启后模型可调用 project_hub 的写 action（发评论、建 issue、评审等），同样受 writeEnabled、allowRepos、dryRun 与审计约束；每次写都会留在审计日志。',
     'settings.dryRun': 'dry-run：只预览、不写入（dryRun）',
     'settings.dryRun.hint': '开启后所有写操作只返回计划与审计记录，不会发往 GitHub / Gitee。',
     'settings.allowRepos': '可写仓库白名单（allowRepos）',
@@ -499,6 +501,8 @@
     'settings.policy.hint': 'writeEnabled is off by default; writes are allowed only after you turn it on explicitly.',
     'settings.writeEnabled': 'Allow writes (writeEnabled)',
     'settings.writeEnabled.hint': 'Enables create/edit Issue, PR, Milestone in the UI; still constrained by allowRepos and allowHosts.',
+    'settings.agentWrites': 'Allow DSH agents to write through project_hub (agentWrites)',
+    'settings.agentWrites.hint': 'Off by default. When on, the model can call project_hub write actions (comment, create issue, review…), still bounded by writeEnabled, allowRepos, dryRun and audited.',
     'settings.dryRun': 'dry-run: preview only (dryRun)',
     'settings.dryRun.hint': 'Every write returns a plan and an audit record without calling GitHub or Gitee.',
     'settings.allowRepos': 'Writable repositories allowlist (allowRepos)',
@@ -2304,6 +2308,7 @@
     var gitee = values.gitee || {}
     return {
       writeEnabled: values.writeEnabled === true,
+      agentWrites: values.agentWrites === true,
       dryRun: values.dryRun === true,
       allowRepos: (values.allowRepos || []).join('\n'),
       allowHosts: (values.allowHosts || []).join('\n'),
@@ -2371,6 +2376,7 @@
       }
       var payload = {
         writeEnabled: form.writeEnabled === true,
+        agentWrites: form.agentWrites === true,
         dryRun: form.dryRun === true,
         allowRepos: repos,
         allowHosts: hosts,
@@ -2493,6 +2499,8 @@
           h('p', { className: 'dph-set-hint' }, t('settings.policy.hint')),
           h('div', { className: 'dph-set-card' },
             toggleRow('write', t('settings.writeEnabled'), t('settings.writeEnabled.hint'), form.writeEnabled, function (v) { patchForm(function () { return { writeEnabled: v } }) }),
+            h('div', { className: 'dph-set-divider' }),
+            toggleRow('agentwrite', t('settings.agentWrites'), t('settings.agentWrites.hint'), form.agentWrites, function (v) { patchForm(function () { return { agentWrites: v } }) }),
             h('div', { className: 'dph-set-divider' }),
             toggleRow('dry', t('settings.dryRun'), t('settings.dryRun.hint'), form.dryRun, function (v) { patchForm(function () { return { dryRun: v } }) }),
             h('div', { className: 'dph-set-divider' }),

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added — agent write actions gated by `agentWrites` and shared with the UI routes
+
+- **`project_hub` 写 action**：`issue_create`、`issue_update`、`issue_comment`、`pull_create`、`pull_comment`、`pull_review_comment`、`pull_review`、`pull_merge`、`pull_close`、`milestone_create`、`milestone_update`、`milestone_delete`。参数与 UI 面板一致，另支持 `dryRun` 与 `idempotencyKey`。
+- **共享写门控**：新增 `lib/writegateway.js`（从 `lib/routes.js` 抽出 `createWriteGateway`），HTTP 路由与 agent 写 action 复用同一套 `writeEnabled` / `allowRepos` / `dryRun` / 幂等 / 审计实现——写 action 直接调用界面同一路由的 `fetch`，不重写业务逻辑。
+- **新策略 `agentWrites`（默认 false）**：只有 `writeEnabled=true` 且 `agentWrites=true` 才允许 agent 写；未开时返回 `错误 (forbidden): agent writes are disabled…` 且不发任何上游请求。设置页「可写策略」新增开关（zh/en），`lib/settings.js` / `hub.js` / `/status` 同步。
+- **审计归因**：agent 写记录带 `via: 'agent'`、`agent`（会话 id）、`callId`（`lib/governance.js`）；HTTP 路由写记录不变。
+- **工具描述与 runtime skill**：`PROJECT_HUB_TOOL` schema 增加写字段与 action，skill 新增「写 action（默认关闭，需显式开启）」一节；README / README.en / ARCHITECTURE 同步。
+- **测试**：`test/tools.test.mjs` 新增 9 个写 action 测试（默认拒绝、writeEnabled=false、allowRepos、dryRun、成功 + 审计归因、幂等重放、参数映射、缺参、status 显示 agentWrites）。全量 149 tests pass。
+
 ### Added — PR CI checks, reviews and inline review comments (GitHub + Gitee)
 
 - **PR 详情页显示 CI 检查**：GitHub 汇总 head sha 的 check-runs + legacy commit statuses；Gitee 读 `commits/{sha}/check-runs`（带 `pull_request_id`）。含总体状态 badge（通过/未通过/进行中/无检查）、每项状态与详情链接，可手动刷新。
