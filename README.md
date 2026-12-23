@@ -47,9 +47,9 @@
 ### 扫描哪些本地仓库？
 
 - 默认**不用配置**：读取 DSH 的**工作区列表**（`ctx.workspaceRegistry.list()`）以及它们所在的父目录（父目录为一级子目录）。
-- 也可以在 **DSH 设置 →「项目追踪」→「本地扫描目录（localRoots）」**里，每行写一个绝对目录（如 `D:\\Projects`、`D:\\Projects\\work`）：扫描该目录本身（若是 git 仓库）以及它的一级子目录里的 `.git`。写配置优先于自动发现。
+- 也可以在 **DSH 设置 →「项目追踪」→「本地扫描目录（localRoots）」**里，每行写一个绝对目录（如 `C:\code`、`C:\code\work`）：扫描该目录本身（若是 git 仓库）以及它的一级子目录里的 `.git`。写配置优先于自动发现。
 - 只扫描一层：不会递归整个磁盘；找不到的目录、符号链接、很大的仓库都不会被强扫（每条 git 命令 8s 超时；15s 快照缓存，点「刷新」强制重扫）。
-- 实测（2026-12-23 01:00，本机）：默认 DSH 工作区自动发现 **20 个仓库**（未提交 3、未推送 2、无上游 2）；再配 `localRoots` 可看到全部 **24 个**（含 4 个 DSH 插件仓库与 Obsidian 笔记库）。界面截图 `docs/screenshots/local-home-*.png` 就是用这 24 个真实仓库的真实状态下渲染的。
+- 首次实测（开发机，2026-12-23）：配置 4 条 `localRoots` 后扫描到 **24 个仓库**（含 DSH 插件仓库与 Obsidian 笔记库，其中 dirty 4、ahead 1、无上游 4、无提交 1）。界面截图 `docs/screenshots/local-home-*.png` 由 `scripts/preview-ui.mjs` 用这些仓库的真实状态快照渲染。
 
 ## 安装
 
@@ -167,14 +167,14 @@
 - **重启恢复 / 排队泵**：DSH reload 或进程重启后，上个进程遗留的 `running` 工单会被标成 `failed`（错误文本 `interrupted by DSH restart/reload…`，用 `ticket_retry` 重跑）；`ticketAutoRun: true` 时 `apply` 的 15s ticker 按创建时间 FIFO 自动消费 queued 工单（默认 false 仍只等 `ticket_run`/界面「运行」）。`seen` 去重表裁剪到最新 2000 条。
 - **界面**：顶部新增「工单」页签（队列 + 状态筛选、新建/创建并运行、详情：总结/历史/会话/分支/PR、运行/取消/重试/扫描触发）；设置页新增「工单引擎」分组。
 - **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create`、`POST /ticket/run`、`POST /ticket/cancel`、`POST /ticket/retry`、`POST /ticket/poll`（全部要求 `ticketsEnabled`，写入仍受 `writeEnabled` / `allowRepos`）。
-- **未验证**：真实 DSH `sessionController.create → resolveAgent → prompt → turn/end` 的完整 worker 闭环目前只在单测里用假 sessionController + 本地 bare remote 验证，**尚未在真机跑过一张工单**；`ticketAutoPr` 的真机 push/PR 也未验证。
+- **验证状态**：真实 DSH `sessionController.create → resolveAgent → prompt → turn/end` 的完整 worker 闭环（真实会话 + 真实 draft PR）**尚未在真机跑过一张工单**；目前只在单测里用假 sessionController + 本地 bare remote 验证，`ticketAutoPr` 的真机 push/PR 也未验证。开发机 state 目录里的 `local/smoke` 记录来自本地临时仓库的快速验证，不代表真实平台闭环已通过。
 
 ## 配置怎么写、写在哪
 
 这个插件的配置是 **DSH profile 的 cordis.patch.yml 里的一条插件行**，不是插件目录里的独立配置文件：
 
 ```yaml
-# C:\Users\Administrator\.dsh\profiles\desktop\cordis.patch.yml  （本机实际位置）
+# <DSH profile 目录>/cordis.patch.yml（例如 desktop profile）
 - id: dsh-tracker
   name: dsh-tracker
   config:
@@ -182,17 +182,17 @@
     dryRun: false
     allowRepos: []
     allowHosts: []
-    localRoots: [D:/Projects, D:/Projects/work, D:/Projects/dsh-plugins, D:/Obsidian]
+    localRoots: ['C:/code', 'C:/code/work']
 ```
 
-**当前本机的值**（2026-12-23 01:16 写入，行 529–541）：`writeEnabled: true`、`dryRun: false`、`allowRepos: []`（全部可写）、`allowHosts: []`、`localRoots` 4 条。
+上面是一份示例配置：`writeEnabled: true` 表示打开写权限，`allowRepos: []` 表示不限制可写仓库，`dryRun: false` 表示真实写入。实际值以你自己 profile 里的这一行为准。
 
 **改它的两个入口（同一页）**：
 
 1. 侧栏「插件」→ 已安装插件 **项目追踪 / Project tracker** → 行内 **「配置 dsh-tracker」**（0.3.2 起）；
 2. **设置**（侧栏底部，或 Ctrl+, / Web 的 Ctrl+Alt+,）→ 左侧导航「项目追踪」。
 
-页面里可改：`writeEnabled`、`dryRun`、`allowRepos`、`allowHosts`、`localRoots`、GitHub/Gitee 的 `enabled`/`tokenRef`/`apiBase`/`ghCommand`；令牌走 DSH 凭据库（`TRACKER_GITHUB_TOKEN`/`TRACKER_GITEE_TOKEN`），不写进 yaml。`stateDir` 只能用环境变量 `TRACKER_STATE_DIR` 或 config 里的 `stateDir`。
+页面里可改：`writeEnabled`、`agentWrites`、`dryRun`、`allowRepos`、`allowHosts`、`localRoots`、工单引擎全部字段（含 `ticketAutoRun`），以及 GitHub/Gitee 的 `enabled`/`tokenRef`/`apiBase`/`ghCommand`；令牌走 DSH 凭据库（`TRACKER_GITHUB_TOKEN`/`TRACKER_GITEE_TOKEN`），不写进 yaml。`stateDir` 只能用环境变量 `TRACKER_STATE_DIR` 或 config 里的 `stateDir`。
 
 ## 配置
 
@@ -287,7 +287,7 @@
 | POST | `/ticket/retry`     | failed/cancelled 工单重新排队（`id`）                                                                                                              | 是     |
 | POST | `/ticket/poll`      | 扫描触发（`platform?`+`project?` 限定单仓库）                                                                                                      | 是     |
 
-所有写路由都先检查 `writeEnabled === true`，再检查 `allowRepos`（非空时 `project` 必须在列表里）；不满足返回 `forbidden`（HTTP 403），不发起上游写请求。合并前会重新读取 PR 并校验 head SHA：缺失或已移动返回 `conflict`（HTTP 409），不尝试合并；Gitee 取不到 head SHA 时同样放弃合并（fail closed）。GitHub 把 `sha` 一并提交合并请求做服务端校验；Gitee 合并接口没有该参数，比对后到请求前仍有很窄的竞争窗口。`/pull/merge` 的 `closeRelatedIssue` 仅传给 Gitee（`close_related_issue`），GitHub 忽略。
+平台写路由（Issue / PR / Milestone）都先检查 `writeEnabled === true`，再检查 `allowRepos`（非空时 `project` 必须在列表里）；不满足返回 `forbidden`（HTTP 403），不发起上游写请求。合并前会重新读取 PR 并校验 head SHA：缺失或已移动返回 `conflict`（HTTP 409），不尝试合并；Gitee 取不到 head SHA 时同样放弃合并（fail closed）。GitHub 把 `sha` 一并提交合并请求做服务端校验；Gitee 合并接口没有该参数，比对后到请求前仍有很窄的竞争窗口。`/pull/merge` 的 `closeRelatedIssue` 仅传给 Gitee（`close_related_issue`），GitHub 忽略。
 
 ## 已知限制与验证范围
 
@@ -299,15 +299,15 @@
 - **合并后删除源分支**：GitHub 在合并成功后**单独** DELETE 源分支；删除失败不会把合并报成失败，而是在返回值里加 `warning` 与 `branchDeleted: false`（成功为 `branchDeleted: true`，未勾选则 `branchDeleted: false`），面板以提示条显示。若 PR 来自 fork，要删除的 head 仓库不在 `allowRepos` 白名单内时**不会删除**，同样返回 `warning` + `branchDeleted: false`（合并本身仍按已授权的 project 进行）。Gitee 把 `prune_source_branch` 随合并请求提交，返回 `branchDeleted: null`（表示未单独确认删除结果），目前没有 warning。
 - **Gitee 搜索**：用 issues 接口的 `q` 参数，不像 GitHub 有独立的 Search API 语义。
 - **Gitee Milestone**：新建和编辑都要求截止日期（表单会做必填校验）。
-- **验证范围**：GitHub 只读路径已做真实环境冒烟（`scripts/smoke-github.mjs`、`scripts/smoke-routes.mjs`），覆盖仓库、Issue/Milestone/PR 列表，以及 0.2.0 新增的 Issue 搜索、Issue/PR 评论列表、PR diff 与 `/status` 能力矩阵；0.1.0 阶段做过界面截图确认。0.2.0 的界面交互由 jsdom + React 挂载 `client.js` 的测试覆盖，但未在重启后的真实 DSH 面板中重新截图确认。**所有写操作**（新建/编辑/评论/评审/合并/关闭/重开，包括新建 PR）**未在真实环境验证**，只有基于 mock fetch 的适配器/路由单测与 jsdom UI 测试。
+- **验证范围**：GitHub 只读路径做过真实环境冒烟（`scripts/smoke-github.mjs`、`scripts/smoke-routes.mjs`），覆盖仓库、Issue/Milestone/PR 列表、Issue 搜索、Issue/PR 评论列表、PR diff 与 `/status` 能力矩阵。写操作方面，`CHANGELOG.md`（0.2.2）记录过一次真实 GitHub 建单：对 `luocheng812/dsh-panorama` 建了 13 个 Issue，并用同一 idempotencyKey 重放验证不重复（开发机 `audit.jsonl` 里 `issue.create ok` 记录可佐证）。其余写操作（编辑、评论、评审、合并、关闭/重开、新建 PR、行内评论、Milestone 写操作）**未在真实环境验证**，只有 mock fetch 单测 + jsdom UI 测试。界面截图由 `scripts/preview-ui.mjs` 生成，未在重启后的真实 DSH 面板里逐步走查。
 - **Gitee 真实环境**：没有可用 Gitee 令牌，因此 Gitee 的认证读与全部写操作**未在真实环境验证**，只有 mock 单测；`scripts/smoke-gitee-public.mjs` 只是面向公共仓库的访客只读脚本。Gitee 令牌需用户自备。
-- **M2 自动化未实现**：没有事件轮询（`events.poll: false`）、没有自动提 Issue / 自动修复 / 自动 PR，也没有自动合并；目前所有写操作都由面板按钮或 API 调用显式触发。
+- **M2 自动化范围**：工单引擎已实现（`ticketsEnabled` 默认关闭）：可手动或按标签/@提及触发扫描入队、独立 worker 会话 + git worktree、结束后由引擎 commit 并可选开草稿 PR / 回帖。**不自动合并**，`ticketAutoPr` 只 push `ticket/<id>` 分支并开 draft PR。真实 DSH `sessionController` worker 闭环与真实 push/PR 仍未在真机验证，见上文「工单引擎」的验证状态。
 - **配置生效**：改 Host 配置（profile 的 `cordis.patch.yml`）后需重启 DSH；live 进程不热更新。
 
 ## 安全边界
 
 - 所有路由只接受 DSH owner 登录态（注册在 `connection.fetch` 的受认证通道上）。
-- 参数校验：`state` 仅接受 `open` / `closed` / `all`，其它值 400 `invalid`；路径校验：`project` 只接受 `owner/repo` 两段且每段仅限字母、数字、`_ . -`（拒绝 `\`、`?`、`#`、空白、`%` 等会改变 URL 路径的字符——WHATWG URL 会把 `\` 当斜杠，`a\..\..\victim/repo` 曾可逃出仓库路径）；`number` 参数`number` 参数只允许字母、数字、`_`、`-`（1–64 字符，Gitee 的 `IL00OX` 等字符串编号可用）；含 `/`、`.`、空白或其它字符的 `number` 返回 400 `invalid`，在调用上游前拒绝——避免数字被直接拼进上游 URL 后穿越到其它仓库/路径（冒烟复现过 `number=1/../../../../repos/...`）。
+- 参数校验：`state` 仅接受 `open` / `closed` / `all`，其它值 400 `invalid`；`page`/`limit` 必须是整数（`page` ≥ 1，`limit` 1–100），否则在任何上游调用之前返回 400 `invalid`；路径校验：`project` 只接受 `owner/repo` 两段且每段仅限字母、数字、`_ . -`（拒绝 `\`、`?`、`#`、空白、`%` 等会改变 URL 路径的字符——WHATWG URL 会把 `\` 当斜杠，`a\..\..\victim/repo` 曾可逃出仓库路径）；`number` 只允许字母、数字、`_`、`-`（1–64 字符，Gitee 的 `IL00OX` 等字符串编号可用）；含 `/`、`.`、空白或其它字符的 `number` 返回 400 `invalid`，在调用上游前拒绝——避免数字被直接拼进上游 URL 后穿越到其它仓库/路径（冒烟复现过 `number=1/../../../../repos/...`）。
 - 令牌只来自 DSH 凭据库（`tokenRef`）、进程环境变量，或 GitHub 专用的 `gh auth token` 回退；不写入日志或界面文本，错误信息经脱敏。
 - 写操作不重试（避免重复评论/重复建单）；GET 在可重试的网络/限流错误上最多重试 2 次，单次请求超时 20 秒。GitHub 用 403 表达的限流（`x-ratelimit-remaining: 0`、有 `Retry-After` 或消息含 rate limit）归类为 `rate_limited`（HTTP 429）并按 GET 重试；普通 403 权限错误仍是 `forbidden` 且不重试。
 - 客户端只请求本插件自己的 `/api/dsh-tracker/*` 路由；不读取其他插件 DOM，不注入外部脚本，不写 `localStorage`。

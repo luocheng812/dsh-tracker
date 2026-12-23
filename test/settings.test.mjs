@@ -276,4 +276,44 @@ test('GET/POST settings expose ticket fields and validate ticketRepo/timeout inp
   assert.equal(seen[0].ticketsEnabled, true)
   assert.equal(seen[0].ticketTimeoutSec, 900)
   assert.deepEqual(seen[0].ticketLabels, ['dsh-fix', 'bug'])
+  // ticketAutoRun is offered in the settings UI and parsed by the Host, so it must persist too.
+  assert.equal(seen[0].ticketAutoRun, false)
+})
+
+test('ticketAutoRun=true survives a settings save (previously parsed but dropped from the saved patch)', async () => {
+  const seen = []
+  const editor = {
+    async edit(entry, change) {
+      seen.push(change({ writeEnabled: true }, {}))
+    }
+  }
+  const route = setup({ config: { ticketsEnabled: true }, editor })
+  const res = await route.fetch(new Request(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticketAutoRun: true }) }))
+  assert.equal(res.status, 200)
+  assert.equal(seen[0].ticketAutoRun, true)
+  assert.ok(seen[0].ticketAutoRun === true)
+})
+
+test('a combined token+policy save with no config editor writes no token (no partial apply)', async () => {
+  let tokenWrites = 0
+  const credentials = {
+    async set() {
+      tokenWrites++
+    },
+    async unset() {
+      tokenWrites++
+    }
+  }
+  const route = setup({ config: {}, credentials, editor: undefined })
+  const res = await route.fetch(
+    new Request(BASE, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ tokens: { github: 'ghp_secret_value' }, writeEnabled: true })
+    })
+  )
+  assert.equal(res.status, 400)
+  const body = await res.json()
+  assert.equal(body.error.code, 'unsupported')
+  assert.equal(tokenWrites, 0, 'tokens must not be written when the policy half cannot be saved')
 })

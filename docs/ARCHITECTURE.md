@@ -1,4 +1,4 @@
-# 架构（dsh-tracker 0.3.0–0.3.1）
+# 架构（dsh-tracker）
 
 ## 分层
 
@@ -27,8 +27,8 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 ## 请求与状态
 
 - 所有列表（Issue/PR）都带 `page`；路由把 `page`/`limit` 传给适配器，统一返回 `{ items, page: { nextPage, total } }`。UI 使用 `limit=25` 与上一页/下一页；评论使用 `limit=30` 与“加载更多评论”。GitHub Search API 提供 `total_count`，据此计算 `nextPage`；其他列表以“本页已满”推断下一页。
-- `GET /status` 返回 `{ accounts, problems, policy: { writeEnabled, allowRepos }, capabilities }`。`capabilities` 由适配器导出的 `CAPABILITIES` 派生（`lib/platforms/registry.js`），只列出实际实现的方法；没有单独的静态矩阵可漂移。分页：GitHub Search（有 `total`）用 `total_count`；GitHub 普通 issues 列表混入 PR，用**过滤前**的原始页长度判断有无下一页；其他平台以过滤后 items 是否满页判断；`pageOf` 的 `hasMore` 参数支持这种覆盖。错误码映射：`rate_limited` → HTTP 429；GitHub 以 403 返回的限流也归类为 `rate_limited` 并按 GET 重试；`/projects` 对每个平台单独 try/catch，失败进 `failures[]` 而不拖垮其他平台。
-- 写路由统一先 `assertWriteAllowed(platform, project)`：`writeEnabled !== true` 或 `allowRepos` 非空且不包含该 `owner/repo` 时返回 `forbidden`，不触碰上游；写路由还拒绝 `Sec-Fetch-Site: cross-site`（403），并校验 issue/milestone 的标题非空（400 `invalid`）。GitHub 合并后删除源分支时，如果 PR 的 head 仓库（可能是 fork）不在 `allowRepos` 内则**不删除该分支**（返回 `warning` + `branchDeleted:false`）。
+- `GET /status` 返回 `{ accounts, problems, policy: { writeEnabled, allowRepos, dryRun, allowHosts, agentWrites }, capabilities }`。`capabilities` 由适配器导出的 `CAPABILITIES` 派生（`lib/platforms/registry.js`），只列出实际实现的方法；没有单独的静态矩阵可漂移。分页：GitHub Search（有 `total`）用 `total_count`；GitHub 普通 issues 列表混入 PR，用**过滤前**的原始页长度判断有无下一页；其他平台以过滤后 items 是否满页判断；`pageOf` 的 `hasMore` 参数支持这种覆盖。错误码映射：`rate_limited` → HTTP 429；GitHub 以 403 返回的限流也归类为 `rate_limited` 并按 GET 重试；`/projects` 对每个平台单独 try/catch，失败进 `failures[]` 而不拖垮其他平台。
+- 写路由统一先 `assertWriteAllowed(platform, project)`：`writeEnabled !== true` 或 `allowRepos` 非空且不包含该 `owner/repo` 时返回 `forbidden`，不触碰上游；写路由还拒绝 `Sec-Fetch-Site: cross-site`（403），并校验 issue/milestone 的标题非空（400 `invalid`）。GitHub 合并后删除源分支时，如果 PR 的 head 仓库（可能是 fork）不在 `allowRepos` 内则**不删除该分支**（返回 `warning` + `branchDeleted:false`）。工单路由额外要求 `ticketsEnabled: true`（否则 `forbidden`）。`page`/`limit` 在路由层校验为整数（`page` ≥ 1、`limit` 1–100），非法值在调用上游前返回 400 `invalid`。
 - PR 状态在适配器层也做校验：只有 open 可评审/合并/关闭；只有 closed 且未合并可重新打开；merged 只能评论。`mergePull` 必须带 `expectedHeadSha`，先 GET PR 比对 `head.sha`；缺失或不一致返回 `conflict`，不调用 merge 端点。
 - GitHub 关键字搜索走 `/search/issues`（`repo:`、`is:issue`、状态/标签等限定）；无关键字时走 `/repos/{owner}/{repo}/issues` 且不发送 REST 不支持的 `q`。Gitee 走 issues 接口的 `q` 参数。
 - diff：GitHub 通过统一 `createHttp` 的 `rawText` 模式请求 `Accept: application/vnd.github.v3.diff`（带超时、错误分类、脱敏与 GET 重试）；Gitee 读取一次 `/pulls/{n}/files?per_page=100`（该接口无 `page` 参数、实测分页不生效），按条目重建统一 diff（`diff --git`、rename/new/deleted、`---`/`+++`、binary/too-large 标记），满 100 条时标记 `truncated: true`（保守阈值）。
@@ -42,13 +42,13 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - 令牌只存在 DSH credentials（`tokenRef`）或进程环境变量（GitHub 另有 `gh auth token` 回退）；`config` 里的 `github.token`/`gitee.token` 字段不再读取。`redact()` 清洗任何错误文本中的 token；Gitee 的 `access_token` 查询参数在错误 URL 中也会脱敏。
 - `writeEnabled=false` 时所有写路由返回 `forbidden`，只读模式下客户端隐藏全部写控件（即使协议被手工调用也会被 Host 拒绝）。
 - 客户端不读取其他插件 DOM，不注入外部脚本，不写 localStorage。
-- 没有自动化执行链路（M2）：不存在事件轮询、自动建 Issue、自动修复、自动 PR 或自动合并；`autoMerge` / `viaAutomation` 这个未实现的伪开关已删除。
+- 自动化只存在于可选的工单引擎（`ticketsEnabled` 默认关闭）：按标签/@提及扫描入队，在独立 worker 会话 + git worktree 中执行，结束后由引擎 commit 并可选 push 分支/开 draft PR/回帖。**不自动合并**；没有自动建 Issue 或自动修复其他仓库的链路。`autoMerge` / `viaAutomation` 已删除。
 
 ## 0.3.0 新增（设置页与 agent 工具）
 
 - **Settings 页**：client 在 `factory.apply` 里注册 `settings.section`（组件 `TrackerSettingsSection`）与 `settings.section.icon`（`EntryIcon`），id `dsh-tracker`、order 60、locale `dshTracker`。设置页根节点是 `.dtr-root.dtr-set-root` 并内嵌 `<style>{CSS}</style>`，样式全部走 DSH 主题 token。
-- **Host /settings 路由**（同一路径，`methods: ['GET','POST']`）：GET 返回 `{values, tokens: {github, gitee}, writable: {config, tokens}, defaults}`——`tokens.*` 只含 `tokenRef/configured/source/masked/writable/envName`，无 token 值；POST 校验 `writeEnabled/dryRun/allowRepos/allowHosts/github/gitee/tokens/clearTokens`，令牌经 `ctx.get('credentials').set/unset`，策略经 `ctx.configEditor.edit(ctx.fiber.entry, change)` 写回 profile patch，写后 Loader 重载本插件。无 configEditor / credentials 时 GET 返回 `writable:false`，POST 返回 400 `unsupported`。沿用 `Sec-Fetch-Site` CSRF 防护与审计（`settings.update`，仅记字段名）。
-- **工具**：`lib/tools.js` 导出 `TRACKER_TOOL`（静态 schema）、`createTrackerTool(ctx, config)`（绑定真实 ctx 的 execute）与 `runTracker(args, exec, deps)`（纯函数可测）。action = status | projects | issues | issue | pulls | pull | milestones。只调用 adapter 的 GET/list 方法；`buildRegistry`（`lib/tracker.js`）保证与 UI 相同的 allowHosts 过滤。错误在 execute 内转成 `错误 (code): message` 文本。
+- **Host /settings 路由**（同一路径，`methods: ['GET','POST']`）：GET 返回 `{values, tokens: {github, gitee}, writable: {config, tokens}, defaults}`——`tokens.*` 只含 `tokenRef/configured/source/masked/writable/envName`，无 token 值；POST 校验 `writeEnabled/agentWrites/dryRun/allowRepos/allowHosts/localRoots/ticket*/github/gitee/tokens/clearTokens`，令牌经 `ctx.get('credentials').set/unset`，策略经 `ctx.configEditor.edit(ctx.fiber.entry, change)` 写回 profile patch，写后 Loader 重载本插件。无 configEditor / credentials 时 GET 返回 `writable:false`，POST 返回 400 `unsupported`。沿用 `Sec-Fetch-Site` CSRF 防护与审计（`settings.update`，仅记字段名）。
+- **工具**：`lib/tools.js` 导出 `TRACKER_TOOL`（静态 schema）、`createTrackerTool(ctx, config)`（绑定真实 ctx 的 execute）与 `runTracker(args, exec, deps)`（纯函数可测）。当时（0.3.0）的 action = status | projects | issues | issue | pulls | pull | milestones，只调用 adapter 的 GET/list 方法；`buildRegistry`（`lib/tracker.js`）保证与 UI 相同的 allowHosts 过滤。错误在 execute 内转成 `错误 (code): message` 文本。
 - **改名**：2026-12-23 起全面改名 `dsh-project-hub` → `dsh-tracker`（工具 `project_hub` → `tracker`，显示名「项目追踪 / Project tracker」，路由前缀 `/api/dsh-tracker`，state 目录 `%LOCALAPPDATA%\dsh-tracker`，凭据引用默认 `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN`，旧 ref 仍可显式配置）；更早一次「项目枢纽 / Project hub → 项目看板 / Project board」的历史见 CHANGELOG。package 名、id、路由、slot id、NS 随本次改名同步更换。
 - **UI**：主页面与设置页视觉重做（新 token 化 CSS、卡片/行层次、状态图标、focus-visible、spinner 降级）；截图在 `docs/screenshots/`，渲染脚本 `scripts/preview-ui.mjs`（JSDOM 真实 client + mock API → headless Chrome 截图）。
 - **测试**：`test/settings.test.mjs`（后端 8）、`test/tools.test.mjs`（10）、`test/settings-ui.test.mjs`（6）；路由数 22→23。
@@ -88,10 +88,20 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **worker 会话**：`runTicket` 取 `ctx.get("sessionController")` → `create({sessionId, cwd: worktree.path, agentPreset})` → `resolveAgent` → `controller.prompt({requestId, sessionId, mode:"queue", content:[…]}, signal)` → 轮询 `agent.session.readEvents(startSeq)` 等 `turn/end`。超时用 `agent.cancel({kind:"user"})` 并抛错；`lastAssistantText` 取最后一条 `assistant/message` 的 text 块作为 summary。`turn/end` 的 `reason.kind !== completed` 时把工单标 failed（不提交、不写回），本轮修复。
 - **worktree**：`git -C <repo> worktree add -b ticket/<id> <stateDir>/worktrees/<id> <baseBranch>`（base 取 origin/HEAD → main/master → 当前分支）；repo 用 `ticket.dir` 或 `scanRepos` 的 slug 匹配；结束后 `git add -A && commit`（`-c user.name=dsh-tracker -c user.email=dsh-tracker@localhost`），`diff --stat` 存 `diffStat`。
 - **写回**：`callRoute` 以 `runAsAgent({agent: ticket.id, callId: "ticket-runner:" + id}, …)` 调 `createRoutes(...)` 里的 `/pull/create`（draft, `idempotencyKey: ticket-pr:<id>`）与 `/issue/comment`（`idempotencyKey: ticket-result:<id>`）；失败只记 `warning`，不把已完成工单改 failed。
-- **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create|run|cancel|retry|poll`（`assertTicketsEnabled` → `forbidden`）。
+- **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create|run|cancel|retry|poll`（`assertTicketsEnabled` → `forbidden`）。`POST /ticket/run` 返回 202 `{ id, accepted: true, scheduled: true, alreadyScheduled }`，只表示已接受后台调度，不代表 worker 已启动或成功；结果看工单 `state` / `error` / `warning`。
 - **工具**：`lib/tools.js` 的 `TICKET_ACTIONS`（7 个）在 platform/project 必填检查前分派到 `runTrackerTickets`；schema 增加 `ticketId` / `run` / `issueUrl`；`status` 增加 `工单引擎（ticketsEnabled）` 行；runtime skill 增「工单 action（M2）」一节。
 - **定时轮询**：`index.js` 的 `apply` 在 `ticketsEnabled && ticketRepos.length` 时用 `ctx.effect` 注册 60s `setInterval`（`unref`），每 tick `pollTicketTriggers`；`ticketAutoRun` 时把新 tickets 依次 `queueTicketRun`。
 - **重启恢复 + 排队泵**：`apply` 在 `ticketsEnabled` 时注册 15s `ctx.effect` ticker；启动即 `recoverTickets`（把不属于本进程 `activeWorkers` / `scheduledIds` 的 `running` 标 failed，`history` 记 `interrupted by DSH restart/reload`，可 `ticket_retry`）；`pumpTickets` 只在 `ticketAutoRun:true` 时把最老的 queued 交给 `queueTicketRun`（串行、`scheduledIds` 去重）；`seen` 用 `pruneSeen` 裁剪到 2000。
 - **UI**：`src/03b-tickets.js` 的 `TicketsView`（modebar「工单」），zh/en i18n（`tickets.*` / `mode.tickets` / `ticket.settings.*`）。
 - **测试**：`test/tickets.test.mjs`（13：策略默认关 / 创建校验去重列表 / 真 git worktree worker 成功链路含本地 bare remote push + draft PR + 评论 / 缺 checkout failed / cancel+retry / lastAssistantText / poll 标签+提及+seen+跳过自己 / 路由 + 禁用）、`tools.test.mjs`（+2）、`client.test.mjs`（+2）、`settings-ui.test.mjs` 及 route count 29→36 更新；全量 **168 tests pass**。
 - **未实测**：真实 `sessionController` worker 闭环与真实草稿 PR/push 未在真机演练；单测用假 controller + 本地 bare remote。
+
+## 当前实现不变量（0.4.0 之后的硬化）
+
+- **幂等键作用域**：`performWrite` 把调用方 `idempotencyKey` 与 `action|platform|project|number` 组合后再查缓存，同一原始 key 用在另一个动作/仓库/编号上不会重放无关结果；同目标同 key 仍在 24h 内重放首次成功结果。
+- **幂等并发**：同进程内按幂等缓存文件路径共享 `inflight`/缓存状态，并随文件 mtime 刷新；UI 路由与工具各建一个 gateway 实例时，两个并发同 key 请求仍只发一次上游写请求。
+- **工单状态转换**：`queued → running` 是一次 `serialize` 内的原子 compare-and-set，并发调用 `runTicket` 只有一个进入 running，其余得到 `conflict`；`runTicket` 在 worker 结束后、commit 后、PR/回帖后检查取消状态，迟到的取消不会被 `done` 覆盖，最终状态写入也在 `serialize` 内完成。
+- **调度返回值**：`queueTicketRun` 返回 `{ id, scheduled, alreadyScheduled }`；`POST /ticket/run` 返回 202 且 `scheduled` 表示“已接受后台执行”，worker 失败记录在工单上。`runTicket` 的早期抛错（配置关闭/工单丢失/竞态失败）会把仍为 queued 的工单标 failed，不会卡住队列。
+- **设置持久化**：`ticketAutoRun` 已进入 `EDITABLE_KEYS` 与 `saveSettings` 的保存白名单，设置页改动不会丢失。
+- **分页校验**：列表/评论/评审/行内评论路由的 `page`/`limit` 必须是整数（`page` ≥ 1、`limit` 1–100），非法值在调用上游前返回 400 `invalid`。
+- **文档口径**：真实 DSH worker + draft PR、Gitee 认证读/写、其余未在真实环境跑过的写操作，都统一标注为未验证；已真实验证过的只有 GitHub 只读冒烟与 `issue.create`（含幂等重放）。

@@ -859,6 +859,157 @@ test('same idempotencyKey replays the first write result without a second upstre
   await fs.rm(dir, { recursive: true, force: true })
 })
 
+test('pagination parameters are validated before any upstream call: malformed page/limit return 400 invalid', async () => {
+  let calls = 0
+  const route = routesWith(async () => {
+    calls++
+    return new Response(JSON.stringify([]), { status: 200, headers: { 'content-type': 'application/json' } })
+  })
+  const qs = 'platform=github&project=alice/demo'
+  for (const bad of ['page=abc', 'page=0', 'page=-1', 'page=1.5', 'page=1e999', 'limit=abc', 'limit=0', 'limit=101', 'limit=-5']) {
+    for (const name of ['issues', 'pulls']) {
+      const res = await route(name).fetch(new Request('http://x/api/dsh-tracker/' + name + '?' + qs + '&' + bad))
+      assert.equal(res.status, 400, name + ' ' + bad)
+      const body = await res.json()
+      assert.equal(body.error.code, 'invalid')
+      assert.match(body.error.message, /page|limit/)
+    }
+  }
+  assert.equal(calls, 0, 'invalid paging must be rejected before touching the upstream API')
+  // valid values are still accepted
+  const ok = await route('issues').fetch(new Request('http://x/api/dsh-tracker/issues?' + qs + '&page=2&limit=25'))
+  assert.equal(ok.status, 200)
+  assert.equal(calls, 1)
+})
+
+test('idempotencyKey is scoped to action, platform, project and number: another target never replays an unrelated result', async () => {
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const fs = await import('node:fs/promises')
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-hub-idem-scope-'))
+  let creates = 0
+  let comments = 0
+  const fetchImpl = async (url, init = {}) => {
+    const u = String(url)
+    if ((init.method ?? 'GET') === 'POST' && u.endsWith('/issues')) {
+      creates++
+      return new Response(JSON.stringify({ number: 100 + creates, title: 'I', state: 'open', labels: [] }), { status: 201 })
+    }
+    if ((init.method ?? 'GET') === 'POST' && /\/issues\/\d+\/comments$/.test(u)) {
+      comments++
+      return new Response(JSON.stringify({ id: comments, body: 'hi', created_at: '2026-12-23T00:00:00Z' }), { status: 201 })
+    }
+    return new Response('{}', { status: 200 })
+  }
+  const { routes } = createRoutes({
+    ctx: {},
+    config: { writeEnabled: true, allowRepos: ['alice/demo', 'alice/other'], stateDir: dir },
+    loadAccounts: async () => [{ platform: 'github', token: 't' }],
+    fetchImpl
+  })
+  const route = (suffix) => routes.find((r) => r.path.endsWith(suffix))
+  const post = (suffix, body) =>
+    route(suffix)
+      .fetch(new Request('http://x/api/dsh-tracker' + suffix, { method: 'POST', body: JSON.stringify(body) }))
+      .then((r) => r.json())
+  // same raw key, same target -> replay
+  const a1 = await post('/issue/create', { platform: 'github', project: 'alice/demo', title: 'Once', idempotencyKey: 'shared' })
+  const a2 = await post('/issue/create', { platform: 'github', project: 'alice/demo', title: 'Once', idempotencyKey: 'shared' })
+  assert.equal(a1.value.number, 101)
+  assert.equal(a2.value.number, 101)
+  assert.equal(a2.value.replayed, true)
+  assert.equal(creates, 1)
+  // same raw key, different repository -> must actually create there
+  const b = await post('/issue/create', { platform: 'github', project: 'alice/other', title: 'Once', idempotencyKey: 'shared' })
+  assert.equal(b.value.number, 102)
+  assert.equal(b.value.replayed, undefined)
+  assert.equal(creates, 2)
+  // same raw key, different action -> must actually comment
+  const c = await post('/issue/comment', { platform: 'github', project: 'alice/demo', number: '5', body: 'hi', idempotencyKey: 'shared' })
+  assert.equal(comments, 1)
+  assert.equal(c.value.id, '1')
+  // same raw key, different issue number on another comment action -> must not replay the first comment
+  const d = await post('/issue/comment', { platform: 'github', project: 'alice/demo', number: '6', body: 'hi', idempotencyKey: 'shared' })
+  assert.equal(comments, 2)
+  assert.equal(d.value.id, '2')
+  await fs.rm(dir, { recursive: true, force: true })
+})
+
+test('idempotency cache expires entries after its TTL and a fresh write reaches upstream again', async () => {
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const fs = await import('node:fs/promises')
+  const { createIdempotency } = await import('../lib/governance.js')
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-hub-idem-ttl-'))
+  let now = 1000
+  const ctx = { __stateDir: dir }
+  const config = { stateDir: dir }
+  const cache = createIdempotency(ctx, config, { ttlMs: 100, now: () => now })
+  let calls = 0
+  const run = () =>
+    cache.run('scope|k', async () => {
+      calls++
+      return { n: calls }
+    })
+  const a = await run()
+  assert.equal(a.replayed, false)
+  now = 1050
+  const b = await run()
+  assert.equal(b.replayed, true)
+  now = 2000
+  const c = await run()
+  assert.equal(c.replayed, false, 'entry older than the TTL must execute again')
+  assert.equal(calls, 2)
+  // A brand-new gateway instance sharing the same directory must see the refreshed entry.
+  const fresh = createIdempotency(ctx, config, { ttlMs: 100, now: () => now })
+  const d = await fresh.run('scope|k', async () => {
+    calls++
+    return { n: calls }
+  })
+  assert.equal(d.replayed, true)
+  assert.equal(d.value.n, 2)
+  await fs.rm(dir, { recursive: true, force: true })
+})
+
+test('concurrent writes with the same idempotencyKey across two route instances issue one upstream request', async () => {
+  const os = await import('node:os')
+  const path = await import('node:path')
+  const fs = await import('node:fs/promises')
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-hub-idem-race-'))
+  let creates = 0
+  let release
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+  const fetchImpl = async (url, init = {}) => {
+    if ((init.method ?? 'GET') === 'POST' && String(url).endsWith('/issues')) {
+      creates++
+      await gate
+      return new Response(JSON.stringify({ number: 500 + creates, title: 'I', state: 'open', labels: [] }), { status: 201 })
+    }
+    return new Response('{}', { status: 200 })
+  }
+  const config = { writeEnabled: true, allowRepos: ['alice/demo'], stateDir: dir }
+  // Two independent route instances mirror a UI request and an agent tool call (each call builds its own gateway).
+  const a = createRoutes({ ctx: {}, config, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }).routes.find((r) => r.path.endsWith('/issue/create'))
+  const b = createRoutes({ ctx: {}, config, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }).routes.find((r) => r.path.endsWith('/issue/create'))
+  const body = JSON.stringify({ platform: 'github', project: 'alice/demo', title: 'Once', idempotencyKey: 'race-key' })
+  const req = () => new Request('http://x/api/dsh-tracker/issue/create', { method: 'POST', body })
+  const p1 = a.fetch(req())
+  const p2 = b.fetch(req())
+  // Let both requests reach the gateway before releasing the upstream response.
+  await new Promise((r) => setTimeout(r, 40))
+  release()
+  const [r1, r2] = await Promise.all([p1, p2])
+  const [j1, j2] = [await r1.json(), await r2.json()]
+  assert.equal(r1.status, 200)
+  assert.equal(r2.status, 200)
+  assert.equal(creates, 1, 'the shared in-flight promise must collapse concurrent identical writes to one POST')
+  assert.equal(j1.value.number, 501)
+  assert.equal(j2.value.number, 501)
+  await fs.rm(dir, { recursive: true, force: true })
+})
+
 test('failed write is audited as error and is not cached for idempotency', async () => {
   const os = await import('node:os')
   const path = await import('node:path')

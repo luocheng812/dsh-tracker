@@ -386,3 +386,90 @@ test('pruneSeen bounds the dedupe map to the newest entries', () => {
   assert.deepEqual(Object.keys(pruned).sort(), ['k3', 'k4'])
   assert.equal(pruneSeen(seen, 10), seen)
 })
+
+test('runTicket queued->running is atomic: a racing caller gets conflict and only one worker session starts', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-race-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    const { ctx, sessions } = fakeWorkerCtx()
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, localRoots: [root] }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Race', dir: repo })
+    const results = await Promise.allSettled([runTicket(ctx, config, ticket.id, {}), runTicket(ctx, config, ticket.id, {})])
+    const fulfilled = results.filter((r) => r.status === 'fulfilled')
+    const rejected = results.filter((r) => r.status === 'rejected')
+    assert.equal(fulfilled.length, 1, 'exactly one caller owns the queued ticket')
+    assert.equal(rejected.length, 1)
+    assert.equal(rejected[0].reason.code, 'conflict')
+    assert.match(rejected[0].reason.message, /not queued/)
+    assert.equal(fulfilled[0].value.state, 'done')
+    assert.equal(sessions.size, 1, 'only one worker session may be created')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('a cancel arriving during PR creation is not overwritten by done: ticket stays cancelled', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-latecancel-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    const bare = path.join(root, 'demo-remote.git')
+    fs.mkdirSync(bare, { recursive: true })
+    git(bare, ['init', '--bare', '-q'])
+    git(repo, ['remote', 'add', 'origin', bare])
+    clearScanCache()
+    const { ctx } = fakeWorkerCtx({
+      onPrompt(rec) {
+        fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+      }
+    })
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, ticketAutoPr: true, ticketRepos: ['alice/demo'], localRoots: [root], ticketTimeoutSec: 60 }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Late cancel', dir: repo })
+    let cancelledDuringPr = false
+    const fetchImpl = async (url, init = {}) => {
+      const u = String(url)
+      const method = init.method ?? 'GET'
+      if (method === 'POST' && u.endsWith('/pulls')) {
+        await cancelTicket(ctx, config, ticket.id)
+        cancelledDuringPr = true
+        return json({ number: 88, title: 'PR', state: 'open', html_url: 'https://github.com/alice/demo/pull/88', head: { ref: 'ticket/x' }, base: { ref: 'main' } }, 201)
+      }
+      if (u.endsWith('/user')) return json({ login: 'alice' })
+      return json({})
+    }
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(cancelledDuringPr, true, 'cancel actually landed while the PR request was in flight')
+    assert.equal(done.state, 'cancelled', 'the finalizer must not overwrite a late cancel with done')
+    assert.equal(done.history.at(-1).state, 'cancelled')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('queueTicketRun reports scheduling acceptance and records an early runner failure on the still-queued ticket', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-queue-early-fail'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const { ticket } = await createTicket(ctx, { ticketsEnabled: true }, { platform: 'github', project: 'alice/demo', title: 'Early fail' })
+  const { queueTicketRun } = await import('../lib/tickets.js')
+  const accepted = queueTicketRun(ctx, {}, ticket.id, {})
+  assert.deepEqual(accepted, { id: ticket.id, scheduled: true, alreadyScheduled: false })
+  let current = null
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 25))
+    current = (await listTickets(ctx, {}, {})).items.find((t) => t.id === ticket.id)
+    if (current.state === 'failed') break
+  }
+  assert.equal(current.state, 'failed', 'a runner that throws must not leave the ticket stuck in queued')
+  assert.match(current.error, /ticket engine is disabled/)
+  assert.match(current.history.at(-1).note, /ticket engine is disabled/)
+})
