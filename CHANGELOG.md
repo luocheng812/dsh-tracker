@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed — #10 工单 PR 生命周期
+
+- **autoPr 正文带 `Closes #N`**（GitHub，有 issue 号时）：merge PR 后 issue 自动关闭；Gitee 仍用 `closeRelatedIssue` 合并参数。
+- **draft → ready**：新增 GitHub 适配器 `markPullReady`（GraphQL `markPullRequestReadyForReview`，已 ready 时 no-op，closed/merged 前拒绝）、`POST /pull/ready` 写路由（同写门/幂等/审计）与 `tracker` 工具 `pull_ready` / 界面按钮「标记为可评审」；Gitee 无此能力（unsupported）。能力矩阵加 `pulls.ready`。
+- **可选 `ticketCleanup`**（默认 false）：done 后删除工单 worktree 与本地 `ticket/<id>` 分支，但仅在有 PR/push 或 0 提交时；没有 PR 的未推送提交保留并在 `ticket.cleanup` 说明原因。设置页/设置解析/工具描述同步。
+- **基线更新**：建 worktree 前 `git fetch origin <base>` 并用 `origin/<base>`（失败回落本地 base 并记 `warning`）；`worktree.baseSource` / `baseFetched` 记录来源。
+- 测试新增 Closes/fetch-baseline、cleanup 有/无 PR、GraphQL ready 与路由写门；能力矩阵/路由数断言更新 36→37。
+
 ### Fixed — #9 运行中工单详情自动刷新
 
 - `TicketsView` 的 3 秒定时器在工单 `running` 时同时刷新列表**和当前选中的详情**（之前只刷新列表，`total` 不变导致 `/ticket?id=` 永不重拉、详情卡在 running）。抽出的 `loadDetail` 保留 `detailSeq` 请求序号保护，过期响应不会覆盖新响应；工单变为 done 后 effect 清理定时器。新增 2 个 client 测试（定时器触发 detail 并更新为 done；迟到的旧响应被丢弃）。

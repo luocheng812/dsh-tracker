@@ -325,6 +325,7 @@ test('capability matrix is derived from adapter declarations and lists no unimpl
       merge: 'mergePull',
       close: 'closePull',
       reopen: 'reopenPull',
+      ready: 'markPullReady',
       checks: 'getPullChecks',
       reviewComments: 'listReviewComments',
       reviewComment: 'createReviewComment',
@@ -595,8 +596,8 @@ test('installRoutes registers all routes through the DSH connection and disposes
     }
   }
   const disposers = installRoutes(ctx, {}, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
-  assert.equal(registered.length, 36)
-  assert.equal(disposers.length, 36)
+  assert.equal(registered.length, 37)
+  assert.equal(disposers.length, 37)
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/status'))
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/audit'))
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/settings' && r.methods.includes('GET') && r.methods.includes('POST')))
@@ -1149,4 +1150,76 @@ test('Gitee review-comment route requires position (diff position) not line', as
   assert.equal(ok.status, 200)
   const pb = calls.find((c) => c.method === 'POST' && c.url.includes('/pulls/7/comments'))
   assert.deepEqual(pb.body, { body: 'nit', path: 'a.js', position: 2 })
+})
+
+test('GitHub markPullReady uses GraphQL for a draft, no-ops a non-draft, and refuses a closed PR', async () => {
+  const draft = { number: 3, state: 'open', draft: true, node_id: 'PR_kwDO123', head: { ref: 'x', sha: 's' }, base: { ref: 'main', sha: 'b' } }
+  let draftNow = true
+  const { fetchImpl, calls } = mockFetch((rec) => {
+    if (rec.url.endsWith('/graphql')) {
+      draftNow = false
+      return { body: { data: { markPullRequestReadyForReview: { pullRequest: { number: 3, isDraft: false, state: 'OPEN' } } } } }
+    }
+    return { body: { ...draft, draft: draftNow } }
+  })
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const ready = await adapter.markPullReady(ghRef, 3)
+  assert.equal(ready.isDraft, false)
+  const gql = calls.find((c) => c.url.endsWith('/graphql'))
+  assert.ok(gql, 'draft -> ready must call GraphQL')
+  assert.equal(gql.method, 'POST')
+  assert.match(gql.body.query, /markPullRequestReadyForReview/)
+  assert.equal(gql.body.variables.id, 'PR_kwDO123')
+  assert.equal(gql.headers.Authorization, 'Bearer t')
+  // Already ready: no GraphQL call is needed.
+  draftNow = false
+  calls.length = 0
+  const again = await adapter.markPullReady(ghRef, 3)
+  assert.equal(again.isDraft, false)
+  assert.equal(
+    calls.some((c) => c.url.endsWith('/graphql')),
+    false
+  )
+  // Closed PR: conflict before any write.
+  draftNow = true
+  const closed = mockFetch(() => ({ body: { ...draft, state: 'closed', merged_at: '2026-01-01T00:00:00Z' } }))
+  const closedAdapter = createGithubAdapter({ token: 't', fetchImpl: closed.fetchImpl })
+  await assert.rejects(
+    () => closedAdapter.markPullReady(ghRef, 3),
+    (e) => e.code === 'conflict'
+  )
+  assert.equal(
+    closed.calls.some((c) => c.method === 'POST'),
+    false
+  )
+})
+
+test('pull/ready route is write-gated, requires writeEnabled + allowRepos and reports unsupported on Gitee', async () => {
+  let draftNow2 = true
+  const { fetchImpl, calls } = mockFetch((rec) => {
+    if (rec.url.endsWith('/graphql')) {
+      draftNow2 = false
+      return { body: { data: { markPullRequestReadyForReview: { pullRequest: { number: 7, isDraft: false, state: 'OPEN' } } } } }
+    }
+    return { body: { number: 7, state: 'open', draft: draftNow2, node_id: 'PR_7', head: { ref: 'fix', sha: 's' }, base: { ref: 'main', sha: 'b' } } }
+  })
+  const blocked = routesWith(fetchImpl, { writeEnabled: false })
+  const res = await blocked('pull/ready').fetch(
+    new Request('http://x/api/dsh-tracker/pull/ready', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 7 }) })
+  )
+  assert.equal(res.status, 403)
+  assert.equal(calls.length, 0, 'no upstream call when the write gate is closed')
+  const allowed = routesWith(fetchImpl, { writeEnabled: true, allowRepos: ['alice/demo'] })
+  const ok = await allowed('pull/ready').fetch(
+    new Request('http://x/api/dsh-tracker/pull/ready', { method: 'POST', body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 7 }) })
+  )
+  assert.equal(ok.status, 200)
+  assert.equal((await ok.json()).value.isDraft, false)
+  assert.ok(calls.some((c) => c.url.endsWith('/graphql')))
+  // Gitee has no ready capability; the route must answer unsupported without writing.
+  const ge = await allowed('pull/ready').fetch(
+    new Request('http://x/api/dsh-tracker/pull/ready', { method: 'POST', body: JSON.stringify({ platform: 'gitee', project: 'alice/demo', number: 7 }) })
+  )
+  assert.equal(ge.status, 400)
+  assert.match((await ge.json()).error.message, /not supported/)
 })

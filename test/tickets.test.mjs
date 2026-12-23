@@ -1000,3 +1000,118 @@ test('label-triggered and manual tickets stay trusted: pump starts them; manual 
     (error) => error.code === 'forbidden' && /needs explicit approval/.test(error.message)
   )
 })
+
+test('autoPr body carries Closes #N on GitHub and bases the worktree on a freshly fetched origin/<base>', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-closes-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    const bare = path.join(root, 'demo-remote.git')
+    fs.mkdirSync(bare, { recursive: true })
+    git(bare, ['init', '--bare', '-q'])
+    git(repo, ['remote', 'add', 'origin', bare])
+    const branchName = git(repo, ['branch', '--show-current'])
+    git(repo, ['push', '-u', 'origin', branchName])
+    // Another clone advances origin/<base> after our local checkout was last updated.
+    const other = path.join(root, 'other')
+    git(root, ['clone', bare, other])
+    git(other, ['config', 'user.email', 'x@example.com'])
+    git(other, ['config', 'user.name', 'X'])
+    fs.writeFileSync(path.join(other, 'NEW.txt'), 'from origin\n')
+    git(other, ['add', '.'])
+    git(other, ['commit', '-q', '-m', 'advance origin'])
+    git(other, ['push', 'origin', branchName])
+    const originSha = git(other, ['rev-parse', 'HEAD'])
+    assert.notEqual(git(repo, ['rev-parse', 'HEAD']), originSha, 'local base is behind before the run')
+    clearScanCache()
+    const { ctx } = fakeWorkerCtx({
+      onPrompt(rec) {
+        fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+      }
+    })
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, ticketAutoPr: true, ticketRepos: ['alice/demo'], localRoots: [root], ticketTimeoutSec: 60 }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Close me', number: 5, dir: repo })
+    let prBody = null
+    const fetchImpl = async (url, init = {}) => {
+      const u = String(url)
+      if ((init.method ?? 'GET') === 'POST' && u.endsWith('/pulls')) {
+        prBody = JSON.parse(init.body)
+        return json({ number: 77, title: 'PR', state: 'open', html_url: 'https://github.com/alice/demo/pull/77' }, 201)
+      }
+      if ((init.method ?? 'GET') === 'POST' && /\/issues\/5\/comments$/.test(u)) return json({ id: 9, html_url: 'https://github.com/alice/demo/issues/5#issuecomment-9' }, 201)
+      if (u.endsWith('/user')) return json({ login: 'alice' })
+      return json({})
+    }
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'done', done.error + ' | ' + done.warning)
+    assert.equal(done.worktree.baseSha, originSha, 'the worktree base came from freshly fetched origin/<base>')
+    assert.match(String(done.worktree.baseSource), /^origin\//)
+    assert.equal(git(done.worktree.repoDir, ['show-ref', '--verify', '--hash', 'refs/remotes/origin/' + branchName]), originSha)
+    assert.ok(prBody, 'a PR was created')
+    assert.match(prBody.body, /Closes #5/)
+    assert.equal(prBody.draft, true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('ticketCleanup: done removes worktree + local branch when a PR exists, and never discards unpushed commits without a PR', async () => {
+  for (const variant of ['with-pr', 'without-pr']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-cleanup-'))
+    const state = root + '-state'
+    fs.rmSync(state, { recursive: true, force: true })
+    try {
+      const repo = makeRepo(root, 'demo')
+      const bare = path.join(root, 'demo-remote.git')
+      fs.mkdirSync(bare, { recursive: true })
+      git(bare, ['init', '--bare', '-q'])
+      git(repo, ['remote', 'add', 'origin', bare])
+      clearScanCache()
+      const { ctx } = fakeWorkerCtx({
+        onPrompt(rec) {
+          fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+        }
+      })
+      ctx.__stateDir = state
+      const config = {
+        ticketsEnabled: true,
+        writeEnabled: true,
+        ticketAutoPr: variant === 'with-pr',
+        ticketCleanup: true,
+        ticketRepos: ['alice/demo'],
+        localRoots: [root],
+        ticketTimeoutSec: 60
+      }
+      const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Cleanup ' + variant, dir: repo })
+      const fetchImpl = async (url, init = {}) => {
+        if ((init.method ?? 'GET') === 'POST' && String(url).endsWith('/pulls')) return json({ number: 77, state: 'open', html_url: 'https://github.com/alice/demo/pull/77' }, 201)
+        if (String(url).endsWith('/user')) return json({ login: 'alice' })
+        return json({})
+      }
+      const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+      assert.equal(done.state, 'done', done.error)
+      const branchExists = git(repo, ['branch', '--list', done.worktree.branch]) !== ''
+      if (variant === 'with-pr') {
+        assert.equal(done.cleanup.done, true)
+        assert.equal(done.cleanup.worktree, true)
+        assert.equal(done.cleanup.branch, true)
+        assert.equal(fs.existsSync(done.worktree.path), false, 'worktree directory removed')
+        assert.equal(branchExists, false, 'local ticket branch removed')
+        assert.equal(git(bare, ['for-each-ref', '--format=%(refname)', 'refs/heads']).includes('ticket/'), true, 'the pushed branch on origin survives')
+      } else {
+        assert.equal(done.cleanup.done, false)
+        assert.match(done.cleanup.reason, /unpushed/)
+        assert.equal(fs.existsSync(done.worktree.path), true, 'unpushed worktree is kept')
+        assert.equal(branchExists, true, 'unpushed local branch is kept')
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+      fs.rmSync(state, { recursive: true, force: true })
+      clearScanCache()
+    }
+  }
+})

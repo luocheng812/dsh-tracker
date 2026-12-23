@@ -72,26 +72,27 @@ That page is the plugin's complete configuration surface:
 - **Saving**: policy fields are written back to the profile through the official `configEditor.edit()` (never by hand-editing YAML) and the plugin reloads with the new policy. Saving only a token never triggers a config reload. Every save appends a `settings.update` audit entry with field names only.
 - You can still write the same values by hand in the profile's `cordis.patch.yml` (next section). `stateDir` is not editable from the page; use the `TRACKER_STATE_DIR` environment variable or the config block.
 
-| Field                                | Default                                        | Meaning                                               | Editable in Settings             |
-| ------------------------------------ | ---------------------------------------------- | ----------------------------------------------------- | -------------------------------- |
-| `writeEnabled`                       | `false`                                        | Allow write operations                                | yes                              |
-| `dryRun`                             | `false`                                        | Writes only return a plan                             | yes                              |
-| `allowRepos`                         | `[]`                                           | Writable repositories allowlist                       | yes                              |
-| `allowHosts`                         | `[]`                                           | Extra API host allowlist                              | yes                              |
-| `github.enabled` / `gitee.enabled`   | `true`                                         | Enable a platform                                     | yes                              |
-| `github.tokenRef` / `gitee.tokenRef` | `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN` | Credential reference names                            | yes                              |
-| `github.apiBase` / `gitee.apiBase`   | official API                                   | Custom API base                                       | yes                              |
-| `github.ghCommand`                   | auto-detected                                  | Executable for the `gh auth token` fallback           | yes                              |
-| `localRoots`                         | `[]`                                           | Local project scan roots (one absolute path per line) | yes                              |
-| `ticketsEnabled`                     | `false`                                        | Enable the M2 ticket engine                           | yes                              |
-| `ticketAutoRun`                      | `false`                                        | Start the worker as soon as a trigger queues a ticket | yes                              |
-| `ticketAutoPr`                       | `false`                                        | Push the ticket branch and open a draft PR            | yes                              |
-| `ticketLabels`                       | `[]`                                           | Label triggers                                        | yes                              |
-| `ticketMentions`                     | `[]`                                           | @mention triggers                                     | yes                              |
-| `ticketRepos`                        | `[]`                                           | Repos scanned for triggers                            | yes                              |
-| `ticketPreset`                       | `standard`                                     | Worker session preset                                 | yes                              |
-| `ticketTimeoutSec`                   | `1200`                                         | Worker timeout in seconds                             | yes                              |
-| `stateDir`                           | `%LOCALAPPDATA%\\dsh-tracker`                  | Audit / idempotency directory                         | no (yaml or `TRACKER_STATE_DIR`) |
+| Field                                | Default                                        | Meaning                                                                                        | Editable in Settings             |
+| ------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------- |
+| `writeEnabled`                       | `false`                                        | Allow write operations                                                                         | yes                              |
+| `dryRun`                             | `false`                                        | Writes only return a plan                                                                      | yes                              |
+| `allowRepos`                         | `[]`                                           | Writable repositories allowlist                                                                | yes                              |
+| `allowHosts`                         | `[]`                                           | Extra API host allowlist                                                                       | yes                              |
+| `github.enabled` / `gitee.enabled`   | `true`                                         | Enable a platform                                                                              | yes                              |
+| `github.tokenRef` / `gitee.tokenRef` | `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN` | Credential reference names                                                                     | yes                              |
+| `github.apiBase` / `gitee.apiBase`   | official API                                   | Custom API base                                                                                | yes                              |
+| `github.ghCommand`                   | auto-detected                                  | Executable for the `gh auth token` fallback                                                    | yes                              |
+| `localRoots`                         | `[]`                                           | Local project scan roots (one absolute path per line)                                          | yes                              |
+| `ticketsEnabled`                     | `false`                                        | Enable the M2 ticket engine                                                                    | yes                              |
+| `ticketAutoRun`                      | `false`                                        | Start the worker as soon as a trigger queues a ticket                                          | yes                              |
+| `ticketAutoPr`                       | `false`                                        | Push the ticket branch and open a draft PR (body includes `Closes #N`)                         | yes                              |
+| `ticketCleanup`                      | `false`                                        | After done, remove the worktree + local ticket branch (unpushed commits without a PR are kept) | yes                              |
+| `ticketLabels`                       | `[]`                                           | Label triggers                                                                                 | yes                              |
+| `ticketMentions`                     | `[]`                                           | @mention triggers                                                                              | yes                              |
+| `ticketRepos`                        | `[]`                                           | Repos scanned for triggers                                                                     | yes                              |
+| `ticketPreset`                       | `standard`                                     | Worker session preset                                                                          | yes                              |
+| `ticketTimeoutSec`                   | `1200`                                         | Worker timeout in seconds                                                                      | yes                              |
+| `stateDir`                           | `%LOCALAPPDATA%\\dsh-tracker`                  | Audit / idempotency directory                                                                  | no (yaml or `TRACKER_STATE_DIR`) |
 
 ## `tracker` agent tool (read + optional gated writes)
 
@@ -99,7 +100,7 @@ The plugin registers `tracker` in DSH's agent tool registry (when the compositio
 
 Read actions: `status`, `projects`, `issues`, `issue`, `pulls`, `pull`, `pull_checks`, `pull_review_comments`, `milestones`, `local`, `local_repo` (same parameters as before).
 
-Write actions (off unless `writeEnabled` **and** `agentWrites` are both true): `issue_create`, `issue_update`, `issue_comment`, `pull_create`, `pull_comment`, `pull_review_comment`, `pull_review`, `pull_merge`, `pull_close`, `milestone_create`, `milestone_update`, `milestone_delete`. Each one maps to the **same HTTP route the UI calls**, so validation, `writeEnabled`/`allowRepos`, `dryRun`, idempotency and audit are implemented once. Pass `dryRun: true` to see the plan without an upstream write, and `idempotencyKey` to make retries replay the first result instead of writing twice. Audit entries for agent writes carry `via: "agent"`, the session id and the `callId`. The tool never runs git commit/push.
+Write actions (off unless `writeEnabled` **and** `agentWrites` are both true): `issue_create`, `issue_update`, `issue_comment`, `pull_create`, `pull_comment`, `pull_review_comment`, `pull_review`, `pull_merge`, `pull_close`, `pull_ready`, `milestone_create`, `milestone_update`, `milestone_delete`. Each one maps to the **same HTTP route the UI calls**, so validation, `writeEnabled`/`allowRepos`, `dryRun`, idempotency and audit are implemented once. Pass `dryRun: true` to see the plan without an upstream write, and `idempotencyKey` to make retries replay the first result instead of writing twice. Audit entries for agent writes carry `via: "agent"`, the session id and the `callId`. The tool never runs git commit/push.
 
 Example: `tracker({ action: 'issue_comment', platform: 'github', project: 'owner/repo', number: '5', body: '…' })`. Errors come back as `错误 (code): message` instead of throwing. The tool uses the same accounts as the UI (credential store → env → GitHub `gh` fallback) and respects `allowHosts`.
 
@@ -205,6 +206,7 @@ Panel-backed Host routes live under the `/api/dsh-tracker` prefix on DSH's owner
 | POST   | `/pull/review`      | Review: on GitHub `verdict` is `approve` / `request_changes` / `comment` (optional `body`); on Gitee `verdict` must be `force`                                                                 | Yes    |
 | POST   | `/pull/merge`       | Merge: `expectedHeadSha` is required; `method` is `merge` / `squash` / `rebase`; `deleteBranch` boolean                                                                                        | Yes    |
 | POST   | `/pull/close`       | Close a PR; with `reopen: true`, reopen it                                                                                                                                                     | Yes    |
+| POST   | `/pull/ready`       | GitHub: mark a draft PR ready for review (GraphQL `markPullRequestReadyForReview`); Gitee returns unsupported                                                                                  | Yes    |
 
 Every platform write route (Issue / PR / milestone) first checks `writeEnabled === true`, then `allowRepos` (when non-empty the `project` must be listed); otherwise it returns `forbidden` (HTTP 403) without calling the upstream write API. Before merging, the adapter re-reads the PR and validates the head SHA: if it is missing or has moved, it returns `conflict` (HTTP 409) and does not attempt the merge. When Gitee does not report a head SHA, the merge is also abandoned (fail closed). GitHub also sends `sha` in the merge request for a server-side check; Gitee's merge API has no such parameter, so a narrow race window remains between the read-time comparison and the request. On `/pull/merge`, `closeRelatedIssue` is forwarded to Gitee only (`close_related_issue`); GitHub ignores it.
 

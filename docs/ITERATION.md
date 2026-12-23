@@ -42,14 +42,14 @@
 - 人工分支：`<type>/<issue 号>-<短 slug>`，例如 `fix/8-ticket-write-gate`、`docs/12-iteration-playbook`。
 - 工单引擎分支：`ticket/<ticketId>`（现状固定，不可配置）；在源 issue 评论里记 ticketId ↔ 分支/PR 映射。
 - 需要一个 issue 一个分支；并行处理多个 issue 或不想打断主工作区未提交改动时用 `git worktree add`。
-- 工单 worktree 在 `stateDir/worktrees/<ticketId>`；**引擎 done 后不自动清理**，合并后手工 `git worktree remove <path>`、`git branch -d <branch>`、`git worktree prune`。当前没有遗留的工单 worktree（2026-12-24 已清理 `tkt-my0dda21-cc713521`）。
-- 工单引擎直接从本地 `main` 建 worktree，**不 `git fetch`**；派单前先 `git fetch origin main`。
+- 工单 worktree 在 `stateDir/worktrees/<ticketId>`；`ticketCleanup: true` 时引擎在 done 后删除 worktree 与本地 `ticket/<id>` 分支（仅当有 PR/push 或 0 提交；无 PR 的未推送提交保留）；默认 false，手工 `git worktree remove <path>`、`git branch -d <branch>`、`git worktree prune`。
+- 工单引擎建 worktree 前会 `git fetch origin <base>` 并用 `origin/<base>` 作基线（fetch 失败回落本地 base 并记 warning）；`worktree.baseSource` / `baseFetched` 可见来源。
 
 ## 5. PR 要求
 
 - 一个 PR 一个目的，尽量 ≤ 400 行 diff；不顺手重构无关代码；`src/` 改动后要重建 `client.js` 并一起提交（`pnpm run build`）。
 - 正文：问题 / 改动 / 验证（命令与结果）/ 风险与回滚 / 影响文档；必须包含 `Closes #N` 才会在合并后自动关 issue。
-- 当前 **ticket autoPr 是 draft，且正文不含 `Closes #N`**（见 issue #10）；在补齐前，人工开 PR，或合前在 GitHub UI 补正文。
+- ticket autoPr 现在是 **draft PR**，正文在 GitHub 上自动含 `Closes #N`（#10）；转 ready 用 `pull_ready` 或界面「标记为可评审」（Gitee 不支持），或人工点 Ready for review。
 - 超过 1 个提交或需要说明决策时用 merge，否则 **squash**；不用 rebase merge（改写 SHA）。
 - 禁止 force-push `main`；禁止直接推 `main`。
 
@@ -59,7 +59,7 @@ CI（`.github/workflows/ci.yml`）：`ubuntu-latest` × `windows-latest`、Node 
 
 合并前逐项确认：
 
-1. PR 非 draft（ticket 产物需人工在 GitHub 点 **Ready for review**——插件目前没有该动作，见 issue #10）。
+1. PR 非 draft（ticket 产物用 `pull_ready` / 界面「标记为可评审」转 ready；Gitee 仍人工点 Ready。已解决 #10）。
 2. `pull_checks` 的 state 为 `success`；`none` 视为未满足（没跑过不等于通过）。
 3. `pull_review_comments` 没有未解决评论；**工具目前没有 `pull_reviews`**，已提交评审需在 GitHub UI 看（见 issue #11）。
 4. 单账号无法 approve 自己的 PR：没有第二评审人时由人看 diff + 评论留痕 + 人工合并，不强行建立 approve 流程。
@@ -99,7 +99,7 @@ GitHub 侧目前 **`main` 没有分支保护**（2026-12-24 查 `/branches/main/
 - #7 P0：mention 触发自动 worker 的信任边界
 - #8 P1：工单写入口统一写门 + `dryRun` 不 push + `dir` 限域
 - #9 P1：运行中工单详情自动刷新
-- #10 P1：autoPr `Closes #N`、draft 转 ready、worktree/分支清理、基线 fetch
+- ~~#10 P1：autoPr `Closes #N`、draft 转 ready、worktree/分支清理、基线 fetch~~（已实现，见 CHANGELOG `[Unreleased]`；真实 PR 的完整流程待真机复跑）
 - #11 P1：读能力缺口（`pull_reviews` / `mergeable` / required checks）
 - #4 真实环境 `ticketAutoPr` push + draft PR 验证
 
@@ -137,7 +137,21 @@ GitHub 侧目前 **`main` 没有分支保护**（2026-12-24 查 `/branches/main/
 9. 关 issue、评论留痕、清理 worktree/分支、`CHANGELOG` `[Unreleased]` 更新；`pnpm run check`。
 10. 下轮从 1 开始；不自动 bump 版本。
 
-## 11. 关联
+## 11. 真机 PR 全流程（可复现，2026-12-24 已实跑 #8/#7/#9）
+
+本轮三个真机 PR（[#14](https://github.com/luocheng812/dsh-tracker/pull/14)、[#15](https://github.com/luocheng812/dsh-tracker/pull/15)、[#16](https://github.com/luocheng812/dsh-tracker/pull/16)）都按下面步骤走完：
+
+1. `git fetch origin main`（本机需代理时：`git -c http.proxy=http://127.0.0.1:7890 fetch origin --prune`），`git switch -c fix/<issue>-<slug> origin/main`。
+2. 改代码 + 测试：`pnpm run build`（改了 `src/` 才需要）→ `pnpm run check` 全绿（当前 **203 tests**）；`CHANGELOG.md` 只加 `[Unreleased]`，不动版本号。
+3. 提交并 `git push -u origin fix/<issue>-<slug>`（同样可带 `-c http.proxy=…`，输出 `new branch` 即成功）。
+4. `tracker` 工具 `pull_create`（platform github / project luocheng812/dsh-tracker / title / head / base main / body），正文包含改动、验证结果与 `Closes #N`。
+5. 等 CI：`pull_checks` 轮询到 `state: success` 且 4 个矩阵（ubuntu 22/24、windows 22/24）全 success（约 1–2 分钟）；`pending`/`none` 不算通过。
+6. `tracker` 工具 `pull_merge`：`expectedHeadSha` 用第 5 步 `pull_checks` 输出的 head SHA，`method: "squash"`，`deleteBranch: true`。返回 `merged: true` + `branchDeleted: true`；GitHub 侧 PR 关闭/分支删除，issue 由 `Closes #N` 自动关闭（`tracker issue` 状态应为 `closed (completed)`）。
+7. 本地收尾：`git switch main` → 带代理 `git fetch origin --prune` → `git merge --ff-only origin/main` → `git branch -D fix/<issue>-<slug>` → `git status --short` 为空。
+
+工单 autoPr 的等价流程：`ticketCreate(autoPr:true)` → worker → 引擎 push `ticket/<id>` 并开 draft PR（正文自动含 `Closes #N`）→ `pull_ready`（GitHub GraphQL）转 ready → `pull_checks` → `pull_merge`。**工单 autoPr 的真机 push/draft PR 仍未实跑**（本轮三次 PR 均由人/agent 用 `pull_create` 开的）；单测用假 controller + 本地 bare remote 覆盖。
+
+## 12. 关联
 
 - [README](../README.md) · [ARCHITECTURE](./ARCHITECTURE.md)
 - 评审来源：架构 / 产品 / 研发流程 三位子代理的只读报告（2026-12-24）；相关 issues 见 milestone [2027-01 · 项目追踪体验与可靠性](https://github.com/luocheng812/dsh-tracker/milestone/1)。

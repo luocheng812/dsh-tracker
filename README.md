@@ -85,28 +85,29 @@
 
 ### 设置页读写的字段一览
 
-| 字段                                 | 默认                                           | 含义                                   | 设置页可改                           |
-| ------------------------------------ | ---------------------------------------------- | -------------------------------------- | ------------------------------------ |
-| `writeEnabled`                       | `false`                                        | 是否允许写操作                         | ✅                                   |
-| `dryRun`                             | `false`                                        | 写操作只返回计划、不写入               | ✅                                   |
-| `allowRepos`                         | `[]`                                           | 可写仓库白名单（`owner/repo`）         | ✅                                   |
-| `allowHosts`                         | `[]`                                           | 额外允许的 apiBase 主机名              | ✅                                   |
-| `github.enabled` / `gitee.enabled`   | `true`                                         | 是否启用某平台                         | ✅                                   |
-| `github.tokenRef` / `gitee.tokenRef` | `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN` | DSH 凭据库引用名                       | ✅                                   |
-| `github.apiBase` / `gitee.apiBase`   | 官方 API                                       | 自定义 API 基地址                      | ✅                                   |
-| `github.ghCommand`                   | 自动探测                                       | `gh auth token` 回退用可执行文件       | ✅                                   |
-| `localRoots`                         | `[]`                                           | 本地项目扫描根目录（每行一个绝对路径） | ✅                                   |
-| `ticketsEnabled`                     | `false`                                        | 启用 M2 工单引擎                       | ✅                                   |
-| `ticketAutoRun`                      | `false`                                        | 触发扫描入队后立刻运行 worker          | ✅                                   |
-| `ticketAutoPr`                       | `false`                                        | worker 提交后 push + draft PR          | ✅                                   |
-| `ticketLabels`                       | `[]`                                           | 标签触发                               | ✅                                   |
-| `ticketMentions`                     | `[]`                                           | @提及触发                              | ✅                                   |
-| `ticketRepos`                        | `[]`                                           | 扫描的 `owner/repo`                    | ✅                                   |
-| `ticketPreset`                       | `standard`                                     | worker 会话 preset                     | ✅                                   |
-| `ticketTimeoutSec`                   | `1200`                                         | worker 超时秒数                        | ✅                                   |
-| `stateDir`                           | `%LOCALAPPDATA%\\dsh-tracker`                  | 审计/幂等缓存目录                      | ❌（用 `TRACKER_STATE_DIR` 或 yaml） |
-| `TRACKER_STATE_DIR`                  | 未设置                                         | 环境变量覆盖 `stateDir`                | ❌                                   |
-| `GITHUB_TOKEN` / `GITEE_TOKEN`       | 未设置                                         | 凭据库之后的环境变量回退               | ❌（环境变量）                       |
+| 字段                                 | 默认                                           | 含义                                                                   | 设置页可改                           |
+| ------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------ |
+| `writeEnabled`                       | `false`                                        | 是否允许写操作                                                         | ✅                                   |
+| `dryRun`                             | `false`                                        | 写操作只返回计划、不写入                                               | ✅                                   |
+| `allowRepos`                         | `[]`                                           | 可写仓库白名单（`owner/repo`）                                         | ✅                                   |
+| `allowHosts`                         | `[]`                                           | 额外允许的 apiBase 主机名                                              | ✅                                   |
+| `github.enabled` / `gitee.enabled`   | `true`                                         | 是否启用某平台                                                         | ✅                                   |
+| `github.tokenRef` / `gitee.tokenRef` | `TRACKER_GITHUB_TOKEN` / `TRACKER_GITEE_TOKEN` | DSH 凭据库引用名                                                       | ✅                                   |
+| `github.apiBase` / `gitee.apiBase`   | 官方 API                                       | 自定义 API 基地址                                                      | ✅                                   |
+| `github.ghCommand`                   | 自动探测                                       | `gh auth token` 回退用可执行文件                                       | ✅                                   |
+| `localRoots`                         | `[]`                                           | 本地项目扫描根目录（每行一个绝对路径）                                 | ✅                                   |
+| `ticketsEnabled`                     | `false`                                        | 启用 M2 工单引擎                                                       | ✅                                   |
+| `ticketAutoRun`                      | `false`                                        | 触发扫描入队后立刻运行 worker                                          | ✅                                   |
+| `ticketAutoPr`                       | `false`                                        | worker 提交后 push + draft PR（正文含 `Closes #N`）                    | ✅                                   |
+| `ticketCleanup`                      | `false`                                        | done 后清理 worktree + 本地 ticket 分支（无 PR/push 的未推送提交不删） | ✅                                   |
+| `ticketLabels`                       | `[]`                                           | 标签触发                                                               | ✅                                   |
+| `ticketMentions`                     | `[]`                                           | @提及触发                                                              | ✅                                   |
+| `ticketRepos`                        | `[]`                                           | 扫描的 `owner/repo`                                                    | ✅                                   |
+| `ticketPreset`                       | `standard`                                     | worker 会话 preset                                                     | ✅                                   |
+| `ticketTimeoutSec`                   | `1200`                                         | worker 超时秒数                                                        | ✅                                   |
+| `stateDir`                           | `%LOCALAPPDATA%\\dsh-tracker`                  | 审计/幂等缓存目录                                                      | ❌（用 `TRACKER_STATE_DIR` 或 yaml） |
+| `TRACKER_STATE_DIR`                  | 未设置                                         | 环境变量覆盖 `stateDir`                                                | ❌                                   |
+| `GITHUB_TOKEN` / `GITEE_TOKEN`       | 未设置                                         | 凭据库之后的环境变量回退                                               | ❌（环境变量）                       |
 
 > 令牌不接受明文写进配置文件：旧的 `github.token` / `gitee.token` 字段会被忽略。设置页只能把令牌存入 DSH 凭据库，或从同一存储里清除。
 
@@ -143,6 +144,7 @@
 | `pull_review`         | `platform`, `project`, `number`, `verdict`        | 提交评审：GitHub `approve` / `request_changes` / `comment`；Gitee `force`                                |
 | `pull_merge`          | 上述 + `expectedHeadSha`                          | 合并 PR（可选 `method`=`merge`/`squash`/`rebase`、`deleteBranch`、`closeRelatedIssue`）；head 变了会拒绝 |
 | `pull_close`          | `platform`, `project`, `number`                   | 关闭 PR；`reopen: true` 则重新打开                                                                       |
+| `pull_ready`          | `platform`, `project`, `number`                   | GitHub：把 draft PR 标记为可评审（GraphQL `markPullRequestReadyForReview`）；Gitee 不支持                |
 | `milestone_create`    | `platform`, `project`, `title`                    | 新建 Milestone（`dueOn`、`description`、`state`；Gitee 必须有 `dueOn`）                                  |
 | `milestone_update`    | 上述 + `number`                                   | 修改 Milestone（`title`、`description`、`dueOn`、`state`）                                               |
 | `milestone_delete`    | 上述 + `number`                                   | 删除 Milestone                                                                                           |
@@ -282,6 +284,7 @@
 | POST | `/pull/review`      | 评审：GitHub `verdict` 为 `approve` / `request_changes` / `comment`（可带 `body`）；Gitee `verdict` 只能为 `force`                                 | 是     |
 | POST | `/pull/merge`       | 合并：必须带 `expectedHeadSha`；`method` 为 `merge` / `squash` / `rebase`；`deleteBranch` 布尔                                                     | 是     |
 | POST | `/pull/close`       | 关闭 PR；带 `reopen: true` 则重新打开                                                                                                              | 是     |
+| POST | `/pull/ready`       | GitHub：把 draft PR 标记为可评审（GraphQL `markPullRequestReadyForReview`）；Gitee 返回 unsupported                                                | 是     |
 | GET  | `/tickets`          | 工单队列（`state`、`limit`）；返回 `enabled` / `policy`                                                                                            | 否     |
 | GET  | `/ticket`           | 单张工单（`id`）                                                                                                                                   | 否     |
 | POST | `/ticket/create`    | 新建工单（`platform`、`project`、`title`、`body?`、`number?`、`dir?`、`run?`）                                                                     | 是     |
