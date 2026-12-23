@@ -476,6 +476,57 @@ test('project list offers Load more when the Host reports a next page and append
   }
 })
 
+test('a stale local snapshot response does not overwrite a newer refresh result', async () => {
+  const ui = await mountClient()
+  let calls = 0
+  let releaseFirst
+  const stale = {
+    ...LOCAL_SNAP,
+    at: '2026-12-23T00:00:00Z',
+    counts: { ...LOCAL_SNAP.counts, total: 1 },
+    repos: [{ ...LOCAL_SNAP.repos[0], name: 'stale-one', dir: 'D:/Projects/stale-one' }]
+  }
+  const fresh = { ...LOCAL_SNAP, at: '2026-12-23T00:01:00Z', repos: [{ ...LOCAL_SNAP.repos[0], name: 'fresh-one', dir: 'D:/Projects/fresh-one' }] }
+  try {
+    ui.setHandler(async (url, init) => {
+      const u = new URL(url, 'http://localhost/')
+      const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+      if (name === 'local') {
+        calls++
+        if (calls === 1) {
+          await new Promise((resolve) => {
+            releaseFirst = resolve
+          })
+          return jsonResponse({ ok: true, value: stale })
+        }
+        return jsonResponse({ ok: true, value: fresh })
+      }
+      if (name === 'local/repo') {
+        const dir = u.searchParams.get('dir')
+        return jsonResponse({ ok: true, value: { ...LOCAL_DETAIL, dir, name: dir.slice(dir.lastIndexOf('/') + 1) } })
+      }
+      const result = baseRoutes(false)[name]
+      if (result === undefined) return jsonResponse({ ok: false, error: { code: 'not_found', message: 'no handler ' + name } }, 404)
+      return jsonResponse({ ok: true, value: result })
+    })
+    await ui.flush()
+    // First load: start it and let it hang on the upstream snapshot response.
+    await ui.clickButton('刷新')
+    await ui.flush()
+    assert.equal(calls, 1, 'first local snapshot request is in flight')
+    // Refresh stays enabled in local mode while the first request is still pending.
+    await ui.clickButton('刷新')
+    await ui.flush()
+    assert.equal(calls, 2, 'refresh must issue a second local snapshot request')
+    releaseFirst()
+    await ui.flush()
+    assert.match(ui.text(), /fresh-one/)
+    assert.equal(/stale-one/.test(ui.text()), false, 'the stale first response must not replace the newer snapshot')
+  } finally {
+    await ui.unmount()
+  }
+})
+
 test('UI shows dry-run chip when writeEnabled + dryRun policy is on', async () => {
   const base = baseRoutes(true)
   base.status = { ...status(true), policy: { writeEnabled: true, allowRepos: [], dryRun: true } }

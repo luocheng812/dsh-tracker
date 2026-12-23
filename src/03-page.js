@@ -829,11 +829,14 @@
     var pendingRemoteHook = React.useState('')
     var pendingRemote = pendingRemoteHook[0]
     var setPendingRemote = pendingRemoteHook[1]
+    var loadSeq = React.useRef(0)
     var load = React.useCallback(function () {
+      var seq = ++loadSeq.current
       setBusy(true)
       setError(null)
       setRemoteLoaded(true)
       Promise.all([api('status'), api('projects')]).then(function (results) {
+        if (seq !== loadSeq.current) return
         setStatus(results[0])
         setProjects(results[1].items)
         setProjectPage(1)
@@ -848,7 +851,7 @@
         })
         setPendingRemote('')
         setBusy(false)
-      }).catch(function (err) { setError(err); setBusy(false) })
+      }).catch(function (err) { if (seq !== loadSeq.current) return; setError(err); setBusy(false) })
     }, [pendingRemote])
     // Local-first: GitHub/Gitee are only contacted after the user opens the remote tab.
     React.useEffect(function () {
@@ -857,14 +860,16 @@
 
     function loadMore() {
       if (busy) return
+      var seq = ++loadSeq.current
       var next = projectPage + 1
       setBusy(true)
       api('projects?page=' + next).then(function (result) {
+        if (seq !== loadSeq.current) return
         setProjects(function (prev) { return (prev || []).concat(result.items || []) })
         setProjectPage(next)
         setProjectMore(!!(result.page && result.page.nextPage))
         setBusy(false)
-      }).catch(function (err) { setError(err); setBusy(false) })
+      }).catch(function (err) { if (seq !== loadSeq.current) return; setError(err); setBusy(false) })
     }
 
     var filtered = (projects || []).filter(function (p) {

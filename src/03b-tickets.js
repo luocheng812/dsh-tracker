@@ -40,11 +40,14 @@
     var notice = noticeHook[0]
     var setNotice = noticeHook[1]
     var timerRef = React.useRef(null)
+    var listSeq = React.useRef(0)
+    var detailSeq = React.useRef(0)
 
     var load = React.useCallback(function () {
+      var seq = ++listSeq.current
       api('tickets' + (stateFilter ? '?state=' + encodeURIComponent(stateFilter) : ''))
-        .then(function (value) { setList(value); setError(null) })
-        .catch(function (err) { setError(err) })
+        .then(function (value) { if (seq !== listSeq.current) return; setList(value); setError(null) })
+        .catch(function (err) { if (seq !== listSeq.current) return; setError(err) })
     }, [stateFilter])
 
     React.useEffect(function () { load() }, [load, tick])
@@ -58,9 +61,10 @@
 
     React.useEffect(function () {
       if (!selected) { setDetail(null); return }
+      var seq = ++detailSeq.current
       api('ticket?id=' + encodeURIComponent(selected))
-        .then(function (value) { setDetail(value) })
-        .catch(function (err) { setError(err) })
+        .then(function (value) { if (seq !== detailSeq.current) return; setDetail(value) })
+        .catch(function (err) { if (seq !== detailSeq.current) return; setError(err) })
     }, [selected, tick, list && list.total])
 
     function after() {

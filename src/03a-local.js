@@ -45,16 +45,22 @@
     var detailError = detailErrorHook[0]
     var setDetailError = detailErrorHook[1]
     var reqRef = React.useRef(0)
+    var loadRef = React.useRef(0)
 
     var load = React.useCallback(function (force) {
+      var seq = ++loadRef.current
       setLoading(true)
       setError(null)
       api('local' + (force ? '?refresh=1' : ''))
         .then(function (value) {
+          if (seq !== loadRef.current) return
           setSnap(value)
           setLoading(false)
         })
-        .catch(function (err) { setError(err); setLoading(false) })
+        .catch(function (err) {
+          if (seq !== loadRef.current) return
+          setError(err); setLoading(false)
+        })
     }, [])
 
     React.useEffect(function () { load(tick > 0) }, [tick, load])

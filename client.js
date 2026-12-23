@@ -2065,11 +2065,14 @@
     var pendingRemoteHook = React.useState('')
     var pendingRemote = pendingRemoteHook[0]
     var setPendingRemote = pendingRemoteHook[1]
+    var loadSeq = React.useRef(0)
     var load = React.useCallback(function () {
+      var seq = ++loadSeq.current
       setBusy(true)
       setError(null)
       setRemoteLoaded(true)
       Promise.all([api('status'), api('projects')]).then(function (results) {
+        if (seq !== loadSeq.current) return
         setStatus(results[0])
         setProjects(results[1].items)
         setProjectPage(1)
@@ -2084,7 +2087,7 @@
         })
         setPendingRemote('')
         setBusy(false)
-      }).catch(function (err) { setError(err); setBusy(false) })
+      }).catch(function (err) { if (seq !== loadSeq.current) return; setError(err); setBusy(false) })
     }, [pendingRemote])
     // Local-first: GitHub/Gitee are only contacted after the user opens the remote tab.
     React.useEffect(function () {
@@ -2093,14 +2096,16 @@
 
     function loadMore() {
       if (busy) return
+      var seq = ++loadSeq.current
       var next = projectPage + 1
       setBusy(true)
       api('projects?page=' + next).then(function (result) {
+        if (seq !== loadSeq.current) return
         setProjects(function (prev) { return (prev || []).concat(result.items || []) })
         setProjectPage(next)
         setProjectMore(!!(result.page && result.page.nextPage))
         setBusy(false)
-      }).catch(function (err) { setError(err); setBusy(false) })
+      }).catch(function (err) { if (seq !== loadSeq.current) return; setError(err); setBusy(false) })
     }
 
     var filtered = (projects || []).filter(function (p) {
@@ -2251,16 +2256,22 @@
     var detailError = detailErrorHook[0]
     var setDetailError = detailErrorHook[1]
     var reqRef = React.useRef(0)
+    var loadRef = React.useRef(0)
 
     var load = React.useCallback(function (force) {
+      var seq = ++loadRef.current
       setLoading(true)
       setError(null)
       api('local' + (force ? '?refresh=1' : ''))
         .then(function (value) {
+          if (seq !== loadRef.current) return
           setSnap(value)
           setLoading(false)
         })
-        .catch(function (err) { setError(err); setLoading(false) })
+        .catch(function (err) {
+          if (seq !== loadRef.current) return
+          setError(err); setLoading(false)
+        })
     }, [])
 
     React.useEffect(function () { load(tick > 0) }, [tick, load])
@@ -2462,11 +2473,14 @@
     var notice = noticeHook[0]
     var setNotice = noticeHook[1]
     var timerRef = React.useRef(null)
+    var listSeq = React.useRef(0)
+    var detailSeq = React.useRef(0)
 
     var load = React.useCallback(function () {
+      var seq = ++listSeq.current
       api('tickets' + (stateFilter ? '?state=' + encodeURIComponent(stateFilter) : ''))
-        .then(function (value) { setList(value); setError(null) })
-        .catch(function (err) { setError(err) })
+        .then(function (value) { if (seq !== listSeq.current) return; setList(value); setError(null) })
+        .catch(function (err) { if (seq !== listSeq.current) return; setError(err) })
     }, [stateFilter])
 
     React.useEffect(function () { load() }, [load, tick])
@@ -2480,9 +2494,10 @@
 
     React.useEffect(function () {
       if (!selected) { setDetail(null); return }
+      var seq = ++detailSeq.current
       api('ticket?id=' + encodeURIComponent(selected))
-        .then(function (value) { setDetail(value) })
-        .catch(function (err) { setError(err) })
+        .then(function (value) { if (seq !== detailSeq.current) return; setDetail(value) })
+        .catch(function (err) { if (seq !== detailSeq.current) return; setError(err) })
     }, [selected, tick, list && list.total])
 
     function after() {
