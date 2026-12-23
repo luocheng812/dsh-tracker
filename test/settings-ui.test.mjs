@@ -58,7 +58,11 @@ test('client registers settings.section + settings.section.icon alongside the hu
     assert.ok(ui.registrations.main)
     assert.ok(ui.registrations['settings.section'])
     assert.ok(ui.registrations['settings.section.icon'])
-    assert.ok(ui.fetchCalls.some((c) => c.url.includes('api/dsh-project-hub/status')))
+    // The plugin manager claims a settings.section for its bundle row only when the
+    // entry declares the registering package as its module (shows a Configure control).
+    assert.equal(ui.registrationOptions['settings.section'].module, 'dsh-project-hub')
+    assert.equal(ui.registrationOptions['settings.section.icon'].module, 'dsh-project-hub')
+    assert.ok(ui.fetchCalls.some((c) => c.url.includes('api/dsh-project-hub/local')))
   } finally {
     await ui.unmount()
   }

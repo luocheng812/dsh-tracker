@@ -26,7 +26,7 @@
 
 在 DeepSeek Harness（DSH）里**先看本地 git 状态，再下钻 GitHub / Gitee 的 Issue、Milestone 与 Pull Request**：一屏回答「哪些项目有没提交/没推送的东西，哪个最后改过」，不用先看别人的 issue 面板。
 
-当前版本 **0.3.1**。安装后从 DSH 侧栏点击「项目看板」（英文界面为 Project board）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub/Gitee 的 issue/milestone/PR。
+当前版本 **0.3.2**。安装后从 DSH 侧栏点击「项目看板」（英文界面为 Project board）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub/Gitee 的 issue/milestone/PR。
 
 > 写操作默认关闭。默认只读；要写入，必须在 profile 的 `cordis.patch.yml` 里显式设置 `writeEnabled: true`，并遵守 `allowRepos`。只读模式下界面隐藏所有写控件，Host 端写路由也一律返回 `forbidden`。
 
@@ -61,7 +61,12 @@
 
 ## 设置页面（DSH 官方设置内）
 
-DSH 设置（Ctrl+, 或侧栏设置入口）的左侧导航里新增一项 **「项目看板」**（英文界面 Project board）。这个页面就是给本插件用的配置入口：
+配置入口有两个，打开的是同一页：
+
+1. **插件 →（已安装插件）dsh-project-hub → 「配置 dsh-project-hub」** —— 官方插件页上的配置按钮；
+2. **DSH 设置（Ctrl+, 或侧栏底部「设置」）→ 左侧导航「项目看板」**。
+
+这个页面就是这个插件全部可改的配置：
 
 - **账号令牌**：GitHub / Gitee 各一个密码输入框，粘贴后点「保存令牌」写入 **DSH 凭据库**（默认引用名 `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`）。页面只显示「已配置 / 未配置」、来源（DSH 凭据库 / 环境变量）和凭据库给出的掩码预览（如 `ghp_…abcd`），**永不回显完整令牌**；保存后输入框清空。可以「清除令牌」（清除后环境变量回退可能仍然生效）。
 - **可写策略**：

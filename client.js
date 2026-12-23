@@ -1858,10 +1858,10 @@
         }))
         // One page in the official DSH Settings shell: tokens and governance policy.
         disposers.push(ctx.slots.inject('settings.section', function () {
-          return ctx.slots.register({ name: 'settings.section', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS }, HubSettingsSection)
+          return ctx.slots.register({ name: 'settings.section', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, HubSettingsSection)
         }))
         disposers.push(ctx.slots.inject('settings.section.icon', function () {
-          return ctx.slots.register({ name: 'settings.section.icon', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS }, EntryIcon)
+          return ctx.slots.register({ name: 'settings.section.icon', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, EntryIcon)
         }))
         ctx.effect(function () {
           return function () {

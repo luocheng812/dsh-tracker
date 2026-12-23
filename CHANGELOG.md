@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 (2026-12-23)
+
+### Fixed — the plugin's settings page is now reachable from 插件 → dsh-project-hub
+
+- The `settings.section` registration did not declare `module: 'dsh-project-hub'`. The official plugin manager only offers a **配置 {name}** control when a settings section's `module` equals the row's module name, so the settings page existed in DSH 设置 →「项目看板」 but the plugin's own row in 插件 showed no Configure button.
+- Added `module: PACKAGE` to the `settings.section` and `settings.section.icon` registrations. The plugin row now gets a **配置 dsh-project-hub** page (renders the same settings section), in addition to the DSH Settings nav entry.
+- Test: assert the settings section/icon registrations declare module `dsh-project-hub`; client harness exposes registration options. 124 tests pass.
 ## 0.3.1 (2026-12-23)
 
 ### Changed — local git first (「我的项目」)

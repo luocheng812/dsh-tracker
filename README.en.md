@@ -2,7 +2,7 @@
 
 Browse and manage issues, milestones and pull requests for **GitHub and Gitee** repositories from one DeepSeek Harness (DSH) panel.
 
-Current version: **0.3.1**. After installation, open it from the DSH sidebar entry **Project board** (Chinese UI: 「项目看板」). The default page is **My projects** (local git repositories); the **Remote issues / PRs** tab is the GitHub/Gitee issue milestone PR layer.
+Current version: **0.3.2**. After installation, open it from the DSH sidebar entry **Project board** (Chinese UI: 「项目看板」). The default page is **My projects** (local git repositories); the **Remote issues / PRs** tab is the GitHub/Gitee issue milestone PR layer.
 
 > Writes are off by default. The plugin is read-only until you explicitly set `writeEnabled: true` in the profile's `cordis.patch.yml` (subject to `allowRepos`). In read-only mode the panel hides every write control and the Host's write routes answer `forbidden`.
 
@@ -54,7 +54,12 @@ The plugin's bundled `cordis.patch.yml` only contains an insert row (`id: dsh-pr
 
 ## Settings page (inside DSH Settings)
 
-DSH Settings (Ctrl+, or the sidebar settings entry) now lists **Project board** in its left navigation. This is the configuration surface for the plugin:
+There are two entry points to the same configuration page:
+
+1. **Plugins → (Installed) dsh-project-hub → "Configure dsh-project-hub"** — the Configure control on the plugin's official page;
+2. **DSH Settings (Ctrl+, or the "Settings" control at the bottom of the sidebar) → "Project board"** in the left navigation.
+
+That page is the plugin's complete configuration surface:
 
 - **Account tokens**: one password field each for GitHub and Gitee. Saving stores the value in the **DSH credential store** (default refs `PROJECT_HUB_GITHUB_TOKEN` / `PROJECT_HUB_GITEE_TOKEN`). The page only shows configured / not configured, the source (DSH credential store / environment) and the provider's masked preview (`ghp_…abcd`); the full token is never echoed and the field is cleared after saving. **Clear token** removes the stored value (an environment fallback may then apply again).
 - **Write policy**: `writeEnabled` (off by default), `dryRun`, `allowRepos` (one `owner/repo` per line, empty = unlimited) and `allowHosts` (one hostname per line).

@@ -48,6 +48,7 @@ export async function mountClient({ lang = 'zh' } = {}) {
   const definition = window.__dshHubModule
   if (!definition) throw new Error('client module did not register')
   const registrations = {}
+  const registrationOptions = {}
   const ctx = {
     slots: {
       inject(name, fn) {
@@ -56,6 +57,7 @@ export async function mountClient({ lang = 'zh' } = {}) {
       },
       register(desc, component) {
         registrations[desc.name] = component
+        registrationOptions[desc.name] = desc
         return () => {}
       }
     },
@@ -88,6 +90,7 @@ export async function mountClient({ lang = 'zh' } = {}) {
     container,
     root,
     registrations,
+    registrationOptions,
     fetchCalls,
     async render(Component, props = {}) {
       await React.act(async () => {
