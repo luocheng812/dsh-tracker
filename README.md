@@ -330,7 +330,7 @@ pnpm run verify       # scripts/verify-package.mjs：必需文件/包元数据�
 
 `src/*.js` 是拼接前的浏览器脚本片段（例如 `03-page.js` 是函数体片段，不能单独当模块解析），按文件名排序拼成 `client.js`；它们不单独参与 lint/prettier。`client.js` 是**生成物**并纳入版本管理：改动请改 `src/` 再 `pnpm run build`，不要手改 `client.js`；`client.js` 会经过 `pnpm run lint` 检查，但被 prettier 忽略（生成物不格式化）。`pnpm run check` 已包含 `build:check`，能发现 `src/` 与 `client.js` 不同步。
 
-架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；issue → milestone → 分支/worktree → PR → 评审/CI → 合并删分支的协作流程见 [docs/ITERATION.md](docs/ITERATION.md)。
 
 ---
 
