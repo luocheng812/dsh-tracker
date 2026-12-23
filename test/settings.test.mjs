@@ -90,6 +90,8 @@ test('POST settings validates config and saves policy through configEditor.edit'
     }
   }
   const route = setup({ config: { writeEnabled: false }, editor })
+  // Use a root that is absolute on the platform running this test (CI runs Linux and Windows).
+  const localRoot = process.platform === 'win32' ? 'C:/tmp/one' : '/tmp/one'
   const res = await route.fetch(
     new Request(BASE, {
       method: 'POST',
@@ -99,7 +101,7 @@ test('POST settings validates config and saves policy through configEditor.edit'
         dryRun: true,
         allowRepos: ['alice/demo', 'alice/demo', ' '],
         allowHosts: ['API.Example.com'],
-        localRoots: ['C:/tmp/one', 'C:/tmp/one'],
+        localRoots: [localRoot, localRoot],
         gitee: { enabled: false, apiBase: 'https://gitee.example/api/v5' }
       })
     })
@@ -112,7 +114,7 @@ test('POST settings validates config and saves policy through configEditor.edit'
   assert.equal(edits[0].next.dryRun, true)
   assert.deepEqual(edits[0].next.allowRepos, ['alice/demo'])
   assert.deepEqual(edits[0].next.allowHosts, ['api.example.com'])
-  assert.deepEqual(edits[0].next.localRoots, ['C:\\tmp\\one'])
+  assert.deepEqual(edits[0].next.localRoots, [path.resolve(localRoot)])
   assert.equal(edits[0].next.preserved, 'yes')
   assert.equal(edits[0].next.gitee.enabled, false)
   assert.equal(edits[0].next.gitee.apiBase, 'https://gitee.example/api/v5')
