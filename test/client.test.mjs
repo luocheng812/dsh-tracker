@@ -8,7 +8,7 @@ const CAPS = {
   github: {
     issues: ['list', 'detail', 'create', 'update', 'comment', 'comments'],
     milestones: ['list', 'create', 'update', 'delete'],
-    pulls: ['list', 'detail', 'diff', 'create', 'comment', 'comments', 'review', 'merge', 'close', 'reopen'],
+    pulls: ['list', 'detail', 'diff', 'create', 'comment', 'comments', 'review', 'merge', 'close', 'reopen', 'checks', 'reviewComments', 'reviewComment', 'reviews'],
     reviewVerdicts: ['approve', 'request_changes', 'comment']
   }
 }
@@ -74,6 +74,12 @@ function baseRoutes(writeEnabled = false) {
     pull: pull(),
     'pull/diff': { baseSha: 'basesha1', headSha: 'headsha1', patch: 'diff --git a/x b/x\n+hello' },
     'pull/comments': { items: [{ id: 'p1', body: 'PR conversation', author: { login: 'carol' }, createdAt: now, webUrl: '', path: null }], page: { nextPage: null, total: null } },
+    'pull/checks': { sha: 'headsha1', state: 'success', checks: [{ id: 'c1', name: 'ci / build', status: 'completed', conclusion: 'success', url: 'https://ci.example/1' }] },
+    'pull/reviews': { items: [{ id: 'r1', state: 'APPROVED', body: 'LGTM', author: { login: 'carol' }, submittedAt: now }], page: { nextPage: null, total: null } },
+    'pull/review-comments': {
+      items: [{ id: 'rc1', body: 'nit on line 9', path: 'src/a.js', line: 9, author: { login: 'carol' }, createdAt: now, resolved: false }],
+      page: { nextPage: null, total: null }
+    },
     'pull/comment': { id: 'p2', htmlUrl: '', createdAt: now },
     'pull/review': { id: 'r1', state: 'APPROVED' },
     'pull/merge': { merged: true, sha: 'mergesha', message: 'merged' },
@@ -660,6 +666,54 @@ test('a failed remote load replaces the loading placeholder with a retry hint', 
     assert.match(ui.text(), /boom network/)
     assert.equal(ui.text().includes('读取中'), false)
     assert.match(ui.text(), /仓库列表加载失败/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('pull detail shows CI checks, submitted reviews and inline review comments', async () => {
+  const { ui, calls } = await openRepo(false)
+  try {
+    await ui.clickButton('Pull Request')
+    await ui.flush()
+    await ui.clickButton('Fix crash')
+    await ui.flush()
+    const t = ui.text()
+    assert.match(t, /CI 检查/)
+    assert.match(t, /ci \/ build/)
+    assert.match(t, /通过/)
+    assert.match(t, /已提交的评审/)
+    assert.match(t, /LGTM/)
+    assert.match(t, /行内评审评论/)
+    assert.match(t, /nit on line 9/)
+    assert.match(t, /src\/a\.js : 9/)
+    assert.equal(ui.button('发表行内评论'), undefined)
+    assert.ok(calls.some((c) => c.route === 'pull/checks'))
+    assert.ok(calls.some((c) => c.route === 'pull/review-comments'))
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('write mode can post a GitHub inline review comment with line/path', async () => {
+  const { ui, calls } = await openRepo(true, { 'pull/review-comment': { id: 'rc2', body: 'new', path: 'src/b.js', line: 12 } })
+  try {
+    await ui.clickButton('Pull Request')
+    await ui.flush()
+    await ui.clickButton('Fix crash')
+    await ui.flush()
+    const pathInput = [...ui.container.querySelectorAll('.dph-inline-form input')][0]
+    const lineInput = [...ui.container.querySelectorAll('.dph-inline-form input')][1]
+    const area = ui.container.querySelector('.dph-inline-form textarea')
+    await ui.setValue(pathInput, 'src/b.js')
+    await ui.setValue(lineInput, '12')
+    await ui.setValue(area, 'please fix this')
+    await ui.clickButton('发表行内评论')
+    await ui.flush()
+    const post = calls.find((c) => c.route === 'pull/review-comment')
+    assert.ok(post, 'POST pull/review-comment expected')
+    assert.deepEqual(post.body, { platform: 'github', project: 'alice/demo', number: 7, body: 'please fix this', path: 'src/b.js', line: 12 })
+    assert.match(ui.text(), /行内评论已发表/)
   } finally {
     await ui.unmount()
   }

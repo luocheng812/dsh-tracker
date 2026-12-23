@@ -156,3 +156,44 @@ test('mergePull checks expected head and never retries writes', async () => {
   )
   assert.equal(calls, 1)
 })
+
+test('Gitee getPullChecks reads check runs for the PR head and rolls up state', async () => {
+  const adapterCalls = []
+  const fetchImpl2 = async (url, init) => {
+    adapterCalls.push(String(url))
+    if (String(url).includes('/pulls/7'))
+      return new Response(JSON.stringify({ id: 999, number: 7, state: 'open', head: { ref: 'fix', sha: 'abc123' }, base: { ref: 'main', sha: 'b' } }), { status: 200 })
+    return new Response(
+      JSON.stringify({
+        total_count: 2,
+        check_runs: [
+          { id: 1, name: 'ci', status: 'completed', conclusion: 'success' },
+          { id: 2, name: 'lint', status: 'in_progress', conclusion: null }
+        ]
+      }),
+      { status: 200 }
+    )
+  }
+  const a2 = createGiteeAdapter({ token: 't', fetchImpl: fetchImpl2 })
+  const res = await a2.getPullChecks(ref, 7)
+  assert.equal(res.sha, 'abc123')
+  assert.equal(res.checks.length, 2)
+  assert.equal(res.state, 'pending')
+  assert.ok(adapterCalls.some((u) => u.includes('/commits/abc123/check-runs') && u.includes('pull_request_id=999')))
+  assert.ok(adapterCalls.every((u) => /[?&]access_token=t(&|$)/.test(u)))
+})
+
+test('Gitee review comments filter diff_comment and map new_line/resolved', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    body: [{ id: 5, body: 'Consider x', path: 'src/a.js', new_line: 12, position: null, resolved: false, user: { login: 'bob' }, created_at: '2026-01-01T00:00:00Z' }]
+  }))
+  const adapter = createGiteeAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listReviewComments(ref, 7, { page: 1, limit: 100 })
+  assert.equal(page.items[0].line, 12)
+  assert.equal(page.items[0].resolved, false)
+  assert.match(calls[0].url, /comment_type=diff_comment/)
+  await adapter.createReviewComment(ref, 7, { body: 'nit', path: 'src/a.js', position: 4 })
+  const posted = calls.at(-1).body
+  assert.equal(posted.path, 'src/a.js')
+  assert.equal(posted.position, 4)
+})

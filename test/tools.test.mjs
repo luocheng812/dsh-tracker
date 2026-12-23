@@ -33,6 +33,11 @@ const fetchImpl = async (url, init = {}) => {
       comments: 1
     })
   if (u.includes('/issues')) return json([{ number: 5, title: 'A bug', state: 'open', user: { login: 'bob' }, labels: [], html_url: 'https://github.com/alice/demo/issues/5' }])
+  if (u.includes('/commits/abc/check-runs'))
+    return json({ total_count: 1, check_runs: [{ id: 1, name: 'ci', status: 'completed', conclusion: 'success', details_url: 'https://ci.example/1' }] })
+  if (u.includes('/commits/abc/status')) return json({ state: 'success', statuses: [] })
+  if (u.includes('/pulls/7/comments')) return json([{ id: 3, body: 'nit on line', path: 'a.js', line: 9, user: { login: 'carol' }, created_at: '2026-12-20T12:00:00Z' }])
+  if (u.includes('/pulls/7/reviews')) return json([])
   if (u.includes('/pulls/7'))
     return json({
       number: 7,
@@ -203,5 +208,16 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 25)
+  assert.equal(routes.length, 29)
+})
+
+test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
+  const checks = await run({ action: 'pull_checks', platform: 'github', project: 'alice/demo', number: 7 })
+  assert.match(checks, /CI checks/)
+  assert.match(checks, /\[success\] ci/)
+  assert.match(checks, /https:\/\/ci.example\/1/)
+  const rcs = await run({ action: 'pull_review_comments', platform: 'github', project: 'alice/demo', number: 7 })
+  assert.match(rcs, /nit on line/)
+  assert.match(rcs, /a\.js:9/)
+  assert.ok(calls.every((c) => c.method === 'GET'))
 })

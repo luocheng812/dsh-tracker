@@ -120,3 +120,33 @@ test('GET retries transient failure but POST does not', async () => {
   assert.equal((await adapter.verifyAuth()).login, 'u')
   assert.equal(gets, 2)
 })
+
+test('GitHub getPullChecks merges check runs with legacy commit statuses', async () => {
+  const { fetchImpl, calls } = mockFetch((url) => {
+    if (String(url).includes('/pulls/7')) return { body: { number: 7, state: 'open', head: { ref: 'f', sha: 'headsha' }, base: { ref: 'main', sha: 'b' } } }
+    if (String(url).includes('/check-runs'))
+      return { body: { total_count: 1, check_runs: [{ id: 1, name: 'build', status: 'completed', conclusion: 'success', details_url: 'https://x' }] } }
+    if (String(url).includes('/status')) return { body: { state: 'failure', statuses: [{ context: 'legacy', state: 'failure', target_url: 'https://y' }] } }
+    return { body: {} }
+  })
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const res = await adapter.getPullChecks(ref, 7)
+  assert.equal(res.sha, 'headsha')
+  assert.equal(res.checks.length, 2)
+  assert.equal(res.state, 'failure')
+  assert.ok(calls.some((c) => c.url.includes('/commits/headsha/check-runs')))
+  assert.ok(calls.some((c) => c.url.includes('/commits/headsha/status')))
+})
+
+test('GitHub inline review comments list and post with line/path', async () => {
+  const { fetchImpl, calls } = mockFetch((url) =>
+    url.includes('/pulls/7/comments') ? { body: [{ id: 3, body: 'nit', path: 'a.js', line: 9, side: 'RIGHT', user: { login: 'bob' }, html_url: 'u' }] } : { body: {} }
+  )
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listReviewComments(ref, 7)
+  assert.equal(page.items[0].line, 9)
+  await adapter.createReviewComment(ref, 7, { body: 'nit', path: 'a.js', line: 9 })
+  const posted = calls.at(-1)
+  assert.equal(posted.method, 'POST')
+  assert.deepEqual(posted.body, { body: 'nit', path: 'a.js', line: 9, side: 'RIGHT' })
+})

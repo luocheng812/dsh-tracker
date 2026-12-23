@@ -166,6 +166,33 @@
     'pulls.review.request_changes': '请求修改',
     'pulls.review.comment': '评审意见',
     'pulls.review.force': '强制审查通过',
+    'pulls.checks': 'CI 检查',
+    'pulls.checks.none': '这个 PR 还没有 CI 检查',
+    'pulls.checks.state.success': '通过',
+    'pulls.checks.state.failure': '未通过',
+    'pulls.checks.state.pending': '进行中',
+    'pulls.checks.state.none': '无检查',
+    'pulls.checks.refresh': '刷新检查',
+    'pulls.checks.sha': '提交',
+    'pulls.checks.open': '查看详情',
+    'pulls.reviews': '已提交的评审',
+    'pulls.reviews.none': '还没有评审记录',
+    'pulls.reviewComments': '行内评审评论',
+    'pulls.reviewComments.none': '还没有行内评审评论',
+    'pulls.reviewComments.path': '文件',
+    'pulls.reviewComments.line': '行号',
+    'pulls.reviewComments.body': '写行内评论…',
+    'pulls.reviewComments.add': '发表行内评论',
+    'pulls.reviewComments.saved': '行内评论已发表',
+    'pulls.reviewComments.resolved': '已解决',
+    'pulls.reviewComments.unresolved': '未解决',
+    'pulls.reviewComments.giteeHint': 'Gitee：position 是 diff 位置（从 1 起按 diff 行计），不是文件行号',
+    'pulls.reviewComments.githubHint': 'GitHub：line 是新文件里的行号（右侧为新增行）',
+    'pulls.reviewComments.locator': '请填写位置（正整数）',
+    'pulls.reviewComments.path.placeholder': '例如 src/app.js',
+    'pulls.reviewComments.line.placeholder': '位置 / 行号',
+    'pulls.reviewComments.diffLine': 'diff 位置',
+    'pulls.reviewComments.fileLine': '行号',
     'pulls.merge': '合并',
     'pulls.merge.method': '合并方式',
     'pulls.merge.confirm': '确认合并这个 PR？',
@@ -373,6 +400,33 @@
     'pulls.review.request_changes': 'Request changes',
     'pulls.review.comment': 'Review comment',
     'pulls.review.force': 'Force-approve review',
+    'pulls.checks': 'CI checks',
+    'pulls.checks.none': 'No CI checks on this pull request yet',
+    'pulls.checks.state.success': 'Passed',
+    'pulls.checks.state.failure': 'Failed',
+    'pulls.checks.state.pending': 'Pending',
+    'pulls.checks.state.none': 'No checks',
+    'pulls.checks.refresh': 'Refresh checks',
+    'pulls.checks.sha': 'Commit',
+    'pulls.checks.open': 'Details',
+    'pulls.reviews': 'Submitted reviews',
+    'pulls.reviews.none': 'No reviews submitted yet',
+    'pulls.reviewComments': 'Inline review comments',
+    'pulls.reviewComments.none': 'No inline review comments yet',
+    'pulls.reviewComments.path': 'File',
+    'pulls.reviewComments.line': 'Line',
+    'pulls.reviewComments.body': 'Write an inline comment…',
+    'pulls.reviewComments.add': 'Post inline comment',
+    'pulls.reviewComments.saved': 'Inline comment posted',
+    'pulls.reviewComments.resolved': 'Resolved',
+    'pulls.reviewComments.unresolved': 'Open',
+    'pulls.reviewComments.giteeHint': 'Gitee: position is the diff position (1-based over diff lines), not the file line',
+    'pulls.reviewComments.githubHint': 'GitHub: line is the line number in the new file (RIGHT = added lines)',
+    'pulls.reviewComments.locator': 'Enter a position (positive integer)',
+    'pulls.reviewComments.path.placeholder': 'e.g. src/app.js',
+    'pulls.reviewComments.line.placeholder': 'Position / line',
+    'pulls.reviewComments.diffLine': 'Diff position',
+    'pulls.reviewComments.fileLine': 'Line',
     'pulls.merge': 'Merge',
     'pulls.merge.method': 'Merge method',
     'pulls.merge.confirm': 'Merge this pull request?',
@@ -1023,6 +1077,27 @@
   .dph-modebar { width: 100%; }
   .dph-modebtn { flex: 1 1 0; }
 }
+
+/* CI checks, submitted reviews, inline review comments */
+.dph-checks, .dph-reviews, .dph-inline-reviews { margin-top: 18px; }
+.dph-checks h3, .dph-reviews h3, .dph-inline-reviews h3 { font-size: 14px; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+.dph-check-list, .dph-review-list, .dph-review-comments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dph-check { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dph-border); border-radius: 8px; font-size: 12px; }
+.dph-check-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--dph-text-3); }
+.dph-check-dot.success { background: #2da44e; }
+.dph-check-dot.failure { background: #cf222e; }
+.dph-check-dot.pending { background: #d29922; }
+.dph-check-name { font-weight: 600; }
+.dph-check-state { color: var(--dph-text-3); }
+.dph-check-state.failure { color: #cf222e; }
+.dph-check-state.success { color: #2da44e; }
+.dph-check a, .dph-review-comment a { margin-left: auto; font-size: 12px; }
+.dph-review { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--dph-border); border-radius: 8px; font-size: 12px; flex-wrap: wrap; }
+.dph-review-body { color: var(--dph-text-2); white-space: pre-wrap; }
+.dph-review-comment { border: 1px solid var(--dph-border); border-radius: 8px; padding: 8px 10px; }
+.dph-inline-path { font-family: var(--dph-mono, ui-monospace, monospace); font-size: 11px; }
+.dph-review-comment .dph-comment-body { margin-top: 4px; white-space: pre-wrap; font-size: 12px; }
+.dph-inline-form { margin-top: 10px; padding: 10px; border: 1px dashed var(--dph-border); border-radius: 8px; }
 `
 
   function EntryIcon(props) {
@@ -1544,6 +1619,24 @@
     var createHook = React.useState({ title: '', head: '', base: '', body: '', draft: false })
     var createDraft = createHook[0]
     var setCreateDraft = createHook[1]
+    var checksHook = React.useState(null)
+    var checks = checksHook[0]
+    var setChecks = checksHook[1]
+    var reviewCommentsHook = React.useState(null)
+    var reviewComments = reviewCommentsHook[0]
+    var setReviewComments = reviewCommentsHook[1]
+    var reviewsHook = React.useState(null)
+    var reviews = reviewsHook[0]
+    var setReviews = reviewsHook[1]
+    var inlinePathHook = React.useState('')
+    var inlinePath = inlinePathHook[0]
+    var setInlinePath = inlinePathHook[1]
+    var inlineLineHook = React.useState('')
+    var inlineLine = inlineLineHook[0]
+    var setInlineLine = inlineLineHook[1]
+    var inlineBodyHook = React.useState('')
+    var inlineBody = inlineBodyHook[0]
+    var setInlineBody = inlineBodyHook[1]
 
     var loadSeq = React.useRef(0)
     var load = React.useCallback(function () {
@@ -1557,7 +1650,7 @@
       }).catch(function (err) { if (seq !== loadSeq.current) return; setError(err); setBusy(false) })
     }, [platform, path, state, page])
     React.useEffect(function () { load() }, [load])
-    React.useEffect(function () { setSelected(null); setDetail(null); setDiff(null); setShowForm(false); setPage(1); setNotice(null) }, [platform, path])
+    React.useEffect(function () { setSelected(null); setDetail(null); setDiff(null); setShowForm(false); setPage(1); setNotice(null); setChecks(null); setReviewComments(null); setReviews(null) }, [platform, path])
 
     var openSeq = React.useRef(0)
     function openPull(pull) {
@@ -1574,6 +1667,24 @@
       api(withParams('pull/diff', { platform: platform, project: path, number: pull.number })).then(function (d) {
         if (seq === openSeq.current) setDiff(d)
       }).catch(function (err) { if (seq === openSeq.current) setDiff({ patch: '', error: err.message }) })
+      setChecks(null)
+      setReviewComments(null)
+      setReviews(null)
+      if (hasCap(caps, 'pulls', 'checks')) {
+        api(withParams('pull/checks', { platform: platform, project: path, number: pull.number })).then(function (c) {
+          if (seq === openSeq.current) setChecks(c)
+        }).catch(function (err) { if (seq === openSeq.current) setChecks({ state: 'none', checks: [], error: err.message }) })
+      }
+      if (hasCap(caps, 'pulls', 'reviewComments')) {
+        api(withParams('pull/review-comments', { platform: platform, project: path, number: pull.number, limit: 100 })).then(function (c) {
+          if (seq === openSeq.current) setReviewComments(c)
+        }).catch(function (err) { if (seq === openSeq.current) setReviewComments({ items: [], error: err.message }) })
+      }
+      if (hasCap(caps, 'pulls', 'reviews')) {
+        api(withParams('pull/reviews', { platform: platform, project: path, number: pull.number })).then(function (c) {
+          if (seq === openSeq.current) setReviews(c)
+        }).catch(function (err) { if (seq === openSeq.current) setReviews({ items: [], error: err.message }) })
+      }
     }
 
     function runAction(pathName, payload, confirmText) {
@@ -1593,6 +1704,24 @@
         .catch(function (err) { setError(err); setBusy(false) })
     }
 
+    function submitInline() {
+      if (selected === null || !inlineBody.trim() || !inlinePath.trim()) return
+      var lineNum = Number(inlineLine)
+      if (!Number.isFinite(lineNum) || lineNum < 1) { setError(new Error(t('pulls.reviewComments.locator'))); return }
+      setBusy(true)
+      setError(null)
+      var payload = { platform: platform, project: path, number: selected, body: inlineBody, path: inlinePath.trim() }
+      if (platform === 'gitee') payload.position = lineNum
+      else payload.line = lineNum
+      api('pull/review-comment', { method: 'POST', body: payload })
+        .then(function () {
+          setBusy(false)
+          setInlineBody('')
+          openPull({ number: selected })
+          setNotice(t('pulls.reviewComments.saved'))
+        })
+        .catch(function (err) { setError(err); setBusy(false) })
+    }
     function submitCreate() {
       if (!createDraft.title.trim() || !createDraft.head.trim() || !createDraft.base.trim()) { setError(new Error(t('pulls.title') + ' / ' + t('pulls.head') + ' / ' + t('pulls.base') + ' ' + t('error'))); return }
       setBusy(true)
@@ -1649,10 +1778,56 @@
           canClose ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
           canReopen ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
         !props.writeEnabled && pull ? h('div', { className: 'dph-note' }, t('write.disabled')) : null,
+        hasCap(caps, 'pulls', 'checks') ? h('div', { className: 'dph-checks' },
+          h('h3', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.checks'),
+            checks && checks.state ? h('span', { className: 'dph-badge ' + (checks.state === 'success' ? 'ok' : checks.state === 'failure' ? 'bad' : 'muted') }, t('pulls.checks.state.' + checks.state) || checks.state) : null,
+            h('button', { type: 'button', className: 'dph-btn', style: { marginLeft: 'auto' }, onClick: function () { if (selected !== null) openPull({ number: selected }) } }, h(Glyph, { name: 'refresh', size: 12 }), t('pulls.checks.refresh'))),
+          checks && checks.error ? h('div', { className: 'dph-note' }, String(checks.error)) : null,
+          !checks ? h(Empty, { loading: true }, t('loading')) : checks.checks.length === 0 ? h(Empty, { icon: 'review' }, t('pulls.checks.none')) :
+          h('ul', { className: 'dph-check-list' }, checks.checks.map(function (c, i) {
+            var tone = c.status !== 'completed' || c.conclusion === 'pending' ? 'pending' : c.conclusion === 'success' || c.conclusion === 'neutral' || c.conclusion === 'skipped' ? 'success' : 'failure'
+            return h('li', { key: (c.id || c.name || 'check') + '-' + i, className: 'dph-check' },
+              h('span', { className: 'dph-check-dot ' + tone }),
+              h('span', { className: 'dph-check-name' }, c.name || t('pulls.checks')),
+              h('span', { className: 'dph-check-state ' + tone }, c.conclusion || c.status || ''),
+              c.url ? h('a', { href: c.url, target: '_blank', rel: 'noreferrer' }, t('pulls.checks.open') + ' ↗') : null)
+          })),
+          checks && checks.sha ? h('div', { className: 'dph-note', style: { marginTop: '6px' } }, t('pulls.checks.sha') + ' ' + String(checks.sha).slice(0, 12)) : null) : null,
+        hasCap(caps, 'pulls', 'reviews') ? h('div', { className: 'dph-reviews' },
+          h('h3', null, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.reviews')),
+          !reviews ? null : reviews.error ? h('div', { className: 'dph-note' }, String(reviews.error)) : reviews.items.length === 0 ? h('p', { className: 'dph-lzero' }, t('pulls.reviews.none')) :
+          h('ul', { className: 'dph-review-list' }, reviews.items.map(function (r) {
+            return h('li', { key: r.id, className: 'dph-review' },
+              h('span', { className: 'dph-badge ' + (r.state === 'APPROVED' || r.state === 'approved' ? 'ok' : r.state === 'CHANGES_REQUESTED' || r.state === 'changes_requested' ? 'bad' : 'muted') }, r.state || '?'),
+              r.author ? h('span', { className: 'dph-review-author' }, r.author.login) : null,
+              r.body ? h('span', { className: 'dph-review-body' }, String(r.body).slice(0, 300)) : null,
+              r.submittedAt ? h('span', { className: 'dph-commit-meta' }, shortTime(r.submittedAt)) : null)
+          }))) : null,
+        h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
         h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
         diff && diff.error ? h('div', { className: 'dph-error', role: 'alert' }, String(diff.error)) : null,
         diff && diff.truncated ? h('div', { className: 'dph-note' }, t('pulls.diff.truncated')) : null,
         diff ? (diff.patch ? h('pre', { className: 'dph-pre' }, diff.patch) : diff.error ? null : h(Empty, { icon: 'pull' }, t('pulls.no.diff'))) : h(Empty, { loading: true }, t('loading')),
+        hasCap(caps, 'pulls', 'reviewComments') ? h('div', { className: 'dph-inline-reviews' },
+          h('h3', null, h(Glyph, { name: 'comment', size: 14 }), ' ', t('pulls.reviewComments')),
+          reviewComments && reviewComments.error ? h('div', { className: 'dph-note' }, String(reviewComments.error)) : null,
+          !reviewComments ? h(Empty, { loading: true }, t('loading')) : reviewComments.items.length === 0 ? h(Empty, { icon: 'comment' }, t('pulls.reviewComments.none')) :
+          h('ul', { className: 'dph-review-comments' }, reviewComments.items.map(function (rc) {
+            return h('li', { key: rc.id, className: 'dph-review-comment' },
+              h('div', { className: 'dph-kv' },
+                rc.author ? h('span', { style: { fontWeight: 600 } }, rc.author.login) : null,
+                rc.path ? h('span', { className: 'dph-inline-path' }, rc.path + (rc.line ? ' : ' + rc.line : '')) : null,
+                rc.resolved === true ? h('span', { className: 'dph-badge ok' }, t('pulls.reviewComments.resolved')) : rc.resolved === false ? h('span', { className: 'dph-badge muted' }, t('pulls.reviewComments.unresolved')) : null,
+                rc.createdAt ? h('span', null, shortTime(rc.createdAt)) : null),
+              h('div', { className: 'dph-comment-body' }, String(rc.body || '').slice(0, 2000)))
+          })),
+          props.writeEnabled && hasCap(caps, 'pulls', 'reviewComment') ? h('div', { className: 'dph-inline-form' },
+            h('div', { className: 'dph-note' }, platform === 'gitee' ? t('pulls.reviewComments.giteeHint') : t('pulls.reviewComments.githubHint')),
+            h('div', { className: 'dph-row-actions' },
+              h('input', { className: 'dph-input', placeholder: t('pulls.reviewComments.path.placeholder'), value: inlinePath, 'aria-label': t('pulls.reviewComments.path'), onChange: function (e) { setInlinePath(fieldValue(e)) }, style: { flex: '2' } }),
+              h('input', { className: 'dph-input', type: 'number', min: 1, placeholder: t('pulls.reviewComments.line.placeholder'), value: inlineLine, 'aria-label': t('pulls.reviewComments.line'), onChange: function (e) { setInlineLine(fieldValue(e)) }, style: { width: '130px' } })),
+            h('div', { className: 'dph-field', style: { marginTop: '8px' } }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.reviewComments.body'), value: inlineBody, onChange: function (e) { setInlineBody(fieldValue(e)) } })),
+            h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', disabled: busy || !inlineBody.trim() || !inlinePath.trim() || !inlineLine, onClick: submitInline }, t('pulls.reviewComments.add')))) : null) : null,
         h(Comments, { platform: platform, project: path, kind: 'pull', number: selected, caps: caps, count: null, reloadToken: reloadToken }),
         canComment ? h('div', { className: 'dph-comment-box' },
           h('div', { className: 'dph-field' }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),

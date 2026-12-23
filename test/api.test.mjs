@@ -324,7 +324,11 @@ test('capability matrix is derived from adapter declarations and lists no unimpl
       review: 'submitReview',
       merge: 'mergePull',
       close: 'closePull',
-      reopen: 'reopenPull'
+      reopen: 'reopenPull',
+      checks: 'getPullChecks',
+      reviewComments: 'listReviewComments',
+      reviewComment: 'createReviewComment',
+      reviews: 'listReviews'
     }
   }
   for (const platform of ['github', 'gitee']) {
@@ -591,8 +595,8 @@ test('installRoutes registers all routes through the DSH connection and disposes
     }
   }
   const disposers = installRoutes(ctx, {}, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
-  assert.equal(registered.length, 25)
-  assert.equal(disposers.length, 25)
+  assert.equal(registered.length, 29)
+  assert.equal(disposers.length, 29)
   assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/status'))
   assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/audit'))
   assert.ok(registered.some((r) => r.path === '/api/dsh-project-hub/settings' && r.methods.includes('GET') && r.methods.includes('POST')))
@@ -929,4 +933,69 @@ test('projects route forwards page/q to adapters and returns a nextPage cursor',
   assert.equal(body.value.page.number, 2)
   assert.equal(body.value.page.nextPage, 3)
   assert.ok(seen.some((u) => u.includes('page=2') && u.includes('per_page=50')))
+})
+
+test('pull/checks, pull/review-comments expose CI and inline comments via routes', async () => {
+  const { fetchImpl, calls } = mockFetch((rec) => {
+    if (rec.url.includes('/pulls/7/check-runs') || rec.url.includes('/check-runs'))
+      return { body: { total_count: 1, check_runs: [{ id: 1, name: 'ci', status: 'completed', conclusion: 'success' }] } }
+    if (rec.url.includes('/pulls/7/comments')) return { body: [{ id: 2, body: 'nit', path: 'a.js', line: 4, user: { login: 'b' } }] }
+    if (rec.url.includes('/pulls/7/reviews')) return { body: [] }
+    if (rec.url.includes('/pulls/7/status')) return { body: { state: 'success', statuses: [] } }
+    if (rec.url.includes('/pulls/7')) return { body: { id: 77, number: 7, state: 'open', head: { ref: 'f', sha: 'abc' }, base: { ref: 'main', sha: 'b' } } }
+    return { body: [] }
+  })
+  const route = routesWith(fetchImpl, { writeEnabled: false })
+  const checks = await route('pull/checks').fetch(new Request('http://x/api/dsh-project-hub/pull/checks?platform=github&project=alice/demo&number=7'))
+  assert.equal(checks.status, 200)
+  const cj = await checks.json()
+  assert.equal(cj.value.state, 'success')
+  assert.equal(cj.value.checks[0].name, 'ci')
+  const rc = await route('pull/review-comments').fetch(new Request('http://x/api/dsh-project-hub/pull/review-comments?platform=github&project=alice/demo&number=7'))
+  assert.equal(rc.status, 200)
+  assert.equal((await rc.json()).value.items[0].line, 4)
+  const reviews = await route('pull/reviews').fetch(new Request('http://x/api/dsh-project-hub/pull/reviews?platform=github&project=alice/demo&number=7'))
+  assert.equal(reviews.status, 200)
+  const blocked = await route('pull/review-comment').fetch(
+    new Request('http://x/api/dsh-project-hub/pull/review-comment', {
+      method: 'POST',
+      body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 7, path: 'a.js', line: 4, body: 'nit' })
+    })
+  )
+  assert.equal(blocked.status, 403)
+  const allowed = routesWith(fetchImpl, { writeEnabled: true, allowRepos: ['alice/demo'] })('pull/review-comment')
+  const posted = await allowed.fetch(
+    new Request('http://x/api/dsh-project-hub/pull/review-comment', {
+      method: 'POST',
+      body: JSON.stringify({ platform: 'github', project: 'alice/demo', number: 7, path: 'a.js', line: 4, body: 'nit' })
+    })
+  )
+  assert.equal(posted.status, 200)
+  const pb = calls.find((c) => c.method === 'POST' && c.url.includes('/pulls/7/comments'))
+  assert.ok(pb, 'POST upstream pull comment expected')
+  assert.deepEqual(pb.body, { body: 'nit', path: 'a.js', line: 4, side: 'RIGHT' })
+})
+
+test('Gitee review-comment route requires position (diff position) not line', async () => {
+  const { fetchImpl, calls } = mockFetch((rec) => {
+    if (rec.url.includes('/pulls/7/comments')) return { body: { id: 9, body: 'nit', path: 'a.js', new_line: 4, user: { login: 'b' } } }
+    return { body: { id: 77, number: 7, state: 'open', head: { ref: 'f', sha: 'abc' }, base: { ref: 'main', sha: 'b' } } }
+  })
+  const route = routesWith(fetchImpl, { writeEnabled: true, allowRepos: ['alice/demo'] })('pull/review-comment')
+  const bad = await route.fetch(
+    new Request('http://x/api/dsh-project-hub/pull/review-comment', {
+      method: 'POST',
+      body: JSON.stringify({ platform: 'gitee', project: 'alice/demo', number: 7, path: 'a.js', line: 4, body: 'nit' })
+    })
+  )
+  assert.equal(bad.status, 400)
+  const ok = await route.fetch(
+    new Request('http://x/api/dsh-project-hub/pull/review-comment', {
+      method: 'POST',
+      body: JSON.stringify({ platform: 'gitee', project: 'alice/demo', number: 7, path: 'a.js', position: 2, body: 'nit' })
+    })
+  )
+  assert.equal(ok.status, 200)
+  const pb = calls.find((c) => c.method === 'POST' && c.url.includes('/pulls/7/comments'))
+  assert.deepEqual(pb.body, { body: 'nit', path: 'a.js', position: 2 })
 })

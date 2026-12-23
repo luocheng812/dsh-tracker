@@ -517,6 +517,24 @@
     var createHook = React.useState({ title: '', head: '', base: '', body: '', draft: false })
     var createDraft = createHook[0]
     var setCreateDraft = createHook[1]
+    var checksHook = React.useState(null)
+    var checks = checksHook[0]
+    var setChecks = checksHook[1]
+    var reviewCommentsHook = React.useState(null)
+    var reviewComments = reviewCommentsHook[0]
+    var setReviewComments = reviewCommentsHook[1]
+    var reviewsHook = React.useState(null)
+    var reviews = reviewsHook[0]
+    var setReviews = reviewsHook[1]
+    var inlinePathHook = React.useState('')
+    var inlinePath = inlinePathHook[0]
+    var setInlinePath = inlinePathHook[1]
+    var inlineLineHook = React.useState('')
+    var inlineLine = inlineLineHook[0]
+    var setInlineLine = inlineLineHook[1]
+    var inlineBodyHook = React.useState('')
+    var inlineBody = inlineBodyHook[0]
+    var setInlineBody = inlineBodyHook[1]
 
     var loadSeq = React.useRef(0)
     var load = React.useCallback(function () {
@@ -530,7 +548,7 @@
       }).catch(function (err) { if (seq !== loadSeq.current) return; setError(err); setBusy(false) })
     }, [platform, path, state, page])
     React.useEffect(function () { load() }, [load])
-    React.useEffect(function () { setSelected(null); setDetail(null); setDiff(null); setShowForm(false); setPage(1); setNotice(null) }, [platform, path])
+    React.useEffect(function () { setSelected(null); setDetail(null); setDiff(null); setShowForm(false); setPage(1); setNotice(null); setChecks(null); setReviewComments(null); setReviews(null) }, [platform, path])
 
     var openSeq = React.useRef(0)
     function openPull(pull) {
@@ -547,6 +565,24 @@
       api(withParams('pull/diff', { platform: platform, project: path, number: pull.number })).then(function (d) {
         if (seq === openSeq.current) setDiff(d)
       }).catch(function (err) { if (seq === openSeq.current) setDiff({ patch: '', error: err.message }) })
+      setChecks(null)
+      setReviewComments(null)
+      setReviews(null)
+      if (hasCap(caps, 'pulls', 'checks')) {
+        api(withParams('pull/checks', { platform: platform, project: path, number: pull.number })).then(function (c) {
+          if (seq === openSeq.current) setChecks(c)
+        }).catch(function (err) { if (seq === openSeq.current) setChecks({ state: 'none', checks: [], error: err.message }) })
+      }
+      if (hasCap(caps, 'pulls', 'reviewComments')) {
+        api(withParams('pull/review-comments', { platform: platform, project: path, number: pull.number, limit: 100 })).then(function (c) {
+          if (seq === openSeq.current) setReviewComments(c)
+        }).catch(function (err) { if (seq === openSeq.current) setReviewComments({ items: [], error: err.message }) })
+      }
+      if (hasCap(caps, 'pulls', 'reviews')) {
+        api(withParams('pull/reviews', { platform: platform, project: path, number: pull.number })).then(function (c) {
+          if (seq === openSeq.current) setReviews(c)
+        }).catch(function (err) { if (seq === openSeq.current) setReviews({ items: [], error: err.message }) })
+      }
     }
 
     function runAction(pathName, payload, confirmText) {
@@ -566,6 +602,24 @@
         .catch(function (err) { setError(err); setBusy(false) })
     }
 
+    function submitInline() {
+      if (selected === null || !inlineBody.trim() || !inlinePath.trim()) return
+      var lineNum = Number(inlineLine)
+      if (!Number.isFinite(lineNum) || lineNum < 1) { setError(new Error(t('pulls.reviewComments.locator'))); return }
+      setBusy(true)
+      setError(null)
+      var payload = { platform: platform, project: path, number: selected, body: inlineBody, path: inlinePath.trim() }
+      if (platform === 'gitee') payload.position = lineNum
+      else payload.line = lineNum
+      api('pull/review-comment', { method: 'POST', body: payload })
+        .then(function () {
+          setBusy(false)
+          setInlineBody('')
+          openPull({ number: selected })
+          setNotice(t('pulls.reviewComments.saved'))
+        })
+        .catch(function (err) { setError(err); setBusy(false) })
+    }
     function submitCreate() {
       if (!createDraft.title.trim() || !createDraft.head.trim() || !createDraft.base.trim()) { setError(new Error(t('pulls.title') + ' / ' + t('pulls.head') + ' / ' + t('pulls.base') + ' ' + t('error'))); return }
       setBusy(true)
@@ -622,10 +676,56 @@
           canClose ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
           canReopen ? h('button', { type: 'button', className: 'dph-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
         !props.writeEnabled && pull ? h('div', { className: 'dph-note' }, t('write.disabled')) : null,
+        hasCap(caps, 'pulls', 'checks') ? h('div', { className: 'dph-checks' },
+          h('h3', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.checks'),
+            checks && checks.state ? h('span', { className: 'dph-badge ' + (checks.state === 'success' ? 'ok' : checks.state === 'failure' ? 'bad' : 'muted') }, t('pulls.checks.state.' + checks.state) || checks.state) : null,
+            h('button', { type: 'button', className: 'dph-btn', style: { marginLeft: 'auto' }, onClick: function () { if (selected !== null) openPull({ number: selected }) } }, h(Glyph, { name: 'refresh', size: 12 }), t('pulls.checks.refresh'))),
+          checks && checks.error ? h('div', { className: 'dph-note' }, String(checks.error)) : null,
+          !checks ? h(Empty, { loading: true }, t('loading')) : checks.checks.length === 0 ? h(Empty, { icon: 'review' }, t('pulls.checks.none')) :
+          h('ul', { className: 'dph-check-list' }, checks.checks.map(function (c, i) {
+            var tone = c.status !== 'completed' || c.conclusion === 'pending' ? 'pending' : c.conclusion === 'success' || c.conclusion === 'neutral' || c.conclusion === 'skipped' ? 'success' : 'failure'
+            return h('li', { key: (c.id || c.name || 'check') + '-' + i, className: 'dph-check' },
+              h('span', { className: 'dph-check-dot ' + tone }),
+              h('span', { className: 'dph-check-name' }, c.name || t('pulls.checks')),
+              h('span', { className: 'dph-check-state ' + tone }, c.conclusion || c.status || ''),
+              c.url ? h('a', { href: c.url, target: '_blank', rel: 'noreferrer' }, t('pulls.checks.open') + ' ↗') : null)
+          })),
+          checks && checks.sha ? h('div', { className: 'dph-note', style: { marginTop: '6px' } }, t('pulls.checks.sha') + ' ' + String(checks.sha).slice(0, 12)) : null) : null,
+        hasCap(caps, 'pulls', 'reviews') ? h('div', { className: 'dph-reviews' },
+          h('h3', null, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.reviews')),
+          !reviews ? null : reviews.error ? h('div', { className: 'dph-note' }, String(reviews.error)) : reviews.items.length === 0 ? h('p', { className: 'dph-lzero' }, t('pulls.reviews.none')) :
+          h('ul', { className: 'dph-review-list' }, reviews.items.map(function (r) {
+            return h('li', { key: r.id, className: 'dph-review' },
+              h('span', { className: 'dph-badge ' + (r.state === 'APPROVED' || r.state === 'approved' ? 'ok' : r.state === 'CHANGES_REQUESTED' || r.state === 'changes_requested' ? 'bad' : 'muted') }, r.state || '?'),
+              r.author ? h('span', { className: 'dph-review-author' }, r.author.login) : null,
+              r.body ? h('span', { className: 'dph-review-body' }, String(r.body).slice(0, 300)) : null,
+              r.submittedAt ? h('span', { className: 'dph-commit-meta' }, shortTime(r.submittedAt)) : null)
+          }))) : null,
+        h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
         h('h3', null, h(Glyph, { name: 'push', size: 14 }), ' ', t('pulls.diff')),
         diff && diff.error ? h('div', { className: 'dph-error', role: 'alert' }, String(diff.error)) : null,
         diff && diff.truncated ? h('div', { className: 'dph-note' }, t('pulls.diff.truncated')) : null,
         diff ? (diff.patch ? h('pre', { className: 'dph-pre' }, diff.patch) : diff.error ? null : h(Empty, { icon: 'pull' }, t('pulls.no.diff'))) : h(Empty, { loading: true }, t('loading')),
+        hasCap(caps, 'pulls', 'reviewComments') ? h('div', { className: 'dph-inline-reviews' },
+          h('h3', null, h(Glyph, { name: 'comment', size: 14 }), ' ', t('pulls.reviewComments')),
+          reviewComments && reviewComments.error ? h('div', { className: 'dph-note' }, String(reviewComments.error)) : null,
+          !reviewComments ? h(Empty, { loading: true }, t('loading')) : reviewComments.items.length === 0 ? h(Empty, { icon: 'comment' }, t('pulls.reviewComments.none')) :
+          h('ul', { className: 'dph-review-comments' }, reviewComments.items.map(function (rc) {
+            return h('li', { key: rc.id, className: 'dph-review-comment' },
+              h('div', { className: 'dph-kv' },
+                rc.author ? h('span', { style: { fontWeight: 600 } }, rc.author.login) : null,
+                rc.path ? h('span', { className: 'dph-inline-path' }, rc.path + (rc.line ? ' : ' + rc.line : '')) : null,
+                rc.resolved === true ? h('span', { className: 'dph-badge ok' }, t('pulls.reviewComments.resolved')) : rc.resolved === false ? h('span', { className: 'dph-badge muted' }, t('pulls.reviewComments.unresolved')) : null,
+                rc.createdAt ? h('span', null, shortTime(rc.createdAt)) : null),
+              h('div', { className: 'dph-comment-body' }, String(rc.body || '').slice(0, 2000)))
+          })),
+          props.writeEnabled && hasCap(caps, 'pulls', 'reviewComment') ? h('div', { className: 'dph-inline-form' },
+            h('div', { className: 'dph-note' }, platform === 'gitee' ? t('pulls.reviewComments.giteeHint') : t('pulls.reviewComments.githubHint')),
+            h('div', { className: 'dph-row-actions' },
+              h('input', { className: 'dph-input', placeholder: t('pulls.reviewComments.path.placeholder'), value: inlinePath, 'aria-label': t('pulls.reviewComments.path'), onChange: function (e) { setInlinePath(fieldValue(e)) }, style: { flex: '2' } }),
+              h('input', { className: 'dph-input', type: 'number', min: 1, placeholder: t('pulls.reviewComments.line.placeholder'), value: inlineLine, 'aria-label': t('pulls.reviewComments.line'), onChange: function (e) { setInlineLine(fieldValue(e)) }, style: { width: '130px' } })),
+            h('div', { className: 'dph-field', style: { marginTop: '8px' } }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.reviewComments.body'), value: inlineBody, onChange: function (e) { setInlineBody(fieldValue(e)) } })),
+            h('div', { className: 'dph-row-actions' }, h('button', { type: 'button', className: 'dph-btn', disabled: busy || !inlineBody.trim() || !inlinePath.trim() || !inlineLine, onClick: submitInline }, t('pulls.reviewComments.add')))) : null) : null,
         h(Comments, { platform: platform, project: path, kind: 'pull', number: selected, caps: caps, count: null, reloadToken: reloadToken }),
         canComment ? h('div', { className: 'dph-comment-box' },
           h('div', { className: 'dph-field' }, h('textarea', { className: 'dph-textarea', placeholder: t('pulls.comment.placeholder'), value: comment, onChange: function (e) { setComment(fieldValue(e)) } })),
