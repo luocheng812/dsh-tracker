@@ -105,9 +105,9 @@ DSH Client ──▶ dist/client/index.js ──fetch──▶ /api/dsh-tracker/
 | 工单与 flow | ticket-policy、flows | tickets、ticket-store、flow-start | tickets.ts、flow.ts | tickets.ts |
 | 跨仓库只读 | inbox、digest、milestone-summary | lastseen | remote.ts | read.ts |
 
-路由共 47 条：remote 33 + local 4 + tickets 7 + flow 2 + settings 1；完整列表见 [API.md](./API.md)。写操作统一经 `services/writegateway`：`writeEnabled` + `allowRepos` 门控、`dryRun`、幂等键（包含 target 作用域）、审计。工单写路由额外要求 `ticketsEnabled`；`ticket/cancel` 不受写门控；本地状态写（`changes/mark`、`local/prefs` POST）不触网，也不占远端写门控。
+路由共 48 条：remote 33 + local 4 + tickets 8 + flow 2 + settings 1；完整列表见 [API.md](./API.md)。写操作统一经 `services/writegateway`：`writeEnabled` + `allowRepos` 门控、`dryRun`、幂等键（包含 target 作用域）、审计。工单写路由额外要求 `ticketsEnabled`；`ticket/cancel` 不受写门控；本地状态写（`changes/mark`、`local/prefs` POST）不触网，也不占远端写门控。
 
-`tracker` 工具共有 40 个 action：读 17 个、写 13 个、工单 / flow 9 个，另加本地游标 `changes_mark`。工具的 `platform` enum 与校验从 `PLATFORM_IDS` 生成；写 action 调用 `services/platform-actions`，`flow_start` 调用 `services/flow-start`，不经过 HTTP 层。
+`tracker` 工具共有 41 个 action：读 17 个、写 13 个、工单 / flow 10 个，另加本地游标 `changes_mark`。工具的 `platform` enum 与校验从 `PLATFORM_IDS` 生成；写 action 调用 `services/platform-actions`，`flow_start` 调用 `services/flow-start`，不经过 HTTP 层。
 
 ## 6. 平台适配器差异
 

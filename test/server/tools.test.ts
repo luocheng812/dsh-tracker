@@ -256,7 +256,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn: any) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 47)
+  assert.equal(routes.length, 48)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -886,4 +886,23 @@ test('gongfeng is a first-class platform in tool schema and changes/changes_mark
   } finally {
     fs.rmSync(repo, { recursive: true, force: true })
   }
+})
+
+test('ticket_sessions_archive is a local-only one-shot cleanup with dryRun', async () => {
+  assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('ticket_sessions_archive'))
+  const state = process.env.TRACKER_STATE_DIR + '-tool-archive'
+  const fs = await import('node:fs')
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx: any = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true }
+  const dry = await runTracker(
+    { action: 'ticket_sessions_archive', dryRun: true },
+    {},
+    { ctx, config, loadAccounts: async () => [], fetchImpl }
+  )
+  assert.match(dry, /dryRun/)
+  assert.match(dry, /会话总数: 0/)
+  const out = await runTracker({ action: 'ticket_sessions_archive' }, {}, { ctx, config, loadAccounts: async () => [], fetchImpl })
+  assert.match(out, /历史工单会话归档/)
+  assert.match(out, /归档成功: 0/)
 })

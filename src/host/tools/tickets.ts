@@ -20,7 +20,8 @@ import {
   pollTicketTriggers,
   runningTicket,
   needsApproval,
-  approveTicket
+  approveTicket,
+  archiveTicketSessions
 } from '../services/tickets.ts'
 
 /** Ticket-engine tool actions: run through the same HTTP routes as the UI. */
@@ -31,6 +32,24 @@ export async function runTrackerTickets(
   { ctx, config = {}, loadAccounts, fetchImpl = globalThis.fetch }: any
 ): Promise<string> {
   const policy = ticketPolicy(config)
+  if (action === 'ticket_sessions_archive') {
+    const value = await archiveTicketSessions(ctx, config, { dryRun: args?.dryRun === true })
+    const lines = [
+      '# 历史工单会话归档',
+      '',
+      value.dryRun ? '（dryRun：只列出，未执行）' : '已执行（仅本地状态，不写远端）',
+      '会话总数: ' + value.total,
+      value.executed ? '归档成功: ' + value.archived + ' · 失败: ' + value.failed : '',
+      ''
+    ]
+    for (const id of value.ids ?? value.results.map((r: any) => r.sessionId))
+      lines.push(
+        '- ' + id + (value.executed ? (value.results.find((r: any) => r.sessionId === id)?.archived ? ' · archived' : ' · failed') : '')
+      )
+    if (!(value.ids ?? value.results).length) lines.push('(无)')
+    return lines.filter(Boolean).join('\n')
+  }
+
   if (action === 'tickets') {
     const value = await listTickets(ctx, config, { state: String(args.state ?? ''), limit: args.limit })
     const lines = [

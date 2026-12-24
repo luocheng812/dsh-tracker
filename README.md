@@ -85,7 +85,7 @@
 
 ### 工单
 
-- 默认关闭，需 `ticketsEnabled: true`；`ticketArchiveSession` 默认开启，结算后归档 worker 会话避免会话列表堆积。队列与状态见「工单」页签：queued / running / done / failed / cancelled / skipped。
+- 默认关闭，需 `ticketsEnabled: true`；`ticketArchiveSession` 默认开启，结算后归档 worker 会话避免会话列表堆积。历史残留会话可用 `tracker` 的 `ticket_sessions_archive`（或 `POST /ticket/sessions/archive`，`dryRun` 只列出）一次性归档。队列与状态见「工单」页签：queued / running / done / failed / cancelled / skipped。
 - 工单详情显示状态、来源、分支 / worktree、worker 会话、PR、验收结果、错误 / 提醒、总结与历史。
 - 操作：新建、创建并运行、运行、取消、重试、扫描触发。运行在独立 DSH worker 会话与 git worktree 中执行；不自动合并、不自动改版本。
 - 完整行为与安全边界见下文「工单引擎与 flow」。
