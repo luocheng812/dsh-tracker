@@ -1211,3 +1211,121 @@ test('open folder reports unsupported when the composition has no desktop opener
     await ui.unmount()
   }
 })
+
+test('inbox mode renders assigned, review-requested and failing-CI buckets read-only from GET /inbox', async () => {
+  const ui = await mountClient()
+  const calls = []
+  const value = {
+    generatedAt: '2026-12-24T01:00:00Z',
+    counts: { assigned: 1, reviewRequested: 1, ciFailing: 1, total: 3 },
+    buckets: {
+      assigned: [
+        {
+          bucket: 'assigned',
+          kind: 'issue',
+          platform: 'github',
+          project: 'alice/demo',
+          number: 5,
+          title: 'Assigned issue',
+          state: 'open',
+          isDraft: false,
+          author: { login: 'bob' },
+          url: 'https://github.com/alice/demo/issues/5',
+          updatedAt: now
+        }
+      ],
+      reviewRequested: [
+        {
+          bucket: 'reviewRequested',
+          kind: 'pr',
+          platform: 'github',
+          project: 'alice/demo',
+          number: 7,
+          title: 'Review me please',
+          state: 'open',
+          isDraft: true,
+          author: { login: 'carol' },
+          url: 'https://github.com/alice/demo/pull/7',
+          updatedAt: now
+        }
+      ],
+      ciFailing: [
+        {
+          bucket: 'ciFailing',
+          kind: 'pr',
+          platform: 'github',
+          project: 'alice/demo',
+          number: 9,
+          title: 'CI is red',
+          state: 'open',
+          isDraft: false,
+          author: { login: 'alice' },
+          url: 'https://github.com/alice/demo/pull/9',
+          updatedAt: now
+        }
+      ]
+    },
+    errors: []
+  }
+  ui.setHandler(async (url, init) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+    calls.push({ name, method: init.method || 'GET', body: init.body })
+    if (name === 'inbox') return jsonResponse({ ok: true, value })
+    return jsonResponse({ ok: true, value: {} })
+  })
+  try {
+    await ui.clickButton('待我处理')
+    await ui.flush()
+    const text = ui.text()
+    assert.match(text, /指给我 \(1\)/)
+    assert.match(text, /请我评审 \(1\)/)
+    assert.match(text, /我的 PR CI 失败 \(1\)/)
+    assert.match(text, /Assigned issue/)
+    assert.match(text, /Review me please/)
+    assert.match(text, /CI is red/)
+    assert.match(text, /只读汇总/)
+    assert.match(text, /草稿/)
+    const rows = [...ui.container.querySelectorAll('a.dtr-inbox-row')]
+    assert.equal(rows.length, 3)
+    assert.ok(rows.every((a) => a.getAttribute('target') === '_blank'))
+    assert.equal(calls.filter((c) => c.name === 'inbox').length, 1)
+    assert.ok(
+      calls.every((c) => c.method === 'GET'),
+      'inbox must not write'
+    )
+    // 刷新 re-fetches the inbox.
+    await ui.clickButton('刷新')
+    await ui.flush()
+    assert.equal(calls.filter((c) => c.name === 'inbox').length, 2)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('inbox mode shows partial-platform errors and an empty state without inventing entries', async () => {
+  const ui = await mountClient()
+  ui.setHandler(async (url) => {
+    const u = new URL(url, 'http://localhost/')
+    if (u.pathname.endsWith('/inbox'))
+      return jsonResponse({
+        ok: true,
+        value: {
+          counts: { assigned: 0, reviewRequested: 0, ciFailing: 0, total: 0 },
+          buckets: { assigned: [], reviewRequested: [], ciFailing: [] },
+          errors: [{ platform: 'gitee', bucket: 'all', code: 'unsupported', message: 'gitee does not provide a cross-repo inbox' }]
+        }
+      })
+    return jsonResponse({ ok: true, value: {} })
+  })
+  try {
+    await ui.clickButton('待我处理')
+    await ui.flush()
+    const text = ui.text()
+    assert.match(text, /gitee does not provide a cross-repo inbox/)
+    assert.equal(ui.container.querySelectorAll('a.dtr-inbox-row').length, 0)
+    assert.match(text, /暂无/)
+  } finally {
+    await ui.unmount()
+  }
+})

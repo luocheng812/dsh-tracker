@@ -221,7 +221,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 40)
+  assert.equal(routes.length, 41)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -562,4 +562,62 @@ test('pull_readiness surfaces blockers for draft / pending checks / unresolved c
   assert.match(out, /draft/)
   assert.match(out, /checks-required-missing/)
   assert.match(out, /review-changes-requested/)
+})
+
+test('inbox is a read-only tool action: returns grouped buckets, never writes or asks for a project', async () => {
+  assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('inbox'))
+  const calls2 = []
+  const fetchInbox = async (url, init = {}) => {
+    calls2.push({ url: String(url), method: init.method ?? 'GET' })
+    const u = String(url)
+    if (u.includes('/search/issues')) {
+      const q = new URL(u).searchParams.get('q') ?? ''
+      if (q.includes('assignee:@me'))
+        return json({
+          total_count: 1,
+          items: [
+            { number: 5, title: 'assigned issue', state: 'open', repository_url: 'https://api.github.com/repos/alice/demo', html_url: 'https://github.com/alice/demo/issues/5' }
+          ]
+        })
+      if (q.includes('review-requested:@me'))
+        return json({
+          total_count: 1,
+          items: [
+            {
+              number: 7,
+              title: 'review me',
+              state: 'open',
+              draft: true,
+              repository_url: 'https://api.github.com/repos/alice/demo',
+              html_url: 'https://github.com/alice/demo/pull/7',
+              pull_request: {}
+            }
+          ]
+        })
+      return json({ total_count: 0, items: [] })
+    }
+    return json({})
+  }
+  const out = await runTracker(
+    { action: 'inbox' },
+    {},
+    { ctx: { get: () => null }, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl: fetchInbox }
+  )
+  assert.match(out, /待我处理/)
+  assert.match(out, /指给我 \(1\)/)
+  assert.match(out, /请我评审 \(1\)/)
+  assert.match(out, /CI 失败 \(0\)/)
+  assert.match(out, /alice\/demo #5 \[open\] assigned issue/)
+  assert.match(out, /alice\/demo !7 \[open \[draft\]\] review me/)
+  assert.equal(calls2.length, 3)
+  assert.ok(calls2.every((c) => c.method === 'GET'))
+})
+
+test('inbox tool stays available with writeEnabled=false and when no project argument is given', async () => {
+  const out = await runTracker(
+    { action: 'inbox' },
+    {},
+    { ctx: { get: () => null }, config: { writeEnabled: false, agentWrites: false }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
+  )
+  assert.match(out, /指给我 0/)
 })

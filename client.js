@@ -343,6 +343,14 @@
     'settings.localAttentionStaleDays.hint': '按最后提交日期算整天数；0 = 关闭，例如填 30 表示 30 天及以上没提交就进入「需要注意」。上限 3650。',
     'settings.localRoots.example': '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
     'mode.tickets': '工单',
+    'mode.inbox': '待我处理',
+    'inbox.loading': '正在汇总待我处理的条目…',
+    'inbox.readonly': '只读汇总：指给我的 issue、请我评审的 PR、我的 PR CI 失败。不会指派、评审或合并任何东西。',
+    'inbox.bucket.assigned': '指给我',
+    'inbox.bucket.reviewRequested': '请我评审',
+    'inbox.bucket.ciFailing': '我的 PR CI 失败',
+    'inbox.empty': '暂无',
+    'inbox.draft': '草稿',
     'tickets.title': '工单队列',
     'tickets.hint': '一张工单 = 一个持久化工作项：引擎为它开独立 DSH 会话 + git worktree，worker 改完代码后引擎提交、可开草稿 PR、把结果回帖到 issue。默认关闭（ticketsEnabled）。',
     'tickets.engine.off': '工单引擎已关闭（ticketsEnabled=false）。在设置 →「工单引擎」打开后才能查看、创建和运行工单。',
@@ -777,6 +785,14 @@
     'settings.localAttentionStaleDays': 'Flag repos with no commit for N days (0 = off)',
     'settings.localAttentionStaleDays.hint': 'Whole days since the last commit date; 0 disables it. Example: 30 means 30+ days without a commit needs attention. Max 3650.',
     'mode.tickets': 'Tickets',
+    'mode.inbox': 'Waiting on me',
+    'inbox.loading': 'Collecting what is waiting on you…',
+    'inbox.readonly': 'Read-only summary: issues assigned to me, PRs awaiting my review, and my PRs with failing CI. Nothing is assigned, reviewed or merged.',
+    'inbox.bucket.assigned': 'Assigned to me',
+    'inbox.bucket.reviewRequested': 'Review requested',
+    'inbox.bucket.ciFailing': 'My PR — CI failing',
+    'inbox.empty': 'Nothing here',
+    'inbox.draft': 'draft',
     'tickets.title': 'Ticket queue',
     'tickets.hint': 'One ticket = one durable work order: the engine starts an independent DSH session + git worktree for it; the worker edits code, then the engine commits, optionally opens a draft PR and comments the result back on the issue. Off by default (ticketsEnabled).',
     'tickets.engine.off': 'Ticket engine is off (ticketsEnabled=false). Enable it in Settings → Ticket engine to view, create and run tickets.',
@@ -1404,6 +1420,11 @@
 .dtr-inline-path { font-family: var(--dtr-mono, ui-monospace, monospace); font-size: 11px; }
 .dtr-review-comment .dtr-comment-body { margin-top: 4px; white-space: pre-wrap; font-size: 12px; }
 .dtr-inline-form { margin-top: 10px; padding: 10px; border: 1px dashed var(--dtr-border); border-radius: 8px; }
+.dtr-inbox-row { text-decoration: none; }
+.dtr-root a.dtr-inbox-row:hover { text-decoration: none; }
+.dtr-inbox-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.dtr-inbox-body .title { display: block; }
+.dtr-inbox-body .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 `
 
   function EntryIcon(props) {
@@ -2341,12 +2362,13 @@
               h('h2', { className: 'dtr-title' }, t('page.title')),
               h('div', { className: 'dtr-subtitle' }, t('page.subtitle')))),
           h('div', { className: 'dtr-header-actions' },
-            h('button', { type: 'button', className: 'dtr-btn', onClick: function () { if (mode === 'local' || mode === 'tickets') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+            h('button', { type: 'button', className: 'dtr-btn', onClick: function () { if (mode === 'local' || mode === 'tickets' || mode === 'inbox') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
         h('div', { className: 'dtr-modebar', role: 'tablist' },
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dtr-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dtr-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote')),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets'))),
-        mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'inbox', className: 'dtr-modebtn' + (mode === 'inbox' ? ' active' : ''), onClick: function () { setMode('inbox') } }, t('mode.inbox'))),
+        mode === 'inbox' ? h(InboxView, { tick: tick }) : mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
         h('div', { className: 'dtr-status' },
           status ? status.accounts.map(function (a) {
             return h('span', { key: a.platform, className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad') },
@@ -2905,6 +2927,82 @@
       ) : h('div', { className: 'dtr-card', style: { marginTop: '12px' } }, h(Empty, { icon: 'inbox' }, t('tickets.select')))
     )
     )
+  }
+
+  /* ---- Read-only cross-repo inbox (#26): assigned to me / review requested / my PR CI failing ---- */
+
+  var INBOX_BUCKETS = [
+    { key: 'assigned', label: 'inbox.bucket.assigned', icon: 'inbox' },
+    { key: 'reviewRequested', label: 'inbox.bucket.reviewRequested', icon: 'review' },
+    { key: 'ciFailing', label: 'inbox.bucket.ciFailing', icon: 'check' }
+  ]
+
+  function InboxView(props) {
+    var tick = props.tick
+    var dataHook = React.useState(null)
+    var data = dataHook[0]
+    var setData = dataHook[1]
+    var loadingHook = React.useState(true)
+    var loading = loadingHook[0]
+    var setLoading = loadingHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var seqRef = React.useRef(0)
+
+    var load = React.useCallback(function () {
+      var seq = ++seqRef.current
+      setLoading(true)
+      setError(null)
+      api('inbox')
+        .then(function (value) {
+          if (seq !== seqRef.current) return
+          setData(value)
+          setLoading(false)
+        })
+        .catch(function (err) {
+          if (seq !== seqRef.current) return
+          setError(err)
+          setLoading(false)
+        })
+    }, [])
+
+    React.useEffect(function () { load() }, [tick, load])
+
+    if (loading && !data) return h('div', { className: 'dtr-card dtr-main' }, h(Empty, { loading: true }, t('inbox.loading')))
+    if (error && !data) {
+      return h('div', { className: 'dtr-card dtr-main' },
+        h(ErrorBanner, { error: error }),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load }, h(Glyph, { name: 'refresh' }), t('refresh')))
+    }
+    var counts = (data && data.counts) || { assigned: 0, reviewRequested: 0, ciFailing: 0, total: 0 }
+    var buckets = (data && data.buckets) || {}
+    var errors = (data && data.errors) || []
+
+    return h('div', { className: 'dtr-inbox' },
+      h('div', { className: 'dtr-note' }, t('inbox.readonly')),
+      errors.length ? h('div', { className: 'dtr-note' }, errors.map(function (e) { return (e.platform || '') + ' · ' + e.bucket + ': ' + e.message }).join('; ')) : null,
+      INBOX_BUCKETS.map(function (bucket) {
+        var items = buckets[bucket.key] || []
+        return h('div', { key: bucket.key, className: 'dtr-card', style: { marginBottom: '12px' } },
+          h('h3', null, h(Glyph, { name: bucket.icon }), ' ' + t(bucket.label) + ' (' + (counts[bucket.key] || 0) + ')'),
+          items.length === 0
+            ? h(Empty, { icon: 'inbox' }, t('inbox.empty'))
+            : h('div', { className: 'dtr-repos' }, items.map(function (item, i) {
+                var label = item.kind === 'pr' ? '!' + item.number : '#' + item.number
+                var key = item.platform + '|' + item.project + '|' + item.number + '|' + i
+                return h('a', { key: key, className: 'dtr-row dtr-inbox-row', href: item.url || '#', target: '_blank', rel: 'noreferrer' },
+                  h('span', { className: 'num' }, label),
+                  h('span', { className: 'dtr-inbox-body' },
+                    h('span', { className: 'title' }, item.title),
+                    h('span', { className: 'meta' },
+                      h(PlatformBadge, { platform: item.platform }),
+                      h('span', null, item.project),
+                      item.isDraft ? h('span', { className: 'dtr-tag' }, t('inbox.draft')) : null,
+                      item.author && item.author.login ? h('span', { className: 'dtr-author' }, item.author.login) : null,
+                      item.updatedAt ? h('span', { className: 'dtr-time' }, shortTime(item.updatedAt)) : null)))
+              })))
+      }))
   }
 
   /* ---- DSH Settings page: tokens (via credentials service) + governance policy (via configEditor) ---- */

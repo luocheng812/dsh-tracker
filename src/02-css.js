@@ -531,4 +531,9 @@
 .dtr-inline-path { font-family: var(--dtr-mono, ui-monospace, monospace); font-size: 11px; }
 .dtr-review-comment .dtr-comment-body { margin-top: 4px; white-space: pre-wrap; font-size: 12px; }
 .dtr-inline-form { margin-top: 10px; padding: 10px; border: 1px dashed var(--dtr-border); border-radius: 8px; }
+.dtr-inbox-row { text-decoration: none; }
+.dtr-root a.dtr-inbox-row:hover { text-decoration: none; }
+.dtr-inbox-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.dtr-inbox-body .title { display: block; }
+.dtr-inbox-body .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 `

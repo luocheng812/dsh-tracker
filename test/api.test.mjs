@@ -597,8 +597,8 @@ test('installRoutes registers all routes through the DSH connection and disposes
     }
   }
   const disposers = installRoutes(ctx, {}, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
-  assert.equal(registered.length, 40)
-  assert.equal(disposers.length, 40)
+  assert.equal(registered.length, 41)
+  assert.equal(disposers.length, 41)
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/status'))
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/audit'))
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/settings' && r.methods.includes('GET') && r.methods.includes('POST')))
@@ -1280,4 +1280,89 @@ test('pull/readiness route returns the advisory summary and marks stale checks a
   assert.equal(cv.stale, true)
   assert.equal(cv.satisfied, false)
   assert.equal(head.sha, 'moved-sha')
+})
+
+test('GET /inbox aggregates assigned issues, review requests and failing CI across platforms (read-only)', async () => {
+  const { fetchImpl, calls } = mockFetch((rec) => {
+    const u = new URL(rec.url)
+    if (u.pathname === '/search/issues') {
+      const q = u.searchParams.get('q') ?? ''
+      if (q.includes('assignee:@me'))
+        return {
+          body: {
+            total_count: 1,
+            items: [
+              { number: 5, title: 'assigned issue', state: 'open', repository_url: 'https://api.github.com/repos/alice/demo', html_url: 'https://github.com/alice/demo/issues/5' }
+            ]
+          }
+        }
+      if (q.includes('review-requested:@me'))
+        return {
+          body: {
+            total_count: 1,
+            items: [
+              {
+                number: 7,
+                title: 'review me',
+                state: 'open',
+                draft: true,
+                repository_url: 'https://api.github.com/repos/alice/demo',
+                html_url: 'https://github.com/alice/demo/pull/7',
+                pull_request: {}
+              }
+            ]
+          }
+        }
+      return {
+        body: {
+          total_count: 1,
+          items: [
+            {
+              number: 9,
+              title: 'CI failed',
+              state: 'open',
+              repository_url: 'https://api.github.com/repos/alice/demo',
+              html_url: 'https://github.com/alice/demo/pull/9',
+              pull_request: {}
+            }
+          ]
+        }
+      }
+    }
+    return { body: {} }
+  })
+  const route = routesWith(fetchImpl, { writeEnabled: false })('inbox')
+  const res = await route.fetch(new Request('http://x/api/dsh-tracker/inbox?limit=5'))
+  assert.equal(res.status, 200)
+  const value = (await res.json()).value
+  assert.equal(value.counts.assigned, 1)
+  assert.equal(value.counts.reviewRequested, 1)
+  assert.equal(value.counts.ciFailing, 1)
+  assert.equal(value.counts.total, 3)
+  assert.equal(value.buckets.assigned[0].project, 'alice/demo')
+  assert.equal(value.buckets.reviewRequested[0].isDraft, true)
+  assert.equal(calls.length, 3)
+  for (const call of calls) {
+    assert.equal(call.method, 'GET')
+    assert.equal(new URL(call.url).searchParams.get('per_page'), '5')
+  }
+  const bad = await route.fetch(new Request('http://x/api/dsh-tracker/inbox?limit=0'))
+  assert.equal(bad.status, 400)
+})
+
+test('GET /inbox reports Gitee as unsupported without making up entries or sending requests', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({ body: {} }))
+  const { routes } = createRoutes({
+    ctx: { get: () => null },
+    config: {},
+    loadAccounts: async () => [{ platform: 'gitee', token: 'g' }],
+    fetchImpl
+  })
+  const route = routes.find((r) => r.path.endsWith('/inbox'))
+  const res = await route.fetch(new Request('http://x/api/dsh-tracker/inbox'))
+  assert.equal(res.status, 200)
+  const value = (await res.json()).value
+  assert.equal(value.counts.total, 0)
+  assert.ok(value.errors.some((e) => e.platform === 'gitee' && e.code === 'unsupported'))
+  assert.equal(calls.length, 0)
 })
