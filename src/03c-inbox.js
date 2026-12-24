@@ -49,6 +49,7 @@
     var errors = (data && data.errors) || []
 
     return h('div', { className: 'dtr-inbox' },
+      h(ChangesStrip, { tick: tick }),
       h('div', { className: 'dtr-note' }, t('inbox.readonly')),
       errors.length ? h('div', { className: 'dtr-note' }, errors.map(function (e) { return (e.platform || '') + ' · ' + e.bucket + ': ' + e.message }).join('; ')) : null,
       INBOX_BUCKETS.map(function (bucket) {

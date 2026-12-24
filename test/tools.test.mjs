@@ -1,6 +1,7 @@
 /** tracker read-only agent tool: schema, registration through ctx.inject(['tools']), action outputs. */
 import os from 'node:os'
 import path from 'node:path'
+import fs from 'node:fs'
 process.env.TRACKER_STATE_DIR = path.join(os.tmpdir(), 'dsh-tracker-tool-test-' + process.pid)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -221,7 +222,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 42)
+  assert.equal(routes.length, 44)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -620,4 +621,85 @@ test('inbox tool stays available with writeEnabled=false and when no project arg
     { ctx: { get: () => null }, config: { writeEnabled: false, agentWrites: false }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
   )
   assert.match(out, /指给我 0/)
+})
+
+test('changes and changes_mark: local-only cursor digest, firstRun until marked, no write to the platform', async () => {
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-tracker-changes-tool-'))
+  const cfg = { stateDir: baseDir }
+  const calls2 = []
+  const fetchChanges = async (url, init = {}) => {
+    calls2.push({ url: String(url), method: init.method ?? 'GET' })
+    const q = new URL(String(url)).searchParams.get('q') ?? ''
+    if (q.includes('assignee:@me'))
+      return json({
+        total_count: 1,
+        items: [
+          {
+            number: 5,
+            title: 'new issue',
+            state: 'open',
+            repository_url: 'https://api.github.com/repos/alice/demo',
+            html_url: 'https://github.com/alice/demo/issues/5',
+            updated_at: '2026-12-24T12:00:00Z'
+          }
+        ]
+      })
+    return json({ total_count: 0, items: [] })
+  }
+  const deps = { ctx: { get: () => null }, config: cfg, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl: fetchChanges }
+  try {
+    assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('changes'))
+    assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('changes_mark'))
+    const first = await runTracker({ action: 'changes' }, {}, deps)
+    assert.match(first, /上次查看以来的变化/)
+    assert.match(first, /还没有基线/)
+    assert.equal(calls2.length, 0, 'firstRun must not call upstream')
+    const marked = await runTracker({ action: 'changes_mark', platform: 'github' }, {}, deps)
+    assert.match(marked, /lastSeen/)
+    assert.ok(fs.existsSync(path.join(baseDir, 'lastSeen.json')))
+    assert.ok(calls2.every((c) => c.method === 'GET'))
+    // Backdate the cursor so the mock item is newer.
+    const file = path.join(baseDir, 'lastSeen.json')
+    const store = JSON.parse(fs.readFileSync(file, 'utf8'))
+    store.platforms.github = '2026-12-24T00:00:00Z'
+    fs.writeFileSync(file, JSON.stringify(store))
+    const after = await runTracker({ action: 'changes' }, {}, deps)
+    assert.match(after, /自 2026-12-24 00:00 以来/)
+    assert.match(after, /alice\/demo #5 \[open\] new issue/)
+    assert.equal(calls2.length, 3)
+    assert.ok(calls2.every((c) => c.method === 'GET'))
+  } finally {
+    fs.rmSync(baseDir, { recursive: true, force: true })
+  }
+})
+
+test('changes reports Gitee as unsupported and works without a project argument', async () => {
+  const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-tracker-changes-tool-'))
+  try {
+    fs.writeFileSync(path.join(baseDir, 'lastSeen.json'), JSON.stringify({ v: 1, platforms: { github: '2026-12-24T00:00:00Z' } }))
+    const calls2 = []
+    const fetchChanges = async (url) => {
+      calls2.push(String(url))
+      return json({ total_count: 0, items: [] })
+    }
+    const out = await runTracker(
+      { action: 'changes' },
+      {},
+      {
+        ctx: { get: () => null },
+        config: { stateDir: baseDir },
+        loadAccounts: async () => [
+          { platform: 'github', token: 't' },
+          { platform: 'gitee', token: 'g' }
+        ],
+        fetchImpl: fetchChanges
+      }
+    )
+    assert.match(out, /上次查看以来的变化/)
+    assert.match(out, /gitee/)
+    assert.match(out, /unsupported/)
+    assert.ok(calls2.some((u) => u.includes('/search/issues')))
+  } finally {
+    fs.rmSync(baseDir, { recursive: true, force: true })
+  }
 })

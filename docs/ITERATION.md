@@ -109,7 +109,7 @@ GitHub 侧目前 **`main` 没有分支保护**（2026-12-24 查 `/branches/main/
 - #3 「需要注意」规则补全（behind / 无上游 / stash），统计不重叠
 - ~~跨仓库「待我处理」收件箱（指给我、请我评审、我的 PR/CI 失败）；先只读~~（已实现 #26：`inbox` action + `GET /inbox` + UI「待我处理」页签，GitHub 三路 Search，Gitee 标 unsupported；见 CHANGELOG `[Unreleased]`）
 - ~~本地 ↔ 远端精确互链（当前分支对应 PR / issue）~~（已实现 #29：`local/links` 路由 + LocalDetail 的「当前分支关联」按需查询；见 CHANGELOG `[Unreleased]`）
-- 自上次查看后的增量摘要（`lastSeen`）——未做
+- ~~自上次查看后的增量摘要（`lastSeen`）~~（已实现 #31：`changes` action + `GET /changes` + `POST /changes/mark` + UI ChangesStrip；GitHub 收件箱 updatedAt 增量，Gitee 标 unsupported；见 CHANGELOG `[Unreleased]`）
 
 **阶段 3 —— 复盘与扩展（前两阶段验证后再做）**
 
