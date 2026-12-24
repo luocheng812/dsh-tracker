@@ -478,7 +478,9 @@ export function TrackerPage() {
                               : !selectedWritable
                                 ? h('div', { className: 'dtr-note' }, t('write.not.allowed'))
                                 : null,
-                            mode === 'milestones' ? h('div', { className: 'dtr-note' }, t('milestone.entry.hint')) : null,
+                            mode === 'milestones'
+                              ? h('div', { className: 'dtr-note' }, t('milestone.entry.hint'))
+                              : h('div', { className: 'dtr-note' }, t('remote.milestone.hint')),
                             mode === 'milestones'
                               ? null
                               : h(
@@ -486,7 +488,6 @@ export function TrackerPage() {
                                   { className: 'dtr-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
                                   [
                                     ['issues', t('tabs.issues'), 'issue'],
-                                    ['milestones', t('tabs.milestones'), 'milestone'],
                                     ['pulls', t('tabs.pulls'), 'pull']
                                   ].map(function (item: any) {
                                     return h(
@@ -506,7 +507,7 @@ export function TrackerPage() {
                                     )
                                   })
                                 ),
-                            mode === 'milestones' || tab === 'milestones'
+                            mode === 'milestones'
                               ? h(MilestonesView, {
                                   key: projectKey(selected),
                                   project: selected,
