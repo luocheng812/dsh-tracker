@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to dsh-tracker, following [Semantic Versioning](https://semver.org/). The TypeScript rewrite starts a fresh version line at **0.1.0**; the earlier JavaScript project's history and tags are intentionally not part of this repository's history (they remain in a local backup bundle outside the repo).
+
+## 0.1.0 (2026-12-24) — TypeScript dsh-tracker with GitHub, Gitee and Gongfeng（工蜂）
+
+First release of the rewritten TypeScript codebase. There is no prior 0.x line to upgrade from in this history.
+
+### Highlights
+
+- **TypeScript (strict) project.** All source lives in `src/`: shared contracts/metadata (`src/shared/`), pure domain logic (`src/host/domain/`), application services (`src/host/services/`), platform adapters (`src/host/platforms/`), HTTP routes (`src/host/routes/`), the `tracker` tool (`src/host/tools/`) and the React client (`src/client/`).
+- **Layered architecture with one-way dependencies.** `routes → services/domain → platforms → fetch`; the ticket engine and the tracker tool call the same `services/platform-actions` functions as the HTTP routes, so validation, write gates (`writeEnabled` + `allowRepos`), `dryRun`, idempotency and audit are shared without any service importing the HTTP layer. Client only calls `/api/dsh-tracker/*`.
+- **Data-driven platforms.** `src/shared/platforms-meta.ts` drives settings, token resolution, `allowHosts`, local git remote recognition, ticket/flow validation, tool schema and the client UI. Adding a platform needs one metadata entry + one adapter + one registry line.
+- **Gongfeng（工蜂，git.woa.com）adapter.** Tencent Gongfeng REST API v3, default base `https://git.woa.com/api/v3`, `PRIVATE-TOKEN` header, credential ref `TRACKER_GONGFENG_TOKEN` / env `GONGFENG_TOKEN`. Supports projects, issues, milestones, merge requests (list/detail/create/diff/comment/review/merge/close/reopen), commit-status CI checks, readiness and the MR review list. Not supported: cross-repo inbox/digest/changes (reported `unsupported`), inline diff comments, draft→ready, post-merge branch deletion.
+- **DSH plugin bundle conventions kept.** `index.js` is a stable shim exporting the esbuild bundle in `dist/host/index.js`; `dist/client/index.js` is an IIFE registered through the DSH client module loader; `cordis.patch.yml`, `locale/*.json` (meta.title/description/detail), `icon.svg`, `docs/DETAIL.md`, `docs/preview.svg` follow DSH plugin rules. `dist/` is generated and git-ignored; `pnpm run build:check` detects drift.
+- **Tests and gates.** 349 tests across `test/{platforms,domains,server,tickets,flows,client}` (348 pass, 1 skipped without a `gh` login); `pnpm run check` = build:check → typecheck → format:check → lint → test; `pnpm run verify` checks package metadata/exports.
+
+### Features (carried over from the pre-rewrite JS implementation)
+
+- Local git dashboard (read-only): branches, uncommitted changes, ahead/behind, attention rules, per-repo pin/group/ignore preferences, branch ↔ PR/issue links.
+- GitHub and Gitee adapters: issues, milestones, pull requests, reviews, inline review comments, CI checks, readiness, write operations through a single governance gateway.
+- Ticket engine (opt-in via `ticketsEnabled`) and minimal flow: issue → ticket → worker session + git worktree → verification → draft PR → result comment; never auto-merges.
+- Cross-repo read-only views: inbox, lastSeen changes digest, milestone progress summary, weekly/standup digest.
+- Settings page in DSH Settings, runtime skill, and the `tracker` agent tool (read + gated write + ticket actions).
+
+### Verification and limits
+
+- Verified locally: typecheck, build, lint, Prettier, 349 tests, package verify, and a dry-run package inspection.
+- Not verified: live GitHub/Gitee/Gongfeng requests in this rewrite (mock-fetch unit tests only; the Gongfeng adapter has not been smoke-tested against a real token), and a real DSH panel walkthrough after restart.
+- Screenshots under `docs/screenshots/` are from the pre-rewrite UI and were not regenerated (they do not show the Gongfeng settings row).
+
+## Release process
+
+1. Features and fixes land on `main` with conventional commit messages; feature commits do not change `package.json#version`.
+2. A release commit only bumps `package.json`, adds the dated CHANGELOG section and updates the README version line; then create an annotated tag `vX.Y.Z`.
+3. Run `pnpm run check && pnpm run verify` before tagging and push `main` and the tag together.

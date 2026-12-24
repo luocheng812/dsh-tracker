@@ -1,0 +1,8 @@
+dist
+node_modules
+pnpm-lock.yaml
+CHANGELOG.md
+docs
+locale
+README.md
+README.en.md

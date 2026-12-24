@@ -1,0 +1,90 @@
+{
+  "name": "dsh-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "项目追踪（Project tracker）：本地 git 项目状态、GitHub / Gitee / 工蜂的 Issue、Milestone 与 PR；带设置页与 tracker 工具。",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./dist/client/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "dist",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "docs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.4",
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "pnpm run build:check && pnpm run typecheck && pnpm run format:check && pnpm run lint && pnpm test",
+    "verify": "node scripts/verify-package.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "project-management",
+    "issues",
+    "milestones",
+    "github",
+    "gitee",
+    "gongfeng"
+  ],
+  "author": {
+    "name": "klausluo",
+    "url": "https://github.com/luocheng812"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.24.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "packageManager": "pnpm@10.12.4",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luocheng812/dsh-tracker.git"
+  },
+  "homepage": "https://github.com/luocheng812/dsh-tracker#readme",
+  "bugs": {
+    "url": "https://github.com/luocheng812/dsh-tracker/issues"
+  }
+}
