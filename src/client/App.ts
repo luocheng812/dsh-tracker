@@ -13,18 +13,7 @@ import { InboxView } from './views/InboxView.ts'
 import { MilestoneProgressView } from './views/MilestoneProgressView.ts'
 import { WeeklyDigestView } from './views/WeeklyDigestView.ts'
 import { TrackerSettingsSection } from './settings.ts'
-import {
-  platformName,
-  EntryIcon,
-  Glyph,
-  Empty,
-  Badge,
-  ErrorBanner,
-  PlatformBadge,
-  Segmented,
-  projectKey,
-  fieldValue
-} from './components/common.ts'
+import { platformName, EntryIcon, Glyph, Empty, Badge, ErrorBanner, PlatformBadge, projectKey, fieldValue } from './components/common.ts'
 
 const PACKAGE = 'dsh-tracker'
 const PANEL_ID = 'dsh-tracker'
@@ -321,10 +310,14 @@ export function TrackerPage() {
                       ? status.accounts.map(function (a: any) {
                           return h(
                             'span',
-                            { key: a.platform, className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad') },
+                            {
+                              key: a.platform,
+                              className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad'),
+                              title: a.login ? platformName(a.platform) + ' · ' + a.login : platformName(a.platform)
+                            },
                             h('span', { className: 'dot' }),
                             platformName(a.platform),
-                            a.authenticated ? (a.login ? ' · ' + a.login : ' ' + t('accounts.ok')) : ' ' + t('accounts.fail')
+                            a.authenticated ? '' : ' · ' + t('accounts.fail')
                           )
                         })
                       : null,
@@ -338,6 +331,41 @@ export function TrackerPage() {
                       policy.writeEnabled ? t('policy.writable') : t('policy.readonly')
                     ),
                     policy.writeEnabled && policy.dryRun ? h('span', { className: 'dtr-chip warn' }, t('policy.dryrun')) : null
+                  ),
+                  h(
+                    'div',
+                    { className: 'dtr-platformbar', role: 'tablist', 'aria-label': t('projects.platform.nav') },
+                    [{ value: 'all', label: t('projects.all') }]
+                      .concat(
+                        PLATFORM_IDS.map(function (id: any) {
+                          return { value: id, label: platformName(id) }
+                        })
+                      )
+                      .map(function (item: any) {
+                        const count =
+                          item.value === 'all'
+                            ? (projects || []).length
+                            : (projects || []).filter(function (p: any) {
+                                return p.platform === item.value
+                              }).length
+                        return h(
+                          'button',
+                          {
+                            key: item.value,
+                            type: 'button',
+                            role: 'tab',
+                            'aria-selected': platformFilter === item.value,
+                            className: 'dtr-platformbtn' + (platformFilter === item.value ? ' active' : ''),
+                            onClick: function () {
+                              setPlatformFilter(item.value)
+                            }
+                          },
+                          h('span', { className: 'dtr-platformdot ' + item.value, 'aria-hidden': 'true' }),
+                          h('span', { className: 'dtr-platformlabel' }, item.label),
+                          h('span', { className: 'dtr-platformcount' }, String(count))
+                        )
+                      }),
+                    h('span', { className: 'dtr-platformhint' }, t('projects.loaded.hint'))
                   ),
                   h(ErrorBanner, { error: error }),
                   h(
@@ -357,14 +385,6 @@ export function TrackerPage() {
                         'aria-label': t('projects.search'),
                         style: { marginBottom: '10px' }
                       }),
-                      h(Segmented, {
-                        options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }].concat(
-                          PLATFORM_IDS.map(function (id: any) {
-                            return { value: id, label: platformName(id), active: platformFilter === id }
-                          })
-                        ),
-                        onChange: setPlatformFilter
-                      }),
                       projectsNote ? h('div', { className: 'dtr-note' }, projectsNote) : null,
                       projects === null
                         ? error
@@ -375,27 +395,47 @@ export function TrackerPage() {
                           : h(
                               'div',
                               { className: 'dtr-repos' },
-                              filtered.map(function (p: any) {
-                                const active = selected && projectKey(selected) === projectKey(p)
+                              (platformFilter === 'all'
+                                ? PLATFORM_IDS.reduce(function (acc: any[], id: any) {
+                                    const group = filtered.filter(function (p: any) {
+                                      return p.platform === id
+                                    })
+                                    return group.length ? acc.concat([{ id: id, label: platformName(id), items: group }]) : acc
+                                  }, [])
+                                : [{ id: platformFilter, label: platformName(platformFilter), items: filtered }]
+                              ).map(function (group: any) {
                                 return h(
-                                  'button',
-                                  {
-                                    key: projectKey(p),
-                                    type: 'button',
-                                    className: 'dtr-repo' + (active ? ' active' : ''),
-                                    'aria-pressed': !!active,
-                                    onClick: function () {
-                                      setSelected(p)
-                                      setError(null)
-                                    }
-                                  },
-                                  h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
-                                  h(
-                                    'div',
-                                    { className: 'meta' },
-                                    h('span', { className: 'dtr-badge ' + p.platform }, platformName(p.platform)),
-                                    h('span', { className: 'dtr-branch' }, h(Glyph, { name: 'branch', size: 12 }), p.defaultBranch || '')
-                                  )
+                                  'div',
+                                  { key: group.id, className: 'dtr-repogroup' },
+                                  h('div', { className: 'dtr-repogroup-head' }, group.label, h('span', null, String(group.items.length))),
+                                  group.items.map(function (p: any) {
+                                    const active = selected && projectKey(selected) === projectKey(p)
+                                    return h(
+                                      'button',
+                                      {
+                                        key: projectKey(p),
+                                        type: 'button',
+                                        className: 'dtr-repo' + (active ? ' active' : ''),
+                                        'aria-pressed': !!active,
+                                        onClick: function () {
+                                          setSelected(p)
+                                          setError(null)
+                                        }
+                                      },
+                                      h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
+                                      h(
+                                        'div',
+                                        { className: 'meta' },
+                                        h('span', { className: 'dtr-badge ' + p.platform }, platformName(p.platform)),
+                                        h(
+                                          'span',
+                                          { className: 'dtr-branch' },
+                                          h(Glyph, { name: 'branch', size: 12 }),
+                                          p.defaultBranch || ''
+                                        )
+                                      )
+                                    )
+                                  })
                                 )
                               }),
                               projectMore
