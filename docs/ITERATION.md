@@ -137,6 +137,16 @@ GitHub 侧目前 **`main` 没有分支保护**（2026-12-24 查 `/branches/main/
 9. 关 issue、评论留痕、清理 worktree/分支、`CHANGELOG` `[Unreleased]` 更新；`pnpm run check`。
 10. 下轮从 1 开始；不自动 bump 版本。
 
+## 10.5 最小 flow（#6，已实现）
+
+1. `tracker({ action: 'flow_start', platform: 'github', project: 'owner/repo', number: 5, dir: 'D:/…/repo' })`：读 open issue + 最近评论，建一张去重的手动工单（`flow:owner/repo#5`）并返回 flow。默认只排队；`run: true` 才启动 worker。`dryRun: true` 只返回计划不写队列。
+2. `tracker({ action: 'ticket_run', ticketId })` 启动 worker；`tracker({ action: 'flow', ticketId })` 或 `flow(platform, project, number)` 看 `stage` / next steps / timeline。
+3. 提交前验收：配置 `ticketVerifyCommand: 'pnpm run check'`；通过才 commit → autoPr（`Closes #N`）→ 结果回帖；失败 → 工单 `failed`（`verification.ok:false`），不 commit/push/PR/回帖。
+4. PR 阶段：`pull_ready`（draft→ready）→ `pull_checks` / `pull_readiness`（blocker/warning 建议）→ 人 `pull_merge`（绝不自动合并）。
+5. 收尾：`ticketCleanup: true` 时 done 后清 worktree/本地分支；issue 由 `Closes #N` 自动关；检查 `flow.stage` 为 pr-merged / cleaned。
+
+> 这个最小 flow 的编排（flow_start → ticket → verify → PR → readiness → merge → cleanup）由单测覆盖；真实 DSH `ticketAutoPr` 全链仍未真机跑过（见 #4）。
+
 ## 11. 真机 PR 全流程（可复现，2026-12-24 已实跑 #8/#7/#9）
 
 本轮三个真机 PR（[#14](https://github.com/luocheng812/dsh-tracker/pull/14)、[#15](https://github.com/luocheng812/dsh-tracker/pull/15)、[#16](https://github.com/luocheng812/dsh-tracker/pull/16)）都按下面步骤走完：

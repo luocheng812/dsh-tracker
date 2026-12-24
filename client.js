@@ -383,7 +383,25 @@
     'tickets.detail.worktree': 'Worktree',
     'tickets.detail.commits': '提交数',
     'tickets.detail.sandbox': 'Worker 沙箱',
+    'tickets.detail.verify': '提交前验收',
+    'tickets.detail.verify.ok': '通过',
+    'tickets.detail.verify.failed': '失败',
     'tickets.approval.pending': '待人工确认：这条 @提及 触发的工单来自外部评论，不会自动运行。点「运行」前请先看清说明（它会成为 worker 的原始需求）。',
+    'tickets.flow.stage': 'Flow 阶段',
+    'tickets.flow.stage.queued': '排队中',
+    'tickets.flow.stage.running': '运行中',
+    'tickets.flow.stage.verification-failed': '验收失败',
+    'tickets.flow.stage.awaiting-pr': '已完成，尚未开 PR',
+    'tickets.flow.stage.pr-draft': 'PR 草稿',
+    'tickets.flow.stage.pr-blocked': 'PR 未就绪',
+    'tickets.flow.stage.pr-ready': 'PR 就绪（建议）',
+    'tickets.flow.stage.pr-merged': 'PR 已合并',
+    'tickets.flow.stage.cleaned': '已清理',
+    'tickets.flow.stage.failed': '失败',
+    'tickets.flow.stage.cancelled': '已取消',
+    'tickets.flow.stage.skipped': '已跳过',
+    'tickets.flow.next': '下一步（建议）',
+    'tickets.flow.readiness': '合并就绪度',
     'tickets.approval.badge': '待确认',
     'tickets.settings.title': '工单引擎',
     'tickets.settings.hint': 'M2：标签/@提及触发 → 持久队列 → 每工单独立会话 + worktree → 结果回帖 / 草稿 PR。全部默认关闭。',
@@ -393,6 +411,10 @@
     'settings.ticketAutoRun.hint': '自动轮询发现新工单时立刻交给 worker 会话（否则只入队列，等 ticket_run 或界面点运行）。@提及 触发的工单来自外部评论，永远不会自动运行：必须先人工确认（ticket_run / 界面「运行」）。',
     'settings.ticketAutoPr': '自动开草稿 PR（ticketAutoPr）',
     'settings.ticketAutoPr.hint': 'worker 改动提交后自动 push 分支并开 draft PR。需要 writeEnabled；不自动合并。',
+    'settings.ticketVerifyCommand': '提交前验收命令（ticketVerifyCommand）',
+    'settings.ticketVerifyCommand.hint': '可选。worker 结束后、引擎提交前，在工单 worktree 里执行这条命令（通过 shell）；退出码非 0 则工单失败、不提交不 push。留空则只依赖 worker 自己跑的测试。',
+    'settings.ticketVerifyTimeoutSec': '验收命令超时（秒，ticketVerifyTimeoutSec）',
+    'settings.ticketVerifyTimeoutSec.hint': '10–3600 秒，默认 600。超时视为验收失败。',
     'settings.ticketCleanup': '完成后清理 worktree（ticketCleanup）',
     'settings.ticketCleanup.hint': 'done 后删除工单的 worktree 与本地 ticket 分支（仅当已开 PR/push，或没有提交时）；没有 PR 的未推送提交不会被丢弃。默认关闭。',
     'settings.ticketLabels': '标签触发（ticketLabels）',
@@ -763,7 +785,25 @@
     'tickets.detail.worktree': 'Worktree',
     'tickets.detail.commits': 'Commits',
     'tickets.detail.sandbox': 'Worker sandbox',
+    'tickets.detail.verify': 'Pre-commit verification',
+    'tickets.detail.verify.ok': 'passed',
+    'tickets.detail.verify.failed': 'failed',
     'tickets.approval.pending': 'Awaiting confirmation: this @mention ticket comes from an external comment and will not auto-run. Review the text (it becomes the worker’s raw request) before you press Run.',
+    'tickets.flow.stage': 'Flow stage',
+    'tickets.flow.stage.queued': 'Queued',
+    'tickets.flow.stage.running': 'Running',
+    'tickets.flow.stage.verification-failed': 'Verification failed',
+    'tickets.flow.stage.awaiting-pr': 'Done, no PR yet',
+    'tickets.flow.stage.pr-draft': 'Draft PR',
+    'tickets.flow.stage.pr-blocked': 'PR not ready',
+    'tickets.flow.stage.pr-ready': 'PR ready (advisory)',
+    'tickets.flow.stage.pr-merged': 'PR merged',
+    'tickets.flow.stage.cleaned': 'Cleaned',
+    'tickets.flow.stage.failed': 'Failed',
+    'tickets.flow.stage.cancelled': 'Cancelled',
+    'tickets.flow.stage.skipped': 'Skipped',
+    'tickets.flow.next': 'Next steps (advisory)',
+    'tickets.flow.readiness': 'Merge readiness',
     'tickets.approval.badge': 'Needs approval',
     'tickets.settings.title': 'Ticket engine',
     'tickets.settings.hint': 'M2: label / @mention triggers → durable queue → per-ticket session + worktree → result comment / draft PR. All off by default.',
@@ -773,6 +813,10 @@
     'settings.ticketAutoRun.hint': 'When the 60s poller finds a new ticket, start its worker session immediately (otherwise the ticket only queues until ticket_run or the Run button). @mention tickets come from external comment text and never auto-run: a person must confirm them with ticket_run / Run.',
     'settings.ticketAutoPr': 'Auto draft PR (ticketAutoPr)',
     'settings.ticketAutoPr.hint': 'After the worker commit, push the branch and open a draft PR. Requires writeEnabled; never auto-merges.',
+    'settings.ticketVerifyCommand': 'Pre-commit acceptance command (ticketVerifyCommand)',
+    'settings.ticketVerifyCommand.hint': 'Optional. After the worker ends and before the engine commits, run this command in the ticket worktree (through the shell); a non-zero exit fails the ticket with no commit/push. Empty means relying on the worker’s own tests.',
+    'settings.ticketVerifyTimeoutSec': 'Acceptance command timeout (seconds, ticketVerifyTimeoutSec)',
+    'settings.ticketVerifyTimeoutSec.hint': '10–3600 seconds, default 600. A timeout counts as verification failure.',
     'settings.ticketCleanup': 'Clean up worktree on done (ticketCleanup)',
     'settings.ticketCleanup.hint': 'After done, remove the ticket worktree and local ticket branch (only when a PR was opened/pushed, or there were no commits); unpushed commits without a PR are never discarded. Off by default.',
     'settings.ticketLabels': 'Label triggers (ticketLabels)',
@@ -2598,6 +2642,10 @@
     var timerRef = React.useRef(null)
     var listSeq = React.useRef(0)
     var detailSeq = React.useRef(0)
+    var flowHook = React.useState(null)
+    var flow = flowHook[0]
+    var setFlow = flowHook[1]
+    var flowSeq = React.useRef(0)
 
     var load = React.useCallback(function () {
       var seq = ++listSeq.current
@@ -2632,6 +2680,16 @@
     }, [detail && detail.state, load, loadDetail])
 
     React.useEffect(function () { loadDetail() }, [loadDetail, tick, list && list.total])
+
+    // Flow view (#6): derived stage + next steps from the Host. Missing route (older Host)
+    // is treated as "no flow", never as an error for the ticket itself.
+    React.useEffect(function () {
+      if (!selected) { setFlow(null); return }
+      var seq = ++flowSeq.current
+      api('flow?id=' + encodeURIComponent(selected))
+        .then(function (value) { if (seq === flowSeq.current) setFlow(value && value.ticketId ? value : null) })
+        .catch(function () { if (seq === flowSeq.current) setFlow(null) })
+    }, [selected, tick, detail && detail.updatedAt])
 
     function after() {
       load()
@@ -2713,6 +2771,7 @@
         detail ? h('div', null,
           h('div', { className: 'dtr-detail-head' }, h('h3', null, detail.id), h('span', { className: 'dtr-badge' }, t('tickets.state.' + detail.state))),
           h('p', { className: 'dtr-note' }, detail.platform + ':' + detail.project + (detail.number ? ' #' + detail.number : '') + ' · ' + detail.title),
+          flow ? h('div', { className: 'dtr-note' }, h('span', { className: 'dtr-badge' }, t('tickets.flow.stage') + ': ' + (t('tickets.flow.stage.' + flow.stage) === 'tickets.flow.stage.' + flow.stage ? flow.stage : t('tickets.flow.stage.' + flow.stage)))) : null,
           detail.state === 'queued' && detail.requiresApproval && detail.approved !== true ? h('div', { className: 'dtr-note', role: 'status' }, t('tickets.approval.pending')) : null,
           detail.state === 'queued' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { act('ticket/run', detail.id) } }, detail.requiresApproval && detail.approved !== true ? t('tickets.run.confirm') : t('tickets.run')), h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel'))) : null,
           detail.state === 'running' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel')), h('span', { className: 'dtr-set-hint' }, t('tickets.run.hint'))) : null,
@@ -2727,7 +2786,10 @@
             detail.prNumber ? h('div', null, t('tickets.detail.pr') + ': #' + detail.prNumber + ' ' + (detail.prUrl || '')) : null,
             detail.commits != null ? h('div', null, t('tickets.detail.commits') + ': ' + detail.commits) : null,
             detail.attempts != null ? h('div', null, t('tickets.detail.attempts') + ': ' + detail.attempts) : null,
-            detail.workerSandbox ? h('div', null, t('tickets.detail.sandbox') + ': ' + detail.workerSandbox) : null),
+            detail.workerSandbox ? h('div', null, t('tickets.detail.sandbox') + ': ' + detail.workerSandbox) : null,
+            detail.verification ? h('div', null, t('tickets.detail.verify') + ': ' + (detail.verification.ok ? t('tickets.detail.verify.ok') : t('tickets.detail.verify.failed')) + ' · ' + detail.verification.command + (detail.verification.ok ? '' : ' · ' + String(detail.verification.reason ?? ''))) : null),
+          flow && flow.nextSteps && flow.nextSteps.length ? h('div', null, h('h4', null, t('tickets.flow.next')), h('ul', { className: 'dtr-commits' }, flow.nextSteps.map(function (s, i) { return h('li', { key: 'next-' + i }, h('span', { className: 'dtr-commit-subject' }, s)) }))) : null,
+          flow && flow.readiness ? h('div', { className: 'dtr-note' }, t('tickets.flow.readiness') + ': ' + (flow.readiness.ready ? (flow.readiness.uncertain ? t('pulls.readiness.readyWithUnknown') : t('pulls.readiness.ready')) : t('pulls.readiness.notReady')) + (flow.readiness.blockers.length ? ' · ' + flow.readiness.blockers.join(', ') : '')) : null,
           detail.history && detail.history.length ? h('div', null, h('h4', null, t('tickets.detail.history')), h('ul', { className: 'dtr-commits' }, detail.history.slice(-20).map(function (entry, index) { return h('li', { key: index }, h('span', { className: 'dtr-commit-subject' }, '[' + entry.state + '] ' + entry.note), h('span', { className: 'dtr-commit-meta' }, String(entry.at).slice(0, 19).replace('T', ' '))) }))) : null
         ) : h(Empty, { loading: true }, t('loading'))
       ) : h('div', { className: 'dtr-card', style: { marginTop: '12px' } }, h(Empty, { icon: 'inbox' }, t('tickets.select')))
@@ -2763,6 +2825,8 @@
       ticketAutoPr: values.ticketAutoPr === true,
       ticketAutoRun: values.ticketAutoRun === true,
       ticketCleanup: values.ticketCleanup === true,
+      ticketVerifyCommand: values.ticketVerifyCommand || '',
+      ticketVerifyTimeoutSec: String(values.ticketVerifyTimeoutSec || 600),
       ticketLabels: (values.ticketLabels || []).join(', '),
       ticketMentions: (values.ticketMentions || []).join(', '),
       ticketRepos: (values.ticketRepos || []).join('\n'),
@@ -2840,6 +2904,8 @@
         ticketAutoPr: form.ticketAutoPr === true,
         ticketAutoRun: form.ticketAutoRun === true,
         ticketCleanup: form.ticketCleanup === true,
+        ticketVerifyCommand: String(form.ticketVerifyCommand || '').trim(),
+        ticketVerifyTimeoutSec: Number(form.ticketVerifyTimeoutSec || 600),
         ticketLabels: settingsList(form.ticketLabels),
         ticketMentions: settingsList(form.ticketMentions),
         ticketRepos: settingsList(form.ticketRepos),
@@ -2995,6 +3061,12 @@
             h('div', { className: 'dtr-set-divider' }),
             toggleRow('ticketAutoPr', t('settings.ticketAutoPr'), t('settings.ticketAutoPr.hint'), form.ticketAutoPr, function (v) { patchForm(function () { return { ticketAutoPr: v } }) }),
             toggleRow('ticketCleanup', t('settings.ticketCleanup'), t('settings.ticketCleanup.hint'), form.ticketCleanup, function (v) { patchForm(function () { return { ticketCleanup: v } }) }),
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.ticketVerifyCommand')),
+              h('input', { className: 'dtr-input dtr-set-input', value: form.ticketVerifyCommand, disabled: !writableConfig || saving !== '', placeholder: 'pnpm run check', onChange: function (e) { patchForm(function () { return { ticketVerifyCommand: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketVerifyCommand.hint'))),
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.ticketVerifyTimeoutSec')),
+              h('input', { className: 'dtr-input dtr-set-input', type: 'number', min: 10, max: 3600, value: form.ticketVerifyTimeoutSec, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { ticketVerifyTimeoutSec: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketVerifyTimeoutSec.hint'))),
             h('div', { className: 'dtr-set-divider' }),
             toggleRow('ticketAutoRun', t('settings.ticketAutoRun'), t('settings.ticketAutoRun.hint'), form.ticketAutoRun, function (v) { patchForm(function () { return { ticketAutoRun: v } }) }),
             h('div', { className: 'dtr-set-divider' }),

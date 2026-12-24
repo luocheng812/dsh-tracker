@@ -1115,3 +1115,102 @@ test('ticketCleanup: done removes worktree + local branch when a PR exists, and 
     }
   }
 })
+
+test('ticketVerifyCommand: a failing gate fails the ticket BEFORE commit/push/PR/comment', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-verify-fail-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    const bare = path.join(root, 'demo-remote.git')
+    fs.mkdirSync(bare, { recursive: true })
+    git(bare, ['init', '--bare', '-q'])
+    git(repo, ['remote', 'add', 'origin', bare])
+    clearScanCache()
+    const { ctx } = fakeWorkerCtx({
+      onPrompt(rec) {
+        fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+      }
+    })
+    ctx.__stateDir = state
+    const failCommand = process.platform === 'win32' ? 'node -e "process.exit(3)"' : 'node -e "process.exit(3)"'
+    const config = {
+      ticketsEnabled: true,
+      writeEnabled: true,
+      ticketAutoPr: true,
+      ticketRepos: ['alice/demo'],
+      localRoots: [root],
+      ticketTimeoutSec: 60,
+      ticketVerifyCommand: failCommand,
+      ticketVerifyTimeoutSec: 30
+    }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Verify me', number: 5, dir: repo })
+    const posts = []
+    const fetchImpl = async (url, init = {}) => {
+      posts.push((init.method ?? 'GET') + ' ' + url)
+      if (String(url).endsWith('/user')) return json({ login: 'alice' })
+      return json({})
+    }
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'failed')
+    assert.equal(done.verification.ok, false)
+    assert.equal(done.verification.command, failCommand)
+    assert.equal(done.verification.exitCode, 3)
+    assert.match(done.error, /pre-commit verification failed/)
+    assert.equal(done.commits, undefined, 'no commit recorded')
+    assert.equal(done.prNumber, undefined, 'no PR created')
+    assert.equal(git(repo, ['log', '-1', '--format=%s']), 'init demo', 'the worktree commit was never made')
+    assert.equal(git(bare, ['for-each-ref', '--format=%(refname)', 'refs/heads']), '', 'nothing was pushed')
+    assert.ok(!posts.some((p) => p.includes('/pulls') || p.includes('/comments')), 'no upstream write after a failed gate')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('ticketVerifyCommand: a passing gate records verification, allows the commit and the draft PR', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-verify-pass-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    const bare = path.join(root, 'demo-remote.git')
+    fs.mkdirSync(bare, { recursive: true })
+    git(bare, ['init', '--bare', '-q'])
+    git(repo, ['remote', 'add', 'origin', bare])
+    clearScanCache()
+    const { ctx } = fakeWorkerCtx({
+      onPrompt(rec) {
+        fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+      }
+    })
+    ctx.__stateDir = state
+    const passCommand = process.platform === 'win32' ? "node -e \"require('fs').writeFileSync('gate.txt','ran')\"" : "node -e \"require('fs').writeFileSync('gate.txt','ran')\""
+    const config = {
+      ticketsEnabled: true,
+      writeEnabled: true,
+      ticketAutoPr: true,
+      ticketRepos: ['alice/demo'],
+      localRoots: [root],
+      ticketTimeoutSec: 60,
+      ticketVerifyCommand: passCommand,
+      ticketVerifyTimeoutSec: 30
+    }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Verify passes', dir: repo })
+    const fetchImpl = async (url, init = {}) => {
+      if ((init.method ?? 'GET') === 'POST' && String(url).endsWith('/pulls')) return json({ number: 77, state: 'open', html_url: 'https://github.com/alice/demo/pull/77' }, 201)
+      if (String(url).endsWith('/user')) return json({ login: 'alice' })
+      return json({})
+    }
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'done', done.error)
+    assert.equal(done.verification.ok, true)
+    assert.equal(done.prNumber, 77)
+    assert.ok(git(done.worktree.path, ['ls-files', 'gate.txt']).includes('gate.txt'), 'the gate ran in the worktree before the commit, so its file is in the commit')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})

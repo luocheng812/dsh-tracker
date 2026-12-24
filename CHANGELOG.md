@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added — #6 最小 flow：issue → worktree → 验收 → PR → 合并 → 清理
+
+- **`flow_start`**（agent 写；`agentWrites` + `writeEnabled` + `allowRepos`，支持 `dryRun`）：读 **open** issue 的正文 + 最近 30 条评论，建一张可信手动工单（`instructionSource: flow-issue`），`triggerKey: flow:<platform>:<project>#<number>` 去重；`run: true` 才入队运行。返回 flow 视图。不自动合并、不建/改 issue。
+- **`flow`**（只读）：由工单字段派生 `stage`（queued/running/verification-failed/awaiting-pr/pr-open/pr-draft/pr-blocked/pr-ready/pr-merged/cleaned/failed/cancelled）、issue、工单、分支/worktree、session、PR、readiness、`nextSteps`、`timeline`；无新状态库。
+- **`GET /flow`、`POST /flow/start`** 路由；工单详情页显示 Flow 阶段、下一步与就绪度；能力矩阵 / 路由数到 40。
+- **`ticketVerifyCommand`**（可选，默认空）：worker 结束后、commit 前在 worktree 里执行验收命令；非 0 或超时 → 工单 `failed`（`verification` 记录 reason/exitCode/output），**不 commit/push/开 PR/回帖**；通过才继续。`ticketVerifyTimeoutSec` 默认 600。settings/设置页/i18n 同步。Windows 用 `child_process.exec`（在 Node 26 下 `execFile(cmd.exe)` 对非零退出竟不 reject，已实测并避开）。
+- flow-started 工单把 issue 文本/评论标为外部不可信内容，worker prompt 加「来源与信任边界」。
+- 测试：`test/flows.test.mjs` 4 例、`test/flow-routes.test.mjs` 3 例、`tickets.test.mjs` +2 例验收门失败/通过、`client.test.mjs` +1 例 flow 详情；总 227 tests。
+
 ### Added — #11 PR 读能力与合并就绪度（只读）
 
 - 新工具 action `pull_reviews`（已提交评审）与 `pull_readiness`（合并就绪度建议：ready/uncertain/blockers/warnings + mergeable/reviewDecision/checks/reviews）。`pull` 输出增加 mergeable / mergeableState / reviewDecision；`pull_checks` 增加 `requiredKnown` / `required` / `missing` / `satisfied` / `stale`（`state=none` 不算通过；与当前 head 不一致的旧检查标 stale）。

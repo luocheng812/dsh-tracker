@@ -42,6 +42,10 @@
     var timerRef = React.useRef(null)
     var listSeq = React.useRef(0)
     var detailSeq = React.useRef(0)
+    var flowHook = React.useState(null)
+    var flow = flowHook[0]
+    var setFlow = flowHook[1]
+    var flowSeq = React.useRef(0)
 
     var load = React.useCallback(function () {
       var seq = ++listSeq.current
@@ -76,6 +80,16 @@
     }, [detail && detail.state, load, loadDetail])
 
     React.useEffect(function () { loadDetail() }, [loadDetail, tick, list && list.total])
+
+    // Flow view (#6): derived stage + next steps from the Host. Missing route (older Host)
+    // is treated as "no flow", never as an error for the ticket itself.
+    React.useEffect(function () {
+      if (!selected) { setFlow(null); return }
+      var seq = ++flowSeq.current
+      api('flow?id=' + encodeURIComponent(selected))
+        .then(function (value) { if (seq === flowSeq.current) setFlow(value && value.ticketId ? value : null) })
+        .catch(function () { if (seq === flowSeq.current) setFlow(null) })
+    }, [selected, tick, detail && detail.updatedAt])
 
     function after() {
       load()
@@ -157,6 +171,7 @@
         detail ? h('div', null,
           h('div', { className: 'dtr-detail-head' }, h('h3', null, detail.id), h('span', { className: 'dtr-badge' }, t('tickets.state.' + detail.state))),
           h('p', { className: 'dtr-note' }, detail.platform + ':' + detail.project + (detail.number ? ' #' + detail.number : '') + ' · ' + detail.title),
+          flow ? h('div', { className: 'dtr-note' }, h('span', { className: 'dtr-badge' }, t('tickets.flow.stage') + ': ' + (t('tickets.flow.stage.' + flow.stage) === 'tickets.flow.stage.' + flow.stage ? flow.stage : t('tickets.flow.stage.' + flow.stage)))) : null,
           detail.state === 'queued' && detail.requiresApproval && detail.approved !== true ? h('div', { className: 'dtr-note', role: 'status' }, t('tickets.approval.pending')) : null,
           detail.state === 'queued' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: busy, onClick: function () { act('ticket/run', detail.id) } }, detail.requiresApproval && detail.approved !== true ? t('tickets.run.confirm') : t('tickets.run')), h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel'))) : null,
           detail.state === 'running' ? h('div', { className: 'dtr-row-actions' }, h('button', { type: 'button', className: 'dtr-btn danger', disabled: busy, onClick: function () { act('ticket/cancel', detail.id) } }, t('tickets.cancel')), h('span', { className: 'dtr-set-hint' }, t('tickets.run.hint'))) : null,
@@ -171,7 +186,10 @@
             detail.prNumber ? h('div', null, t('tickets.detail.pr') + ': #' + detail.prNumber + ' ' + (detail.prUrl || '')) : null,
             detail.commits != null ? h('div', null, t('tickets.detail.commits') + ': ' + detail.commits) : null,
             detail.attempts != null ? h('div', null, t('tickets.detail.attempts') + ': ' + detail.attempts) : null,
-            detail.workerSandbox ? h('div', null, t('tickets.detail.sandbox') + ': ' + detail.workerSandbox) : null),
+            detail.workerSandbox ? h('div', null, t('tickets.detail.sandbox') + ': ' + detail.workerSandbox) : null,
+            detail.verification ? h('div', null, t('tickets.detail.verify') + ': ' + (detail.verification.ok ? t('tickets.detail.verify.ok') : t('tickets.detail.verify.failed')) + ' · ' + detail.verification.command + (detail.verification.ok ? '' : ' · ' + String(detail.verification.reason ?? ''))) : null),
+          flow && flow.nextSteps && flow.nextSteps.length ? h('div', null, h('h4', null, t('tickets.flow.next')), h('ul', { className: 'dtr-commits' }, flow.nextSteps.map(function (s, i) { return h('li', { key: 'next-' + i }, h('span', { className: 'dtr-commit-subject' }, s)) }))) : null,
+          flow && flow.readiness ? h('div', { className: 'dtr-note' }, t('tickets.flow.readiness') + ': ' + (flow.readiness.ready ? (flow.readiness.uncertain ? t('pulls.readiness.readyWithUnknown') : t('pulls.readiness.ready')) : t('pulls.readiness.notReady')) + (flow.readiness.blockers.length ? ' · ' + flow.readiness.blockers.join(', ') : '')) : null,
           detail.history && detail.history.length ? h('div', null, h('h4', null, t('tickets.detail.history')), h('ul', { className: 'dtr-commits' }, detail.history.slice(-20).map(function (entry, index) { return h('li', { key: index }, h('span', { className: 'dtr-commit-subject' }, '[' + entry.state + '] ' + entry.note), h('span', { className: 'dtr-commit-meta' }, String(entry.at).slice(0, 19).replace('T', ' '))) }))) : null
         ) : h(Empty, { loading: true }, t('loading'))
       ) : h('div', { className: 'dtr-card', style: { marginTop: '12px' } }, h(Empty, { icon: 'inbox' }, t('tickets.select')))
