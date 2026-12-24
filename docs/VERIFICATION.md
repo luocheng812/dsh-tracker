@@ -39,10 +39,14 @@
 2. **展示链接出现 `%2F`**：API 使用编码路径，但人看的链接应使用可读路径；`mapIssue` / `mapPull` / `mapMilestone` 已修正。
 3. **无 CI 数据返回 404 被误报**：`commit check data not found` 现在映射为 `state: none`、0 项检查，readiness 报 `checks-none`；MR head SHA 从 `source_commit` 读取。
 
+## GitHub 真实只读冒烟（TS 重写版本）
+
+`node scripts/smoke-github-readonly.mjs`：用 GitHub CLI keyring 的 token 走插件自身路由处理器，只读调用 `/status`、`/projects`、`/issues`、`/milestones`、`/pulls`。实测 `github:luocheng812` 已连接、problems 0、可见仓库 18 个、issues 10、milestones 1、pulls 28，全部 200、`ok: true`。不写上游。
+
 ## 未验证项
 
 - **工蜂真实写操作**：评论、评审、合并、新建/编辑 issue / milestone、工单 push 与回帖均未在真实环境执行（当前是只读配置；写路径仅 mock 单测与真实只读下的 dry-run / 门控验证）。
-- **GitHub / Gitee 本版本真实调用**：本次 TypeScript 重写后仅做 mock 单测与 jsdom 测试，没有真实网络验证；Gitee 无可用令牌。
+- **GitHub 真实写操作 / Gitee 本版本真实调用**：GitHub 只读链路已真实冒烟（见上），写操作仅 mock 单测与 dry-run / 门控验证；Gitee 无可用令牌、整平台未真实调用。
 - **TS 重写后的真实 DSH worker 工单闭环**：工单引擎逻辑有单测；但 0.1.x 重写版本没有重新执行真实 DSH worker 会话 + worktree + autoPr 的端到端验证。此前重写前 JS 版本记录过一次真实流程，但不能当作当前版本的验证结果。
 - **DSH 设置页图形走查**：未逐项操作真实界面；设置逻辑有路由级与 jsdom 测试。
 - **旧版内容**：重写前的 UI 截图、旧 JS 版本的路由/脚本已验证过，但相关截图已删除，旧脚本不在当前仓库中。
