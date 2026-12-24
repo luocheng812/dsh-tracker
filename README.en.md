@@ -208,11 +208,7 @@ A ticket is a durable work item stored in `<stateDir>/tickets.json`. When enable
 
 ## Verification status
 
-Full evidence is in [docs/VERIFICATION.md](./docs/VERIFICATION.md). Summary:
-
-- Verified locally: typecheck, build, lint, format, 355 tests (352 pass, 1 skipped, 0 failed) and package verification.
-- Verified live on Gongfeng (read-only): account connection, project list/search, nested-group issue/MR lists, issue/MR detail, MR diff, comments, review list, CI status, readiness and `unsupported` paths.
-- Not verified: Gongfeng writes and live GitHub/Gitee calls for this version; the real DSH worker ticket loop after the TypeScript rewrite; a visual walkthrough of the settings UI.
+Current test count, local automation results, live Gongfeng read-only evidence and unverified items live in [docs/VERIFICATION.md](./docs/VERIFICATION.md); this file does not restate the numbers.
 
 ## Development
 

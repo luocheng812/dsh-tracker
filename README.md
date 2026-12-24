@@ -6,11 +6,11 @@
 
 当前版本 **0.1.1**。本地为 TypeScript 源码（`src/`），生成物在 `dist/`（不入库）。文档导航：
 
-- 使用与配置：[README.md](./README.md)（本文件）
+- 使用与配置：[README.md](./README.md)（中文主文档，本文件）· 中文入口：[README.zh.md](./README.zh.md) · 英文：[README.en.md](./README.en.md)
 - HTTP API 参考：[docs/API.md](./docs/API.md)
 - 代码结构与平台契约：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
 - 团队协作流程：[docs/ITERATION.md](./docs/ITERATION.md)
-- 当前验证范围与未验证项：[docs/VERIFICATION.md](./docs/VERIFICATION.md)
+- 当前验证范围与未验证项（测试数唯一来源）：[docs/VERIFICATION.md](./docs/VERIFICATION.md)
 - 变更记录：[CHANGELOG.md](./CHANGELOG.md)
 
 ## 能力概览
@@ -208,11 +208,7 @@
 
 ## 验证状态
 
-完整记录与证据见 [docs/VERIFICATION.md](./docs/VERIFICATION.md)。摘要：
-
-- 已验证（本地）：typecheck、构建、lint、格式、355 个测试（355 通过、0 失败）、包元数据检查。
-- 已验证（真实工蜂只读）：账号连接、项目列表 / 搜索、多级 group 的 Issue / MR 列表、Issue / MR 详情、MR diff、评论、评审列表、CI 状态、合并就绪度，以及 `unsupported` 返回路径。
-- 未验证：工蜂写操作与 GitHub / Gitee 当前版本的真实网络调用；TS 重写后的真实 DSH worker 工单闭环；设置页图形化走查。
+当前测试数、本地自动化结果、真实工蜂只读证据与未验证项统一记录在 [docs/VERIFICATION.md](./docs/VERIFICATION.md)，本文件不复述具体数字。
 
 ## 开发
 

@@ -139,3 +139,7 @@
 工单路由全部要求 `ticketsEnabled: true`。`/ticket/create`、`/ticket/run`、`/ticket/retry`、`/ticket/poll` 与 `/flow/start` 还要求 `writeEnabled` + `allowRepos`；`/ticket/cancel` 不受写门控。`/flow` 与 `/tickets`、`/ticket` 是只读。
 
 类型与事件字段的完整定义见 `src/shared/contracts.ts` 与 `src/host/services/ticket-store.ts`。
+
+## 相关文档
+
+文档索引以 [README.md](../README.md) 的「文档导航」为准。

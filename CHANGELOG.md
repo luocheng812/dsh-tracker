@@ -4,14 +4,18 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ## Unreleased
 
-### Changed — 标准 DSH bundle 合规加固
+### Changed — standard DSH bundle hardening
 
 - **官方 locale 服务**：`src/client/i18n.ts` 不再靠 `document.documentElement.lang` 自己判语言；`src/client/App.ts` 的 client factory 声明 `inject: ['slots', 'layout', 'locale']`，用 `ctx.locale.register('dshTracker', { zh, en })` 注册字典、`ctx.locale.bind` 绑定 `t`，4 个 slot 注册都带 `locale: 'dshTracker'`（框架注入 `t` seat 并在语言切换时刷新）；`locale/change` 事件同步 `locale.tag`，`isEnglish()` 走官方活动语言。
 - **native `Config` schema**：新增 `src/host/config.ts`（schemastery `z.object`，`writeEnabled` / `agentWrites` / `dryRun` 带默认值与类型校验），从 `src/host/index.ts` 与 `index.js` 导出；`package.json` 增加 `peerDependencies['@deepseek-ai/schemastery'] = '>=3.20.0 <4'`，esbuild host bundle 将其标为 external（DSH 安装/ profile 已提供）。DSH 在激活时用 `Config['~standard'].validate` 校验 profile 行，未知键由 schemastery object 保留。
 - **`dsh.client.inject`**：声明 `@deepseek-ai/dsh-client-locale`、`-ui-layout`、`-ui-renderer`、`-ui-sidebar`、`-ui-settings`（与本机 dsh-panorama 同款），确保 locale 基础设施先于本插件激活。
 - **样式只用主题 token**：`src/client/styles.ts` 去掉 `var(--dsw-alias-*, #xxx)` 的字面回退与 `#8a63d2`、`#2da44e` 等字面色；成功/失败/待定/合并色改用 `--dsw-alias-state-*` 与派生 `--dtr-*`。
 - **交付文档**：新增 `README.zh.md` 中文入口并加入 `package.json#files`（用户级工程规范要求）。
-- **测试**：`test/client/harness.ts` 增加官方 `ctx.locale` 替身；新增 2 个用例（官方 locale namespace/字典生效、native Config 与打包合规），总 355 tests。
+- **测试**：`test/client/harness.ts` 增加官方 `ctx.locale` 替身；新增用例覆盖官方 locale namespace/字典、native Config 与打包合规、文档结构守卫。当前测试数见 `docs/VERIFICATION.md`（唯一来源）。
+
+### Docs
+
+- **文档治理**：CHANGELOG 合并重复的 0.1.1 段并把误入版本记录的 `Release process` 移到 `docs/ITERATION.md`（唯一发版流程来源）；README 不再复述测试数（唯一来源 `docs/VERIFICATION.md`）；三个 README 的主从关系与文档索引统一；新增 `test/server/docs.test.ts` 守卫结构、版本引用与单一信息源。
 
 ### Fixed
 
@@ -28,11 +32,19 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 - **Gongfeng MR head SHA.** Gongfeng's MR payload exposes `source_commit` (no `sha`); `resolveHeadSha` now reads it, so CI checks and readiness use the real head SHA without an extra lookup.
 - **No-CI 404 handling.** Gongfeng returns 404 `commit check data not found` for commits without statuses (e.g. merged MRs). `getPullChecks` now treats that as zero checks (`state: 'none'`), so readiness reports `checks-none` instead of misleading `checks-missing`.
 
+### Docs
+
+- Rewrote README.md and README.en.md around the current feature set (local git, remote issues/PRs, inbox, review, tickets, tracker tool, settings, security, verification). Removed stale issue-number notes and pre-rewrite wording.
+- Added `docs/API.md` (47 routes) and `docs/VERIFICATION.md` (local checks, live Gongfeng read-only evidence, unverified items); rewrote `docs/ARCHITECTURE.md` and `docs/ITERATION.md` for the current layers, platform differences and release/rollback process.
+- Removed `docs/screenshots/` (pre-rewrite UI captures that no longer matched the plugin). `docs/DETAIL*.md` still point at `docs/preview.svg`.
+- Updated locale meta descriptions and tool/skill wording for current Gongfeng read support and ticket read gating.
+
 ### Verification
 
 - Local: typecheck, build, lint, Prettier, 353 tests (352 pass, 1 skipped) and package verify pass.
 - Live Gongfeng read-only smoke with the configured credential: `/status`, project list/search, nested-group issue/MR lists, issue/MR detail, MR diff, comments, review list, CI status, readiness, and documented `unsupported` paths (inbox, digest, changes, inline review comments). Write-gate and dry-run validation were also exercised without any upstream write.
 - Not verified: any real Gongfeng write (comments, reviews, merges, issue/milestone edits) and the GitHub/Gitee live endpoints (mock tests only); the DSH settings UI was not walked visually.
+
 ## 0.1.0 (2026-12-24) — TypeScript dsh-tracker with GitHub, Gitee and Gongfeng（工蜂）
 
 First release of the rewritten TypeScript codebase. There is no prior 0.x line to upgrade from in this history.
@@ -60,14 +72,3 @@ First release of the rewritten TypeScript codebase. There is no prior 0.x line t
 - Not verified: live GitHub/Gitee/Gongfeng requests in this rewrite (mock-fetch unit tests only; the Gongfeng adapter has not been smoke-tested against a real token), and a real DSH panel walkthrough after restart.
 - The stale pre-rewrite screenshots formerly under `docs/screenshots/` were removed in the docs cleanup; current docs contain only the DSH detail illustration `docs/preview.svg`.
 
-## Release process
-
-1. Features and fixes land on `main` with conventional commit messages; feature commits do not change `package.json#version`.
-2. A release commit only bumps `package.json`, adds the dated CHANGELOG section and updates the README version line; then create an annotated tag `vX.Y.Z`.
-3. Run `pnpm run check && pnpm run verify` before tagging and push `main` and the tag together.
-## 0.1.1 (2026-12-24) — Documentation cleanup
-
-- Rewrote README.md and README.en.md around the current feature set (local git, remote issues/PRs, inbox, review, tickets, tracker tool, settings, security, verification). Removed stale issue-number narrative and old release notes.
-- Added docs/API.md (47 routes) and docs/VERIFICATION.md (local checks, live Gongfeng read-only evidence, unverified items); rewrote docs/ARCHITECTURE.md and docs/ITERATION.md for the current layers, adapters and workflow.
-- Removed docs/screenshots/ (pre-rewrite UI captures that no longer matched the plugin). docs/DETAIL*.md still point at docs/preview.svg.
-- Updated locale meta descriptions and tool/skill wording for current Gongfeng read support and ticket read gating.

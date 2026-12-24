@@ -1,6 +1,6 @@
 # 验证范围
 
-最后更新：2026-12-24（版本 0.1.1）。本文记录证据和尚未验证的部分；不把未验证内容写成已完成。
+最后更新：2026-12-24（版本 0.1.1）。本文是**当前测试数、验证证据与未验证项的唯一来源**；README 与其他 docs 只链接到这里，不复述数字。不把未验证内容写成已完成。
 
 ## 本地自动化
 
@@ -10,10 +10,10 @@
 | 构建与漂移检查 | `pnpm run build`, `pnpm run build:check` | 通过，生成 `dist/host/index.js`、`dist/client/index.js` |
 | Lint | `pnpm run lint` | 通过（0 warnings） |
 | 格式 | `pnpm run format:check` | 通过 |
-| 单测 / 集成测试 | `pnpm test` | **355 个：355 通过，0 失败** |
+| 单测 / 集成测试 | `pnpm test` | **360 个：360 通过，0 失败** |
 | 包元数据 | `pnpm run verify` | 通过（版本 0.1.1，icon 680 bytes） |
 
-测试包含真实进程内路由调用、jsdom 与真实 React 挂载客户端、平台适配器的 mock fetch 测试，以及标准 bundle 合规断言（native `Config` schema、`dsh.client.inject`、`README.zh.md`、样式无字面色、官方 locale namespace 与 `t` seat）。
+测试包含真实进程内路由调用、jsdom 与真实 React 挂载客户端、平台适配器的 mock fetch 测试，以及标准 bundle 合规断言、文档结构守卫（`test/server/docs.test.ts`）、native `Config` schema、`dsh.client.inject`、`README.zh.md`、样式无字面色、官方 locale namespace 与 `t` seat）。
 
 ## 已完成的真实工蜂只读验证
 
@@ -49,4 +49,4 @@
 
 ## 相关文档
 
-- [README](../README.md) · [API](./API.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [ITERATION](./ITERATION.md) · [CHANGELOG](../CHANGELOG.md)
+- 文档索引以 [README](../README.md) 的「文档导航」为准。
