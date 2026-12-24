@@ -145,7 +145,7 @@ GitHub 侧目前 **`main` 没有分支保护**（2026-12-24 查 `/branches/main/
 4. PR 阶段：`pull_ready`（draft→ready）→ `pull_checks` / `pull_readiness`（blocker/warning 建议）→ 人 `pull_merge`（绝不自动合并）。
 5. 收尾：`ticketCleanup: true` 时 done 后清 worktree/本地分支；issue 由 `Closes #N` 自动关；检查 `flow.stage` 为 pr-merged / cleaned。
 
-> 这个最小 flow 的编排（flow_start → ticket → verify → PR → readiness → merge → cleanup）由单测覆盖；真实 DSH `ticketAutoPr` 全链仍未真机跑过（见 #4）。
+> 这个最小 flow 的编排（flow_start → ticket → verify → PR → readiness → merge → cleanup）由单测覆盖；其中真实 DSH `ticketAutoPr` 的 **worker → push → draft PR → 回帖** 已在 2026-12-24 真机跑通（见 #4 与 README「验证状态」），真实 **flow_start 编排** 本身仍只由单测覆盖。
 
 ## 11. 真机 PR 全流程（可复现，2026-12-24 已实跑 #8/#7/#9）
 
@@ -159,7 +159,7 @@ GitHub 侧目前 **`main` 没有分支保护**（2026-12-24 查 `/branches/main/
 6. `tracker` 工具 `pull_merge`：`expectedHeadSha` 用第 5 步 `pull_checks` 输出的 head SHA，`method: "squash"`，`deleteBranch: true`。返回 `merged: true` + `branchDeleted: true`；GitHub 侧 PR 关闭/分支删除，issue 由 `Closes #N` 自动关闭（`tracker issue` 状态应为 `closed (completed)`）。
 7. 本地收尾：`git switch main` → 带代理 `git fetch origin --prune` → `git merge --ff-only origin/main` → `git branch -D fix/<issue>-<slug>` → `git status --short` 为空。
 
-工单 autoPr 的等价流程：`ticketCreate(autoPr:true)` → worker → 引擎 push `ticket/<id>` 并开 draft PR（正文自动含 `Closes #N`）→ `pull_ready`（GitHub GraphQL）转 ready → `pull_checks` → `pull_merge`。**工单 autoPr 的真机 push/draft PR 仍未实跑**（本轮三次 PR 均由人/agent 用 `pull_create` 开的）；单测用假 controller + 本地 bare remote 覆盖。
+工单 autoPr 的等价流程：`ticketCreate(autoPr:true)` → worker → 引擎 push `ticket/<id>` 并开 draft PR（正文自动含 `Closes #N`）→ `pull_ready`（GitHub GraphQL）转 ready → `pull_checks` → `pull_merge`。**已真机实跑（2026-12-24，`ticketAutoPr:true`）**：`tkt-my0uxlzv-c2771374` → commit `82af8c0` → push `ticket/tkt-my0uxlzv-c2771374` → draft PR #24（`isDraft:true`、`Closes #23`、未合并）→ issue #23 回帖；验证后 PR 人工关闭未合并、远端分支已删。同轮还验证了真实 `ticket_cancel`（无远端分支/PR/回帖/审计）与真实超时（`ticketTimeoutSec:30`，30s 后 `failed`，同样无副作用）。真机未覆盖的只剩 Gitee 工单与该流程里 `pull_ready→pull_merge` 这一步的工单自动衔接（`pull_ready`/`pull_merge` 本身在 #14-#16 真机用过）；单测用假 controller + 本地 bare remote 覆盖。
 
 ## 12. 关联
 
