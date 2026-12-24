@@ -12,7 +12,8 @@ import {
   pollTicketRepo,
   pollTicketTriggers,
   needsApproval,
-  approveTicket
+  approveTicket,
+  archiveTicketSessions
 } from '../services/tickets.ts'
 import { validTicketProject } from '../domain/ticket-policy.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
@@ -151,6 +152,30 @@ export function registerTicketRoutes(r: RouteContext): void {
         { ok: true, value: { id, accepted: true, scheduled: true, alreadyScheduled: scheduling.alreadyScheduled === true } },
         202
       )
+    })
+  })
+
+  routes.push({
+    path: `${PREFIX}/ticket/sessions/archive`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      if (gateway.isDryRun(body)) {
+        return jsonResponse({ ok: true, value: await archiveTicketSessions(ctx, config, { dryRun: true }) })
+      }
+      const value = await archiveTicketSessions(ctx, config)
+      try {
+        await audit({
+          action: 'ticket.sessions.archive',
+          platform: '',
+          project: '',
+          outcome: 'ok',
+          summary: 'archived ' + value.archived + '/' + value.total + ' historical worker sessions'
+        })
+      } catch {}
+      return jsonResponse({ ok: true, value })
     })
   })
 

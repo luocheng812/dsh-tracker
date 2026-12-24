@@ -271,7 +271,7 @@ async function startWorkerSession(ctx: any, config: any, ticket: any, worktree: 
  * service, an already-archived session, or still-running activity must never fail a settled ticket.
  * `stopActivity` is deliberately omitted — we only archive after the worker turn has ended.
  */
-async function archiveWorkerSession(ctx: any, sessionId: unknown): Promise<{ archived: boolean; reason?: string }> {
+export async function archiveWorkerSession(ctx: any, sessionId: unknown): Promise<{ archived: boolean; reason?: string }> {
   const id = typeof sessionId === 'string' ? sessionId.trim() : ''
   if (!id) return { archived: false, reason: 'no worker session id' }
   let registry: any = null
@@ -859,6 +859,29 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         })
       } catch {}
     }
+  }
+}
+
+/**
+ * One-shot cleanup of historical ticket worker sessions: archive every settled ticket's
+ * session that is not already archived. Purely local (no remote writes); `dryRun` only lists.
+ */
+export async function archiveTicketSessions(ctx: any, config: any = {}, options: { dryRun?: boolean } = {}): Promise<any> {
+  const data = await readState(ctx, config)
+  const settled = ['done', 'failed', 'cancelled', 'skipped']
+  const candidates = data.tickets.filter(
+    (t: any) => settled.includes(t.state) && typeof t.sessionId === 'string' && t.sessionId.startsWith('session-')
+  )
+  const ids = [...new Set(candidates.map((t: any) => t.sessionId))] as string[]
+  if (options.dryRun) return { dryRun: true, executed: false, total: ids.length, ids }
+  const results: any[] = []
+  for (const id of ids) results.push({ sessionId: id, ...(await archiveWorkerSession(ctx, id)) })
+  return {
+    executed: true,
+    total: ids.length,
+    archived: results.filter((r) => r.archived).length,
+    failed: results.filter((r) => !r.archived).length,
+    results
   }
 }
 

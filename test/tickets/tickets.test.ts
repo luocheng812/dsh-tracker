@@ -21,7 +21,8 @@ const {
   pumpTickets,
   pruneSeen,
   pollTicketTriggers,
-  getTicket
+  getTicket,
+  archiveTicketSessions
 } = await import('../../src/host/services/tickets.ts')
 const { clearScanCache } = await import('../../src/host/services/localgit.ts')
 
@@ -1537,6 +1538,40 @@ test('archive is best-effort when the workspace registry is unavailable in the c
     const settled: any = await getTicket(ctx, config, ticket.id)
     assert.equal(settled.sessionArchive.archived, false)
     assert.match(String(settled.warning), /session archive failed: workspaceRegistry unavailable/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('archiveTicketSessions archives every settled ticket session once, dryRun has no side effects', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-batch-'))
+  const state = root + '-state'
+  try {
+    const repo = makeRepo(root, 'demo')
+    const { ctx, archiveCalls } = fakeWorkerCtx()
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, ticketArchiveSession: false, localRoots: [root] }
+    const a = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'a', dir: repo })
+    await runTicket(ctx, config, a.ticket.id, {})
+    const b = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'b', dir: repo })
+    await runTicket(ctx, config, b.ticket.id, {})
+    assert.equal(archiveCalls.length, 0, 'per-ticket archive was disabled')
+    const dry = await archiveTicketSessions(ctx, config, { dryRun: true })
+    assert.equal(dry.dryRun, true)
+    assert.equal(dry.executed, false)
+    assert.equal(dry.total, 2)
+    assert.equal(archiveCalls.length, 0)
+    const out = await archiveTicketSessions(ctx, config)
+    assert.equal(out.executed, true)
+    assert.equal(out.total, 2)
+    assert.equal(out.archived, 2)
+    assert.equal(out.failed, 0)
+    assert.equal(archiveCalls.length, 2)
+    const again = await archiveTicketSessions(ctx, config)
+    assert.equal(again.total, 2)
+    assert.equal(again.archived, 2, 'idempotent: archiveSession accepts already-archived ids')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
     fs.rmSync(state, { recursive: true, force: true })

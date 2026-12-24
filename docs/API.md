@@ -135,6 +135,7 @@
 | POST | `/ticket/cancel` | `id` | 取消工单；安全动作 |
 | POST | `/ticket/retry` | `id`；可选 `run`、`dryRun` | 重试 failed / cancelled / skipped 工单 |
 | POST | `/ticket/poll` | 可选 `platform`、`project`、`run`、`dryRun` | 扫描触发并入队 |
+| POST | `/ticket/sessions/archive` | 可选 `dryRun` | 一次性归档历史工单 worker 会话（只写本机会话归档状态，不写远端）；`dryRun` 只列出会话 id |
 
 工单路由全部要求 `ticketsEnabled: true`。`/ticket/create`、`/ticket/run`、`/ticket/retry`、`/ticket/poll` 与 `/flow/start` 还要求 `writeEnabled` + `allowRepos`；`/ticket/cancel` 不受写门控。`/flow` 与 `/tickets`、`/ticket` 是只读。
 

@@ -6,6 +6,8 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ### Changed — 0.1.2 usability (ticket sessions, reports, milestones, UI reuse)
 
+- **历史会话一次性清理入口**：新增 `POST /api/dsh-tracker/ticket/sessions/archive` 与 `tracker` action `ticket_sessions_archive`，从 `tickets.json` 取所有已结算工单的 `sessionId` 并通过官方 `workspaceRegistry.archiveSession` 批量归档；`dryRun` 只列出 id。路由数 47 → 48，工具 action 40 → 41。已用它把本机 3 个历史残留会话补进官方归档集（56 → 59）。
+
 - **工单会话不再堆积**：`runTicket` 的 `finally` 现在在工单结算（done/failed/cancelled）后调用 DSH 官方 `workspaceRegistry.archiveSession(sessionId)`；新增 `ticketArchiveSession` 配置（默认**开**，显式 `false` 关闭）与设置页开关、zh/en 文案。归档是 best-effort：服务缺失或 `workspace/session-active` 只写 `warning` + `sessionArchive` 记录与历史，绝不影响工单状态。`ticketCleanup` 语义不变（只清 worktree/分支）。
 - **「复盘」改名「汇总 / 报表」**：页内加 `report.intro` 明示「只读统计报表、不写远端、不记录回顾结论」，周报/站会摘要与跨仓库里程碑进度汇总两块保持不动。
 - **里程碑提为一级页签**：`mode.milestones` 复用远端仓库选择壳并强制显示 `MilestonesView`（管理：新建/编辑/删除），页内提示跨仓库进度汇总在「汇总 / 报表」；二级 Milestone tab 仍在。

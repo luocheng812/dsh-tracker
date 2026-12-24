@@ -53,7 +53,8 @@ const TICKET_ACTIONS = [
   'ticket_retry',
   'ticket_poll',
   'flow',
-  'flow_start'
+  'flow_start',
+  'ticket_sessions_archive'
 ]
 const ACTIONS = [...READ_ACTIONS, ...WRITE_ACTIONS, ...TICKET_ACTIONS, CHANGES_MARK_ACTION]
 
@@ -82,7 +83,7 @@ export const TRACKER_TOOL = {
         type: 'string',
         enum: ACTIONS,
         description:
-          'Read: status | projects | issues | issue | pulls | pull | pull_checks | pull_reviews | pull_readiness | pull_review_comments | milestones | local | local_repo | inbox. Write (needs writeEnabled + agentWrites; shares platform-actions with the HTTP routes): issue_create | issue_update | issue_comment | pull_create | pull_comment | pull_review_comment | pull_review | pull_merge | pull_close | pull_ready | milestone_create | milestone_update | milestone_delete. Tickets (needs ticketsEnabled; ticket_create/ticket_run/ticket_retry/ticket_poll additionally need writeEnabled + agentWrites, ticket_cancel does not): tickets | ticket | ticket_create | ticket_run | ticket_cancel | ticket_retry | ticket_poll | flow | flow_start. flow is read-only; flow_start is an agent write from an OPEN issue.'
+          'Read: status | projects | issues | issue | pulls | pull | pull_checks | pull_reviews | pull_readiness | pull_review_comments | milestones | local | local_repo | inbox. Write (needs writeEnabled + agentWrites; shares platform-actions with the HTTP routes): issue_create | issue_update | issue_comment | pull_create | pull_comment | pull_review_comment | pull_review | pull_merge | pull_close | pull_ready | milestone_create | milestone_update | milestone_delete. Tickets (needs ticketsEnabled; ticket_create/ticket_run/ticket_retry/ticket_poll additionally need writeEnabled + agentWrites, ticket_cancel does not): tickets | ticket | ticket_create | ticket_run | ticket_cancel | ticket_retry | ticket_poll | flow | flow_start | ticket_sessions_archive (one-shot local archive of historical worker sessions; dryRun lists only). flow is read-only; flow_start is an agent write from an OPEN issue.'
       },
       platform: {
         type: 'string',
