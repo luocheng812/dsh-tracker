@@ -392,6 +392,18 @@
     'local.readonly': '本地 git 只扫描状态，不会 commit / push 或改动你的工作区。远端 Issue / PR 的写入由「可写策略」控制（当前状态见远端页签顶部）。',
     'local.scope': '扫描范围',
     'local.unknownChange': '改动',
+    'links.title': '当前分支关联',
+    'links.hint': '按需查询当前分支对应的 PR 与 issue（只读，不会自动请求 GitHub / Gitee）',
+    'links.find': '查找关联',
+    'links.refresh': '重新查找',
+    'links.pulls': '关联 PR',
+    'links.issues': '关联 Issue',
+    'links.noPulls': '没有找到该分支的 PR',
+    'links.noIssues': '没有找到关联 issue',
+    'links.candidates': '候选编号',
+    'links.state.open': 'open',
+    'links.state.closed': 'closed',
+    'links.state.merged': 'merged',
   }
 
   var EN = {
@@ -786,5 +798,17 @@
     'settings.ticketPreset': 'Worker preset (ticketPreset)',
     'settings.ticketPreset.hint': 'DSH agent preset for the worker session; default standard.',
     'settings.ticketTimeoutSec': 'Worker timeout (seconds, ticketTimeoutSec)',
-    'settings.ticketTimeoutSec.hint': 'Max run time per ticket, 30–3600 seconds, default 1200. On timeout the worker is cancelled and the ticket fails.'
+    'settings.ticketTimeoutSec.hint': 'Max run time per ticket, 30–3600 seconds, default 1200. On timeout the worker is cancelled and the ticket fails.',
+    'links.title': 'Current branch links',
+    'links.hint': 'Look up the PRs and issues for the current branch on demand (read-only; never auto-fetches)',
+    'links.find': 'Find links',
+    'links.refresh': 'Look up again',
+    'links.pulls': 'Linked PRs',
+    'links.issues': 'Linked issues',
+    'links.noPulls': 'No PR found for this branch',
+    'links.noIssues': 'No linked issue found',
+    'links.candidates': 'Candidates',
+    'links.state.open': 'open',
+    'links.state.closed': 'closed',
+    'links.state.merged': 'merged'
   }

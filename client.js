@@ -490,6 +490,18 @@
     'local.readonly': '本地 git 只扫描状态，不会 commit / push 或改动你的工作区。远端 Issue / PR 的写入由「可写策略」控制（当前状态见远端页签顶部）。',
     'local.scope': '扫描范围',
     'local.unknownChange': '改动',
+    'links.title': '当前分支关联',
+    'links.hint': '按需查询当前分支对应的 PR 与 issue（只读，不会自动请求 GitHub / Gitee）',
+    'links.find': '查找关联',
+    'links.refresh': '重新查找',
+    'links.pulls': '关联 PR',
+    'links.issues': '关联 Issue',
+    'links.noPulls': '没有找到该分支的 PR',
+    'links.noIssues': '没有找到关联 issue',
+    'links.candidates': '候选编号',
+    'links.state.open': 'open',
+    'links.state.closed': 'closed',
+    'links.state.merged': 'merged',
   }
 
   var EN = {
@@ -884,7 +896,19 @@
     'settings.ticketPreset': 'Worker preset (ticketPreset)',
     'settings.ticketPreset.hint': 'DSH agent preset for the worker session; default standard.',
     'settings.ticketTimeoutSec': 'Worker timeout (seconds, ticketTimeoutSec)',
-    'settings.ticketTimeoutSec.hint': 'Max run time per ticket, 30–3600 seconds, default 1200. On timeout the worker is cancelled and the ticket fails.'
+    'settings.ticketTimeoutSec.hint': 'Max run time per ticket, 30–3600 seconds, default 1200. On timeout the worker is cancelled and the ticket fails.',
+    'links.title': 'Current branch links',
+    'links.hint': 'Look up the PRs and issues for the current branch on demand (read-only; never auto-fetches)',
+    'links.find': 'Find links',
+    'links.refresh': 'Look up again',
+    'links.pulls': 'Linked PRs',
+    'links.issues': 'Linked issues',
+    'links.noPulls': 'No PR found for this branch',
+    'links.noIssues': 'No linked issue found',
+    'links.candidates': 'Candidates',
+    'links.state.open': 'open',
+    'links.state.closed': 'closed',
+    'links.state.merged': 'merged'
   }
 
   var CSS = `
@@ -1425,6 +1449,12 @@
 .dtr-inbox-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .dtr-inbox-body .title { display: block; }
 .dtr-inbox-body .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.dtr-links { display: flex; flex-direction: column; gap: 4px; }
+.dtr-link-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--dtr-line-soft); color: var(--dtr-text); text-decoration: none; }
+.dtr-root a.dtr-link-row:hover { text-decoration: none; background: var(--dtr-well); }
+.dtr-link-title { flex: 1; min-width: 140px; font-weight: 550; }
+.dtr-link-branch { color: var(--dtr-text-3); font-size: 11px; }
+.dtr-local-links .dtr-lsec-head { justify-content: space-between; }
 `
 
   function EntryIcon(props) {
@@ -2626,6 +2656,77 @@
       h('p', { className: 'dtr-lnote' }, t('local.readonly')))
   }
 
+  /* Local ↔ remote branch links (#29): current local branch → matching PRs → closing issues. On demand only. */
+  function LocalLinks(props) {
+    var dir = props.dir
+    var linksHook = React.useState(null)
+    var links = linksHook[0]
+    var setLinks = linksHook[1]
+    var loadingHook = React.useState(false)
+    var loading = loadingHook[0]
+    var setLoading = loadingHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var seqRef = React.useRef(0)
+
+    React.useEffect(function () {
+      seqRef.current++
+      setLinks(null)
+      setError(null)
+      setLoading(false)
+    }, [dir])
+
+    function load() {
+      var seq = ++seqRef.current
+      setLoading(true)
+      setError(null)
+      api('local/links?dir=' + encodeURIComponent(dir))
+        .then(function (value) { if (seq !== seqRef.current) return; setLinks(value); setLoading(false) })
+        .catch(function (err) { if (seq !== seqRef.current) return; setError(err); setLoading(false) })
+    }
+
+    var stateLabel = function (s) { return t('links.state.' + s) || s }
+
+    function row(key, href, num, title, extra) {
+      return h('a', { key: key, className: 'dtr-link-row', href: href || '#', target: '_blank', rel: 'noreferrer' },
+        h('span', { className: 'num' }, num),
+        h('span', { className: 'dtr-link-title' }, title),
+        extra || null)
+    }
+
+    var body = null
+    if (links) {
+      var pullRows = (links.pulls || []).map(function (p) {
+        return row('pr-' + p.number, p.url, '!' + p.number, p.title,
+          h('span', { className: 'dtr-link-meta' },
+            h('span', { className: 'dtr-lbadge muted' }, stateLabel(p.state)),
+            p.isDraft ? h('span', { className: 'dtr-lbadge muted' }, t('inbox.draft')) : null,
+            p.head ? h('span', { className: 'dtr-link-branch' }, p.head + ' → ' + p.base) : null))
+      })
+      var issueRows = (links.issues || []).map(function (it) {
+        return row('issue-' + it.number, it.url, '#' + it.number, it.title, h('span', { className: 'dtr-lbadge muted' }, stateLabel(it.state)))
+      })
+      body = h('div', null,
+        (links.errors || []).length ? h('div', { className: 'dtr-note', role: 'status' }, links.errors.map(function (e) { return e.code + ': ' + e.message }).join('; ')) : null,
+        links.supported === false ? null : h('div', null,
+          h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('links.pulls')), h('span', { className: 'dtr-lsec-count' }, (links.pulls || []).length)),
+          pullRows.length === 0 ? h('p', { className: 'dtr-lzero' }, t('links.noPulls')) : h('div', { className: 'dtr-links' }, pullRows)),
+        links.supported === false ? null : h('div', null,
+          h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('links.issues')), h('span', { className: 'dtr-lsec-count' }, (links.issues || []).length)),
+          issueRows.length === 0 ? h('p', { className: 'dtr-lzero' }, t('links.noIssues')) : h('div', { className: 'dtr-links' }, issueRows)),
+        (links.candidateIssueNumbers || []).length ? h('p', { className: 'dtr-lzero' }, t('links.candidates') + ': ' + links.candidateIssueNumbers.map(function (n) { return '#' + n }).join(' ')) : null)
+    }
+
+    return h('div', { className: 'dtr-lsec dtr-local-links' },
+      h('div', { className: 'dtr-lsec-head' },
+        h('h4', null, t('links.title')),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: loading }, loading ? t('loading') : links ? t('links.refresh') : t('links.find'))),
+      h('p', { className: 'dtr-lzero' }, t('links.hint')),
+      error ? h(ErrorBanner, { error: error }) : null,
+      body)
+  }
+
   function repoCountIsZero(snap) {
     return !snap || !snap.repos || snap.repos.length === 0
   }
@@ -2727,7 +2828,8 @@
         }))),
       h('div', { className: 'dtr-lsec' },
         h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.remote'))),
-        repo.remote ? h('code', { className: 'dtr-remoteurl' }, repo.remote) : h('p', { className: 'dtr-lzero' }, t('local.remote.none'))))
+        repo.remote ? h('code', { className: 'dtr-remoteurl' }, repo.remote) : h('p', { className: 'dtr-lzero' }, t('local.remote.none'))),
+      h(LocalLinks, { dir: repo.dir }))
   }
 
   /* ---- M2 ticket view: durable work orders + worker sessions ---- */

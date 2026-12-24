@@ -212,3 +212,29 @@ test('GitHub getPullChecks reports requiredKnown=false when branch protection is
   assert.deepEqual(checks.missing, [])
   assert.equal(checks.satisfied, true, 'visible checks pass; unknown required policy is surfaced separately')
 })
+
+test('listPulls supports an exact head filter on GitHub (owner:branch)', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    body: [
+      {
+        number: 28,
+        title: 'inbox',
+        state: 'closed',
+        merged_at: '2026-12-24T02:08:45Z',
+        head: { ref: 'feat/26-inbox', sha: 'a' },
+        base: { ref: 'main', sha: 'b' },
+        html_url: 'https://github.com/alice/demo/pull/28',
+        updated_at: '2026-12-24T02:08:45Z'
+      }
+    ]
+  }))
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listPulls({ platform: 'github', host: 'github.com', path: 'alice/demo', id: 'alice/demo' }, { state: 'all', limit: 50, head: 'alice:feat/26-inbox' })
+  const u = new URL(calls[0].url)
+  assert.equal(u.searchParams.get('head'), 'alice:feat/26-inbox')
+  assert.equal(u.searchParams.get('state'), 'all')
+  assert.equal(page.items[0].head.ref, 'feat/26-inbox')
+  const { fetchImpl: f2, calls: c2 } = mockFetch(() => ({ body: [] }))
+  await createGithubAdapter({ token: 't', fetchImpl: f2 }).listPulls({ platform: 'github', host: 'github.com', path: 'alice/demo', id: 'alice/demo' }, { state: 'open' })
+  assert.equal(new URL(c2[0].url).searchParams.has('head'), false)
+})

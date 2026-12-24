@@ -536,4 +536,10 @@
 .dtr-inbox-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .dtr-inbox-body .title { display: block; }
 .dtr-inbox-body .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.dtr-links { display: flex; flex-direction: column; gap: 4px; }
+.dtr-link-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--dtr-line-soft); color: var(--dtr-text); text-decoration: none; }
+.dtr-root a.dtr-link-row:hover { text-decoration: none; background: var(--dtr-well); }
+.dtr-link-title { flex: 1; min-width: 140px; font-weight: 550; }
+.dtr-link-branch { color: var(--dtr-text-3); font-size: 11px; }
+.dtr-local-links .dtr-lsec-head { justify-content: space-between; }
 `

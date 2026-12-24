@@ -197,3 +197,17 @@ test('Gitee review comments filter diff_comment and map new_line/resolved', asyn
   assert.equal(posted.path, 'src/a.js')
   assert.equal(posted.position, 4)
 })
+
+test('listPulls head filter is applied locally for Gitee (the endpoint has no head parameter)', async () => {
+  const { fetchImpl, calls } = mockFetch(() => ({
+    body: [
+      { number: 1, title: 'target', state: 'open', head: { ref: 'feat/26-inbox', sha: 'a' }, base: { ref: 'main', sha: 'b' }, html_url: 'https://gitee.com/a/b/pulls/1' },
+      { number: 2, title: 'other', state: 'open', head: { ref: 'other', sha: 'c' }, base: { ref: 'main', sha: 'b' }, html_url: 'https://gitee.com/a/b/pulls/2' }
+    ]
+  }))
+  const adapter = createGiteeAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listPulls({ platform: 'gitee', host: 'gitee.com', path: 'a/b', id: 'a/b' }, { state: 'all', limit: 50, head: 'feat/26-inbox' })
+  assert.equal(page.items.length, 1)
+  assert.equal(page.items[0].number, 1)
+  assert.equal(new URL(calls[0].url).searchParams.has('head'), false)
+})

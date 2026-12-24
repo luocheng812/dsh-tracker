@@ -170,6 +170,77 @@
       h('p', { className: 'dtr-lnote' }, t('local.readonly')))
   }
 
+  /* Local ↔ remote branch links (#29): current local branch → matching PRs → closing issues. On demand only. */
+  function LocalLinks(props) {
+    var dir = props.dir
+    var linksHook = React.useState(null)
+    var links = linksHook[0]
+    var setLinks = linksHook[1]
+    var loadingHook = React.useState(false)
+    var loading = loadingHook[0]
+    var setLoading = loadingHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var seqRef = React.useRef(0)
+
+    React.useEffect(function () {
+      seqRef.current++
+      setLinks(null)
+      setError(null)
+      setLoading(false)
+    }, [dir])
+
+    function load() {
+      var seq = ++seqRef.current
+      setLoading(true)
+      setError(null)
+      api('local/links?dir=' + encodeURIComponent(dir))
+        .then(function (value) { if (seq !== seqRef.current) return; setLinks(value); setLoading(false) })
+        .catch(function (err) { if (seq !== seqRef.current) return; setError(err); setLoading(false) })
+    }
+
+    var stateLabel = function (s) { return t('links.state.' + s) || s }
+
+    function row(key, href, num, title, extra) {
+      return h('a', { key: key, className: 'dtr-link-row', href: href || '#', target: '_blank', rel: 'noreferrer' },
+        h('span', { className: 'num' }, num),
+        h('span', { className: 'dtr-link-title' }, title),
+        extra || null)
+    }
+
+    var body = null
+    if (links) {
+      var pullRows = (links.pulls || []).map(function (p) {
+        return row('pr-' + p.number, p.url, '!' + p.number, p.title,
+          h('span', { className: 'dtr-link-meta' },
+            h('span', { className: 'dtr-lbadge muted' }, stateLabel(p.state)),
+            p.isDraft ? h('span', { className: 'dtr-lbadge muted' }, t('inbox.draft')) : null,
+            p.head ? h('span', { className: 'dtr-link-branch' }, p.head + ' → ' + p.base) : null))
+      })
+      var issueRows = (links.issues || []).map(function (it) {
+        return row('issue-' + it.number, it.url, '#' + it.number, it.title, h('span', { className: 'dtr-lbadge muted' }, stateLabel(it.state)))
+      })
+      body = h('div', null,
+        (links.errors || []).length ? h('div', { className: 'dtr-note', role: 'status' }, links.errors.map(function (e) { return e.code + ': ' + e.message }).join('; ')) : null,
+        links.supported === false ? null : h('div', null,
+          h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('links.pulls')), h('span', { className: 'dtr-lsec-count' }, (links.pulls || []).length)),
+          pullRows.length === 0 ? h('p', { className: 'dtr-lzero' }, t('links.noPulls')) : h('div', { className: 'dtr-links' }, pullRows)),
+        links.supported === false ? null : h('div', null,
+          h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('links.issues')), h('span', { className: 'dtr-lsec-count' }, (links.issues || []).length)),
+          issueRows.length === 0 ? h('p', { className: 'dtr-lzero' }, t('links.noIssues')) : h('div', { className: 'dtr-links' }, issueRows)),
+        (links.candidateIssueNumbers || []).length ? h('p', { className: 'dtr-lzero' }, t('links.candidates') + ': ' + links.candidateIssueNumbers.map(function (n) { return '#' + n }).join(' ')) : null)
+    }
+
+    return h('div', { className: 'dtr-lsec dtr-local-links' },
+      h('div', { className: 'dtr-lsec-head' },
+        h('h4', null, t('links.title')),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: loading }, loading ? t('loading') : links ? t('links.refresh') : t('links.find'))),
+      h('p', { className: 'dtr-lzero' }, t('links.hint')),
+      error ? h(ErrorBanner, { error: error }) : null,
+      body)
+  }
+
   function repoCountIsZero(snap) {
     return !snap || !snap.repos || snap.repos.length === 0
   }
@@ -271,6 +342,7 @@
         }))),
       h('div', { className: 'dtr-lsec' },
         h('div', { className: 'dtr-lsec-head' }, h('h4', null, t('local.remote'))),
-        repo.remote ? h('code', { className: 'dtr-remoteurl' }, repo.remote) : h('p', { className: 'dtr-lzero' }, t('local.remote.none'))))
+        repo.remote ? h('code', { className: 'dtr-remoteurl' }, repo.remote) : h('p', { className: 'dtr-lzero' }, t('local.remote.none'))),
+      h(LocalLinks, { dir: repo.dir }))
   }
 
