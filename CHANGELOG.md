@@ -6,6 +6,8 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ### Changed — 0.1.2 usability (ticket sessions, reports, milestones, UI reuse)
 
+- **远端页签不再挤成一团**：新增全宽平台导航条（`dtr-platformbar`），「全部 / GitHub / Gitee / 工蜂」各带色点与仓库计数，选中态明确；账号状态 chip 收紧（登录名移到 `title`）；左侧仓库列表按平台分组并显示组标题与数量。移除卡片内重复的平台 Segmented 筛选。CSS 只用 `--dsw-alias-*` 派生 token，窄屏隐藏 hint。
+
 - **历史会话一次性清理入口**：新增 `POST /api/dsh-tracker/ticket/sessions/archive` 与 `tracker` action `ticket_sessions_archive`，从 `tickets.json` 取所有已结算工单的 `sessionId` 并通过官方 `workspaceRegistry.archiveSession` 批量归档；`dryRun` 只列出 id。路由数 47 → 48，工具 action 40 → 41。已用它把本机 3 个历史残留会话补进官方归档集（56 → 59）。
 
 - **工单会话不再堆积**：`runTicket` 的 `finally` 现在在工单结算（done/failed/cancelled）后调用 DSH 官方 `workspaceRegistry.archiveSession(sessionId)`；新增 `ticketArchiveSession` 配置（默认**开**，显式 `false` 关闭）与设置页开关、zh/en 文案。归档是 best-effort：服务缺失或 `workspace/session-active` 只写 `warning` + `sessionArchive` 记录与历史，绝不影响工单状态。`ticketCleanup` 语义不变（只清 worktree/分支）。

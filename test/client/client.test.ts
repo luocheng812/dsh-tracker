@@ -2134,3 +2134,40 @@ test('milestones is a first-class tab; Reports explains it is read-only statisti
     await ui.unmount()
   }
 })
+
+test('remote platform nav separates platforms, shows counts and groups repositories', async () => {
+  const base = baseRoutes(false)
+  base.projects = { items: [GH, GF], page: { nextPage: null, total: null } }
+  const ui = await mountClient()
+  mountApi(ui, base, [])
+  try {
+    await ui.clickButton('远端 Issue / PR')
+    await ui.flush()
+    await ui.clickButton('刷新')
+    await ui.flush()
+    const bar = ui.container.querySelector('.dtr-platformbar')
+    assert.ok(bar, 'a dedicated platform bar exists')
+    assert.equal(bar.getAttribute('role'), 'tablist')
+    assert.equal(bar.querySelectorAll('.dtr-platformbtn').length, 4, 'all + three platforms')
+    assert.equal(bar.querySelector('.dtr-platformbtn.active').textContent.includes('全部平台'), true)
+    // Each button carries its own platform count, so platforms no longer squeeze into one chip row.
+    assert.match(bar.textContent, /GitHub/)
+    assert.match(bar.textContent, /Gitee/)
+    assert.match(bar.textContent, /工蜂/)
+    assert.equal(ui.container.querySelectorAll('.dtr-repogroup').length, 2, 'repositories are grouped by platform')
+    assert.match(ui.container.querySelector('.dtr-repogroup-head').textContent, /GitHub/)
+    // Account status chips stay compact; login moved to the title attribute.
+    const chip = ui.container.querySelector('.dtr-chip.ok')
+    assert.ok(chip)
+    assert.match(chip.getAttribute('title') || '', /alice/)
+    assert.equal(chip.textContent.includes('alice'), false)
+    // The old in-card platform segmented control is gone.
+    assert.equal(ui.container.querySelector('.dtr-repos-card .dtr-tabs'), null)
+    await ui.clickButton('工蜂')
+    await ui.flush()
+    assert.equal(ui.container.querySelectorAll('.dtr-repogroup').length, 1)
+    assert.equal(ui.container.querySelectorAll('.dtr-repo').length, 1)
+  } finally {
+    await ui.unmount()
+  }
+})
