@@ -218,7 +218,7 @@ export function parseSettingsUpdate(body: any): { patch: Record<string, any>; to
     for (const raw of body.allowRepos) {
       const repo = String(raw ?? '').trim()
       if (!repo) continue
-      if (!isValidProjectEntry(repo)) invalid(`allowRepos entry is not a valid project path: ${repo}`)
+      if (repo !== '*' && !isValidProjectEntry(repo)) invalid(`allowRepos entry must be '*' or a valid project path: ${repo}`)
       if (!repos.includes(repo)) repos.push(repo)
     }
     patch.allowRepos = repos

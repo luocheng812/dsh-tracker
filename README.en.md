@@ -107,7 +107,7 @@ The settings page edits tokens, write policy, `localRoots`, attention rules, the
 | `writeEnabled` | `false` | Allow writes (UI and host routes) | yes |
 | `agentWrites` | `false` | Allow `tracker` write actions (also needs `writeEnabled`) | yes |
 | `dryRun` | `false` | All writes return a plan without upstream writes | yes |
-| `allowRepos` | `[]` | Writable repository allowlist; empty = unrestricted. Gongfeng supports nested `group/subgroup/repo` | yes |
+| `allowRepos` | `[]` | Writable repository allowlist; **empty denies all writes** (safe default); `['*']` allows any repository (not recommended). Gongfeng supports nested `group/subgroup/repo` | yes |
 | `allowHosts` | `[]` | Extra allowed API hostnames (needed for non-built-in hosts) | yes |
 | `localRoots` | `[]` | Local scan roots (one absolute path per line) | yes |
 | `localAttentionBehind` / `localAttentionNoUpstream` / `localAttentionStaleDays` | `false` / `false` / `0` | Extra attention rules | yes |

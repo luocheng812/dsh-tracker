@@ -72,7 +72,7 @@ function status(writeEnabled = false): any {
   return {
     accounts: [{ platform: 'github', host: 'github.com', authenticated: true, login: 'alice' }],
     problems: [],
-    policy: { writeEnabled, allowRepos: [] },
+    policy: { writeEnabled, allowRepos: ['*'] },
     capabilities: CAPS
   }
 }
@@ -620,7 +620,7 @@ test('a stale local snapshot response does not overwrite a newer refresh result'
 
 test('UI shows dry-run chip when writeEnabled + dryRun policy is on', async () => {
   const base = baseRoutes(true)
-  base.status = { ...status(true), policy: { writeEnabled: true, allowRepos: [], dryRun: true } }
+  base.status = { ...status(true), policy: { writeEnabled: true, allowRepos: ['*'], dryRun: true } }
   const { ui } = await openRepo(true, base)
   try {
     assert.match(ui.text(), /dry-run/)

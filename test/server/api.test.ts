@@ -471,7 +471,8 @@ test('routes merge rejects missing expectedHeadSha and still enforces write gati
     async () =>
       new Response(JSON.stringify({ number: 1, state: 'open', head: { sha: 's' }, base: { sha: 'b' }, merged: false }), { status: 200 }),
     {
-      writeEnabled: true
+      writeEnabled: true,
+      allowRepos: ['*']
     }
   )
   const res2 = await routeW('pull/merge').fetch(
@@ -556,7 +557,7 @@ test('cross-site write requests are rejected before any upstream call', async ()
       upstream++
       return new Response(JSON.stringify({ number: 1, state: 'open', labels: [], milestone: null }), { status: 201 })
     },
-    { writeEnabled: true }
+    { writeEnabled: true, allowRepos: ['*'] }
   )
   const make = (site: any) =>
     new Request('http://x/api/dsh-tracker/issue/create', {
@@ -716,7 +717,7 @@ test('create/update routes reject missing titles with invalid before calling ups
       upstream++
       return new Response(JSON.stringify({ number: 1, state: 'open', title: 'T', labels: [], milestone: null }), { status: 201 })
     },
-    { writeEnabled: true }
+    { writeEnabled: true, allowRepos: ['*'] }
   )
   const post = (path: any, body: any) =>
     route(path).fetch(
@@ -881,7 +882,7 @@ test('pull/create rejects whitespace-only title, head or base before upstream', 
       calls++
       return new Response(JSON.stringify({ number: 1, state: 'open' }), { status: 201 })
     },
-    { writeEnabled: true }
+    { writeEnabled: true, allowRepos: ['*'] }
   )
   for (const [field, value] of [
     ['title', '   '],
@@ -1145,7 +1146,7 @@ test('failed write is audited as error and is not cached for idempotency', async
   }
   const { routes } = createRoutes({
     ctx: {},
-    config: { writeEnabled: true, stateDir: dir },
+    config: { writeEnabled: true, allowRepos: ['*'], stateDir: dir },
     loadAccounts: async () => [{ platform: 'github', token: 't' }],
     fetchImpl
   })

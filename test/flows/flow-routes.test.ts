@@ -69,7 +69,7 @@ test('flow_start reads an OPEN issue + comments, creates one deduped trusted tic
         })
       return json({ message: 'unexpected ' + u }, 404)
     }
-    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, localRoots: [root] }
+    const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true, localRoots: [root] }
     const { ctx } = fakeCtx(state)
     const tool = (args: any) =>
       runTracker(
@@ -135,7 +135,7 @@ test('flow_start refuses without agentWrites, without ticketsEnabled, a closed i
       (e: any): any => ({ ok: false, code: e.code, message: e.message })
     )
   try {
-    const base = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+    const base = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true }
     const noAgent = await run(
       { ...base, agentWrites: false },
       { action: 'flow_start', platform: 'github', project: 'alice/demo', number: 5 }
@@ -178,7 +178,10 @@ test('flow routes: GET /flow returns a derived flow and POST /flow/start is writ
       })
     )
     assert.equal(r1.status, 403)
-    const allowed = routes({ writeEnabled: true, ticketsEnabled: true, localRoots: [os.tmpdir()] }, fetchImpl)('flow/start')!
+    const allowed = routes(
+      { writeEnabled: true, allowRepos: ['*'], ticketsEnabled: true, localRoots: [os.tmpdir()] },
+      fetchImpl
+    )('flow/start')!
     const r2 = await allowed.fetch(
       new Request('http://x/api/dsh-tracker/flow/start', {
         method: 'POST',

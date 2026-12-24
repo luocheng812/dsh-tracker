@@ -6,6 +6,8 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ### Changed — 0.1.2 usability (ticket sessions, reports, milestones, UI reuse)
 
+- **安全默认收紧 `allowRepos`**：空数组从「不限制任何可写仓库」改为「**拒绝所有写**」，显式 `['*']` 才恢复旧语义；`policyOf` / `writeAllowed` / `assertWritePolicy` / 客户端 `selectedWritable`、设置页校验、`status` 文案全部同步，`['*']` 通过 `isValidProjectEntry` 之外的白名单特例。所有测试改为显式声明可写范围，新增专门测试覆盖默认拒绝 / 通配 / 精确白名单。
+
 - **里程碑入口去重**：远端 Issue / PR 页签原先的二级 `Milestone` tab 与一级「里程碑」页签都渲染 `MilestonesView`，造成重复入口与用户困惑。现在二级 tab 只剩 Issue / PR，远端页签给出指路说明，一级「里程碑」成为唯一管理入口（查看 / 新建 / 编辑 / 删除）；跨仓库进度汇总仍在「汇总 / 报表」。
 
 - **远端页签不再挤成一团**：新增全宽平台导航条（`dtr-platformbar`），「全部 / GitHub / Gitee / 工蜂」各带色点与仓库计数，选中态明确；账号状态 chip 收紧（登录名移到 `title`）；左侧仓库列表按平台分组并显示组标题与数量。移除卡片内重复的平台 Segmented 筛选。CSS 只用 `--dsw-alias-*` 派生 token，窄屏隐藏 hint。

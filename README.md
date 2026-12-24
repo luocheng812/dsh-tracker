@@ -115,7 +115,7 @@
 | `writeEnabled` | `false` | 是否允许写操作（界面与 Host） | ✅ |
 | `agentWrites` | `false` | 是否允许 `tracker` 工具的写 action（还需 `writeEnabled`） | ✅ |
 | `dryRun` | `false` | 所有写操作只返回计划，不发上游写请求 | ✅ |
-| `allowRepos` | `[]` | 可写仓库白名单；空 = 不限制。工蜂支持多级 `group/subgroup/repo` | ✅ |
+| `allowRepos` | `[]` | 可写仓库白名单；**空 = 拒绝所有写**（安全默认）；`['*']` = 允许任意仓库（不推荐）。工蜂支持多级 `group/subgroup/repo` | ✅ |
 | `allowHosts` | `[]` | 额外允许的 API 主机名（非内置主机时需填写） | ✅ |
 | `localRoots` | `[]` | 本地扫描根目录（每行一个绝对路径） | ✅ |
 | `localAttentionBehind` / `localAttentionNoUpstream` / `localAttentionStaleDays` | `false` / `false` / `0` | 额外「需要注意」规则 | ✅ |

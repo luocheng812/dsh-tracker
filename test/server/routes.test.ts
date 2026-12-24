@@ -1,3 +1,5 @@
+import { policyOf } from '../../src/host/services/policy.ts'
+import { writeAllowed, assertWritePolicy } from '../../src/host/services/writegateway.ts'
 /** Host routes + registry + config resolution tests (ported from test/routes.test.mjs). */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -212,4 +214,15 @@ test('resolveAccountsWithCli falls back to gh token when configured', async (t) 
 
 test('readGhToken returns empty for a nonexistent explicit command', () => {
   assert.equal(readGhToken('Z:/no-such-gh-command.exe'), '')
+})
+
+test('empty allowRepos denies writes by default; wildcard opts back in', async () => {
+  const deny = policyOf({ writeEnabled: true })
+  assert.equal(writeAllowed(deny, 'alice/demo'), false)
+  assert.throws(() => assertWritePolicy(deny, 'github', 'alice/demo'), /no writable repositories configured/)
+  const all = policyOf({ writeEnabled: true, allowRepos: ['*'] })
+  assert.equal(writeAllowed(all, 'anything/goes'), true)
+  const exact = policyOf({ writeEnabled: true, allowRepos: ['alice/demo'] })
+  assert.equal(writeAllowed(exact, 'alice/demo'), true)
+  assert.equal(writeAllowed(exact, 'bob/other'), false)
 })
