@@ -40,7 +40,7 @@ src/
       milestone-summary.ts  readiness.ts  ticket-policy.ts
     services/                 应用服务（I/O、状态、编排）
       config.ts  policy.ts  governance.ts  writegateway.ts  platform-actions.ts  project.ts
-      settings.ts  skill.ts  localgit.ts  localprefs.ts  lastseen.ts
+      settings.ts  skill.ts  localgit.ts  localprefs.ts  lastseen.ts  ticket-runner.ts (execution helpers)
       ticket-store.ts  tickets.ts  flow-start.ts
     platforms/                平台适配器
       errors.ts  shared.ts  http.ts  registry.ts
@@ -50,7 +50,7 @@ src/
     tools/                    tracker 工具（参数映射 → services）
       index.ts  read.ts  write.ts  toolwrite.ts  tickets.ts
   client/                     浏览器端（React + TypeScript）
-    index.ts  App.ts  settings.ts  api.ts  i18n.ts  styles.ts  h.ts  types.ts
+    index.ts  App.ts  settings.ts  api.ts  i18n.ts (locale plumbing)  i18n.zh.ts / i18n.en.ts (dictionaries)  styles.ts  h.ts  types.ts
     components/common.ts
     views/                   LocalView  TicketsView  IssuesView  MilestonesView  PullsView  InboxView
                              ChangesStrip  MilestoneProgressView  WeeklyDigestView  LocalPrefControls
