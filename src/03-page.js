@@ -526,6 +526,9 @@
     var reviewsHook = React.useState(null)
     var reviews = reviewsHook[0]
     var setReviews = reviewsHook[1]
+    var readinessHook = React.useState(null)
+    var readiness = readinessHook[0]
+    var setReadiness = readinessHook[1]
     var inlinePathHook = React.useState('')
     var inlinePath = inlinePathHook[0]
     var setInlinePath = inlinePathHook[1]
@@ -568,6 +571,12 @@
       setChecks(null)
       setReviewComments(null)
       setReviews(null)
+      setReadiness(null)
+      if (hasCap(caps, 'pulls', 'readiness')) {
+        api(withParams('pull/readiness', { platform: platform, project: path, number: pull.number })).then(function (r) {
+          if (seq === openSeq.current) setReadiness(r)
+        }).catch(function (err) { if (seq === openSeq.current) setReadiness({ error: err.message }) })
+      }
       if (hasCap(caps, 'pulls', 'checks')) {
         api(withParams('pull/checks', { platform: platform, project: path, number: pull.number })).then(function (c) {
           if (seq === openSeq.current) setChecks(c)
@@ -678,6 +687,25 @@
           canClose ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: false }, t('pulls.close') + ' #' + pull.number + '?') } }, t('pulls.close')) : null,
           canReopen ? h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { runAction('pull/close', { reopen: true }, t('pulls.reopen') + ' #' + pull.number + '?') } }, t('pulls.reopen')) : null) : null,
         !props.writeEnabled && pull ? h('div', { className: 'dtr-note' }, t('write.disabled')) : null,
+        hasCap(caps, 'pulls', 'readiness') ? h('div', { className: 'dtr-readiness' },
+          h('h3', null, h(Glyph, { name: 'check', size: 14 }), ' ', t('pulls.readiness'),
+            h('button', { type: 'button', className: 'dtr-btn', style: { marginLeft: 'auto' }, onClick: function () { if (selected !== null) openPull({ number: selected }) } }, h(Glyph, { name: 'refresh', size: 12 }), t('pulls.readiness.refresh'))),
+          !readiness ? h(Empty, { loading: true }, t('loading')) : readiness.error ? h('div', { className: 'dtr-note' }, t('pulls.readiness.unavailable') + ': ' + String(readiness.error)) : h('div', null,
+            h('div', { className: 'dtr-kv' },
+              h('span', { className: 'dtr-badge ' + (readiness.ready ? (readiness.uncertain || (readiness.warnings && readiness.warnings.length) ? 'muted' : 'ok') : 'bad') }, readiness.ready ? (readiness.uncertain || (readiness.warnings && readiness.warnings.length) ? t('pulls.readiness.readyWithUnknown') : t('pulls.readiness.ready')) : t('pulls.readiness.notReady')),
+              h('span', null, t('pulls.readiness.mergeable') + ': ' + (readiness.mergeable === true ? (isEnglish() ? 'yes' : '可以') : readiness.mergeable === false ? t('pulls.readiness.mergeable.false') : t('pulls.readiness.mergeable.null'))),
+              readiness.mergeableState ? h('span', null, 'mergeableState: ' + readiness.mergeableState) : null,
+              readiness.reviewDecision ? h('span', null, 'reviewDecision: ' + readiness.reviewDecision) : null,
+              readiness.reviews ? h('span', null, 'approve ' + readiness.reviews.approved + ' / changes_requested ' + readiness.reviews.changesRequested) : null,
+              readiness.unresolvedReviewComments ? h('span', null, t('pulls.reviewComments.unresolved') + ': ' + readiness.unresolvedReviewComments) : null),
+            readiness.blockers && readiness.blockers.length ? h('div', null,
+              h('div', { className: 'dtr-note' }, t('pulls.readiness.blockers')),
+              h('ul', { className: 'dtr-readiness-list' }, readiness.blockers.map(function (b, i) { return h('li', { key: 'b-' + i }, t('pulls.readiness.blocker.' + b) === 'pulls.readiness.blocker.' + b ? b : t('pulls.readiness.blocker.' + b)) }))) : null,
+            readiness.warnings && readiness.warnings.length ? h('div', null,
+              h('div', { className: 'dtr-note' }, t('pulls.readiness.warnings')),
+              h('ul', { className: 'dtr-readiness-list' }, readiness.warnings.map(function (w, i) { return h('li', { key: 'w-' + i }, t('pulls.readiness.warning.' + w) === 'pulls.readiness.warning.' + w ? w : t('pulls.readiness.warning.' + w)) }))) : null,
+            readiness.checks ? h('div', { className: 'dtr-note' }, 'CI: ' + readiness.checks.state + ' · ' + (readiness.checks.satisfied ? t('pulls.checks.satisfied') : t('pulls.checks.notSatisfied')) + (readiness.checks.stale ? ' · ' + t('pulls.checks.stale') : '') + (readiness.checks.requiredKnown === false ? ' · ' + t('pulls.readiness.warning.required-checks-unknown') : '')) : null,
+            h('div', { className: 'dtr-note' }, t('pulls.readiness.note')))) : null,
         hasCap(caps, 'pulls', 'checks') ? h('div', { className: 'dtr-checks' },
           h('h3', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.checks'),
             checks && checks.state ? h('span', { className: 'dtr-badge ' + (checks.state === 'success' ? 'ok' : checks.state === 'failure' ? 'bad' : 'muted') }, t('pulls.checks.state.' + checks.state) || checks.state) : null,
@@ -692,6 +720,11 @@
               h('span', { className: 'dtr-check-state ' + tone }, c.conclusion || c.status || ''),
               c.url ? h('a', { href: c.url, target: '_blank', rel: 'noreferrer' }, t('pulls.checks.open') + ' ↗') : null)
           })),
+          checks && checks.stale ? h('div', { className: 'dtr-note' }, t('pulls.checks.stale')) : null,
+          checks && checks.requiredKnown === false ? h('div', { className: 'dtr-note' }, t('pulls.checks.requiredKnown') + ': ' + t('pulls.readiness.warning.required-checks-unknown')) : null,
+          checks && checks.requiredKnown === true ? h('div', { className: 'dtr-note' }, t('pulls.checks.requiredKnown') + ': ' + (checks.required && checks.required.length ? checks.required.join(', ') : '(none)') + (checks.missing && checks.missing.length ? ' · ' + t('pulls.checks.missing') + ': ' + checks.missing.join(', ') : '')) : null,
+          checks && checks.satisfied === false && checks.state === 'success' && checks.requiredKnown !== false ? h('div', { className: 'dtr-note' }, t('pulls.checks.notSatisfied')) : null,
+          checks && checks.satisfied === true ? h('div', { className: 'dtr-note' }, t('pulls.checks.satisfied')) : null,
           checks && checks.sha ? h('div', { className: 'dtr-note', style: { marginTop: '6px' } }, t('pulls.checks.sha') + ' ' + String(checks.sha).slice(0, 12)) : null) : null,
         hasCap(caps, 'pulls', 'reviews') ? h('div', { className: 'dtr-reviews' },
           h('h3', null, h(Glyph, { name: 'review', size: 14 }), ' ', t('pulls.reviews')),

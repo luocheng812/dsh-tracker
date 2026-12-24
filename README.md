@@ -117,19 +117,21 @@
 
 **读**（始终可用）：
 
-| `action`               | 必填                  | 作用                                                                                                      |
-| ---------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `status`               | —                     | 已连接 / 未连接账号、写策略（writeEnabled / agentWrites / dryRun / allowRepos）                           |
-| `projects`             | —                     | 可见仓库列表（可选 `platform`、`q`、`page`、`limit`）                                                     |
-| `issues`               | `platform`, `project` | Issue 列表（可选 `state`=`open`/`closed`/`all`、`q`、`labels`、`assignee`、`milestone`、`page`、`limit`） |
-| `issue`                | 上述 + `number`       | 单个 Issue 详情（正文、标签、负责人、Milestone、评论）                                                    |
-| `pulls`                | `platform`, `project` | Pull Request / MR 列表（可选 `state`、`page`、`limit`）                                                   |
-| `pull`                 | 上述 + `number`       | 单个 PR 详情（分支、head SHA、增删行统计、正文、评论）                                                    |
-| `pull_checks`          | 上述 + `number`       | PR head 的 CI 检查与汇总状态                                                                              |
-| `pull_review_comments` | 上述 + `number`       | 行内评审评论（文件 / 行号 / 是否已解决）                                                                  |
-| `milestones`           | `platform`, `project` | Milestone 列表（可选 `state`）                                                                            |
-| `local`                | —                     | 本机 git 仓库快照（`dir` 可精确过滤）                                                                     |
-| `local_repo`           | `dir`                 | 单仓库详情（变更文件、未推送提交、最近提交、分支）                                                        |
+| `action`               | 必填                  | 作用                                                                                                                                      |
+| ---------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`               | —                     | 已连接 / 未连接账号、写策略（writeEnabled / agentWrites / dryRun / allowRepos）                                                           |
+| `projects`             | —                     | 可见仓库列表（可选 `platform`、`q`、`page`、`limit`）                                                                                     |
+| `issues`               | `platform`, `project` | Issue 列表（可选 `state`=`open`/`closed`/`all`、`q`、`labels`、`assignee`、`milestone`、`page`、`limit`）                                 |
+| `issue`                | 上述 + `number`       | 单个 Issue 详情（正文、标签、负责人、Milestone、评论）                                                                                    |
+| `pulls`                | `platform`, `project` | Pull Request / MR 列表（可选 `state`、`page`、`limit`）                                                                                   |
+| `pull`                 | 上述 + `number`       | 单个 PR 详情（分支、head SHA、增删行统计、正文、评论）                                                                                    |
+| `pull_checks`          | 上述 + `number`       | PR head 的 CI 检查与汇总状态；含 `requiredKnown` / `required` / `missing` / `satisfied` / `stale`（`state=none` 不算通过）                |
+| `pull_reviews`         | 上述 + `number`       | 已提交的评审（state / 作者 / body），只读                                                                                                 |
+| `pull_readiness`       | 上述 + `number`       | 只读的合并就绪度建议：`ready` / `uncertain` / `blockers` / `warnings` + mergeable、reviewDecision、checks、reviews 汇总；不写、不自动合并 |
+| `pull_review_comments` | 上述 + `number`       | 行内评审评论（文件 / 行号 / 是否已解决）                                                                                                  |
+| `milestones`           | `platform`, `project` | Milestone 列表（可选 `state`）                                                                                                            |
+| `local`                | —                     | 本机 git 仓库快照（`dir` 可精确过滤）                                                                                                     |
+| `local_repo`           | `dir`                 | 单仓库详情（变更文件、未推送提交、最近提交、分支）                                                                                        |
 
 **写**（**必须**同时满足 `writeEnabled: true` 与 `agentWrites: true`；默认 `agentWrites` 关闭；仍受 `allowRepos` / `dryRun` / 审计约束）。每个写 action 直接调用与界面**同一条** HTTP 路由，校验、写门控、dry-run、幂等、审计只有一份实现：
 
@@ -300,7 +302,7 @@
 - **平台**：只实现 GitHub 与 Gitee；GitLab 与工蜂（Gongfeng）适配器未实现。
 - **CI/check 状态**：PR 详情读取 head sha 的检查（GitHub：check-runs + legacy commit statuses；Gitee：`commits/{sha}/check-runs`，带 `pull_request_id`）。**不创建/不重跑检查**（那是 CI 服务的职责）；Gitee 的检查项依赖第三方 CI 通过 webhook + API 上报，没有就显示「无检查」。
 - **行内 PR review 评论**：可列出（文件、行号、已解决）并发表。GitHub 用新文件行号 `line` + `side`；Gitee 用 diff 位置 `position`（从 1 起）——面板表单要填对，没有自动从行号换算。已提交评审列表只支持 GitHub（Gitee 无 reviews 端点，`reviews:false`）；Gitee 的整体审查仍是仅 `force`。
-- **PR 相关路由**：`/pull/checks`、`/pull/reviews`、`/pull/review-comments`（GET）与 `/pull/review-comment`（POST，写入动作，走统一门控）；路由总数 36。
+- **PR 相关路由**：`/pull/checks`（含 required/stale/satisfied）、`/pull/reviews`、`/pull/readiness`（只读就绪度汇总）、`/pull/review-comments`（GET）与 `/pull/review-comment`（POST，写入动作，走统一门控）；路由总数 38。
 - **Gitee diff**：由认证的 `/repos/{owner}/{repo}/pulls/{n}/files` 接口一次取回（`per_page=100`）并按条目 `patch` 重建统一 diff（含 `diff --git`、`---`/`+++`、hunk；Gitee 的 `patch.diff` 本身从 `@@` 开始，文件头是本地补的）。当前 Gitee 公开文档没有列出该接口的 `page` 参数，实测 `per_page`/`page` 不生效；本实现因此只取一次，返回满 100 条时标记 `truncated: true` 并显示「Gitee 的 files 接口最多返回 100 个文件，当前 diff 可能不完整」——**这是保守上限，不是对平台实际上限的保证**（若平台返回更多仍可能不完整）。二进制或过大文件没有文本 patch，只显示「Binary or too-large change: diff content omitted by Gitee」/「No textual diff returned by Gitee」等标记行。Gitee 没有把 head SHA 作为合并前置条件传入合并请求的参数，`expectedHeadSha` 只是合并前的读时比对（存在理论上的 TOCTOU 窗口）；GitHub 会把 SHA 一并提交给服务端校验。
 - **合并后删除源分支**：GitHub 在合并成功后**单独** DELETE 源分支；删除失败不会把合并报成失败，而是在返回值里加 `warning` 与 `branchDeleted: false`（成功为 `branchDeleted: true`，未勾选则 `branchDeleted: false`），面板以提示条显示。若 PR 来自 fork，要删除的 head 仓库不在 `allowRepos` 白名单内时**不会删除**，同样返回 `warning` + `branchDeleted: false`（合并本身仍按已授权的 project 进行）。Gitee 把 `prune_source_branch` 随合并请求提交，返回 `branchDeleted: null`（表示未单独确认删除结果），目前没有 warning。
 - **Gitee 搜索**：用 issues 接口的 `q` 参数，不像 GitHub 有独立的 Search API 语义。

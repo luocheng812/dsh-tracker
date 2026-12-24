@@ -221,7 +221,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 37)
+  assert.equal(routes.length, 38)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -517,4 +517,49 @@ test('ticket_create rejects a dir outside localRoots through the tool', async ()
     (error) => error.code === 'forbidden' && /localRoots/.test(error.message)
   )
   assert.equal(fsm.existsSync(state + '/tickets.json'), false)
+})
+
+test('pull_reviews lists submitted reviews read-only; pull_readiness returns an advisory summary and never writes', async () => {
+  const reviews = await run({ action: 'pull_reviews', platform: 'github', project: 'alice/demo', number: 7 })
+  assert.match(reviews, /reviews/)
+  assert.ok(
+    calls.every((c) => c.method === 'GET'),
+    'pull_reviews is read-only'
+  )
+  const ready = await run({ action: 'pull_readiness', platform: 'github', project: 'alice/demo', number: 7 })
+  assert.match(ready, /merge readiness/)
+  assert.match(ready, /暂无已知阻塞/)
+  assert.match(ready, /mergeable: 未知/)
+  assert.match(ready, /requiredKnown=false/)
+  assert.match(ready, /required-checks-unknown/)
+  assert.ok(
+    calls.every((c) => c.method === 'GET'),
+    'pull_readiness is read-only'
+  )
+  assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('pull_readiness'))
+  assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('pull_reviews'))
+})
+
+test('pull_readiness surfaces blockers for draft / pending checks / unresolved comments instead of saying ready', async () => {
+  const fetchImpl2 = async (url) => {
+    const u = String(url)
+    if (u.endsWith('/graphql')) return json({ data: { repository: { pullRequest: { reviewDecision: 'CHANGES_REQUESTED', mergeable: false, mergeStateStatus: 'BLOCKED' } } } })
+    if (u.includes('/commits/abc/check-runs')) return json({ check_runs: [{ name: 'ci', status: 'completed', conclusion: 'success' }] })
+    if (u.includes('/commits/abc/status')) return json({ state: 'success', statuses: [] })
+    if (u.includes('/branches/main/protection')) return json({ required_status_checks: { contexts: ['ci'], checks: [{ context: 'lint' }] } })
+    if (u.includes('/pulls/7/reviews')) return json([{ id: 'r1', state: 'CHANGES_REQUESTED', user: { login: 'bob' }, body: 'please change' }])
+    if (u.includes('/pulls/7/comments')) return json([])
+    if (u.includes('/pulls/7'))
+      return json({ number: 7, node_id: 'PR_7', state: 'open', draft: true, mergeable: true, head: { ref: 'fix', sha: 'abc' }, base: { ref: 'main', sha: 'b' } })
+    return json({})
+  }
+  const out = await runTracker(
+    { action: 'pull_readiness', platform: 'github', project: 'alice/demo', number: 7 },
+    {},
+    { ctx: { get: () => null }, config: {}, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl: fetchImpl2 }
+  )
+  assert.match(out, /就绪: 否/)
+  assert.match(out, /draft/)
+  assert.match(out, /checks-required-missing/)
+  assert.match(out, /review-changes-requested/)
 })

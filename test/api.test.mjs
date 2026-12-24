@@ -329,7 +329,8 @@ test('capability matrix is derived from adapter declarations and lists no unimpl
       checks: 'getPullChecks',
       reviewComments: 'listReviewComments',
       reviewComment: 'createReviewComment',
-      reviews: 'listReviews'
+      reviews: 'listReviews',
+      readiness: 'getPullReadiness'
     }
   }
   for (const platform of ['github', 'gitee']) {
@@ -596,8 +597,8 @@ test('installRoutes registers all routes through the DSH connection and disposes
     }
   }
   const disposers = installRoutes(ctx, {}, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
-  assert.equal(registered.length, 37)
-  assert.equal(disposers.length, 37)
+  assert.equal(registered.length, 38)
+  assert.equal(disposers.length, 38)
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/status'))
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/audit'))
   assert.ok(registered.some((r) => r.path === '/api/dsh-tracker/settings' && r.methods.includes('GET') && r.methods.includes('POST')))
@@ -1222,4 +1223,61 @@ test('pull/ready route is write-gated, requires writeEnabled + allowRepos and re
   )
   assert.equal(ge.status, 400)
   assert.match((await ge.json()).error.message, /not supported/)
+})
+
+test('pull/readiness route returns the advisory summary and marks stale checks against the live head', async () => {
+  const { fetchImpl, calls } = mockFetch((rec) => {
+    const u = rec.url
+    if (u.endsWith('/graphql')) return { body: { data: { repository: { pullRequest: { reviewDecision: 'REVIEW_REQUIRED', mergeable: true, mergeStateStatus: 'CLEAN' } } } } }
+    if (u.includes('/commits/abc/check-runs')) return { body: { check_runs: [{ id: 1, name: 'ci', status: 'completed', conclusion: 'success' }] } }
+    if (u.includes('/commits/abc/status')) return { body: { state: 'success', statuses: [] } }
+    if (u.includes('/branches/main/protection')) return { body: { required_status_checks: { contexts: ['ci'], checks: [{ context: 'ci' }] } } }
+    if (u.includes('/pulls/7/reviews')) return { body: [] }
+    if (u.includes('/pulls/7/comments')) return { body: [] }
+    if (u.includes('/pulls/7')) return { body: { number: 7, node_id: 'PR_7', state: 'open', draft: false, head: { ref: 'fix', sha: 'abc' }, base: { ref: 'main', sha: 'b' } } }
+    return { body: {} }
+  })
+  const route = routesWith(fetchImpl, { writeEnabled: false })('pull/readiness')
+  const res = await route.fetch(new Request('http://x/api/dsh-tracker/pull/readiness?platform=github&project=alice/demo&number=7'))
+  assert.equal(res.status, 200)
+  const value = (await res.json()).value
+  assert.equal(value.ready, false)
+  assert.ok(value.blockers.includes('review-required'))
+  assert.equal(value.mergeable, true)
+  assert.equal(value.reviewDecision, 'REVIEW_REQUIRED')
+  assert.equal(value.checks.state, 'success')
+  assert.equal(value.checks.satisfied, true)
+  // Read-only: only GETs and the read-only GraphQL query (GraphQL always uses POST).
+  assert.ok(
+    calls.every((c) => c.method === 'GET' || (c.method === 'POST' && c.url.endsWith('/graphql') && /^\s*query\b/.test(String(c.body?.query ?? '')))),
+    'readiness route is read-only'
+  )
+  // A checks result for a different SHA must be marked stale and not satisfied.
+  const head = { sha: 'abc' }
+  const driftFetch = async (url, init = {}) => {
+    const u = String(url)
+    if (u.includes('/commits/abc/check-runs')) return new Response(JSON.stringify({ check_runs: [{ name: 'ci', status: 'completed', conclusion: 'success' }] }), { status: 200 })
+    if (u.includes('/commits/abc/status')) {
+      // The head moves right after the checks for the old SHA were read: this is the race the
+      // route's second getPull detects. Subsequent GET /pulls/7 sees the new head.
+      const response = new Response(JSON.stringify({ state: 'success', statuses: [] }), { status: 200 })
+      head.sha = 'moved-sha'
+      return response
+    }
+    if (u.includes('/branches/main/protection')) return new Response(JSON.stringify({ required_status_checks: { contexts: ['ci'] } }), { status: 200 })
+    if (u.endsWith('/graphql'))
+      return new Response(JSON.stringify({ data: { repository: { pullRequest: { reviewDecision: 'APPROVED', mergeable: true, mergeStateStatus: 'CLEAN' } } } }), { status: 200 })
+    if (u.includes('/pulls/7'))
+      return new Response(JSON.stringify({ number: 7, node_id: 'PR_7', state: 'open', draft: false, head: { ref: 'fix', sha: head.sha }, base: { ref: 'main', sha: 'b' } }), {
+        status: 200
+      })
+    return new Response(JSON.stringify({}), { status: 200 })
+  }
+  const staleRoute = routesWith(driftFetch, { writeEnabled: false })('pull/checks')
+  const cr = await staleRoute.fetch(new Request('http://x/api/dsh-tracker/pull/checks?platform=github&project=alice/demo&number=7'))
+  const cv = (await cr.json()).value
+  assert.equal(cv.sha, 'abc')
+  assert.equal(cv.stale, true)
+  assert.equal(cv.satisfied, false)
+  assert.equal(head.sha, 'moved-sha')
 })

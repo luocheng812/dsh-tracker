@@ -67,7 +67,7 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **适配器**（`lib/platforms/gitee.js`）：`getPullChecks`（`/commits/{sha}/check-runs?pull_request_id=`，容忍 `{check_runs}` 或数组）、`listReviewComments`（`comment_type=diff_comment`，`new_line` → `line`，`resolved`）、`createReviewComment`（`path` + `position` diff 位置，不是文件行号）；**无 `listReviews`**（Gitee 无 reviews 端点，`CAPABILITIES.pulls.reviews` 缺省）。
 - **能力矩阵**：GitHub/Gitee 的 `pulls` 新增 `checks` / `reviewComments` / `reviewComment`；GitHub 另有 `reviews`。UI 按 `hasCap` 决定是否请求与渲染，不支持的平台不会发请求。
 - **新路由（25 → 29）**：`GET /pull/checks`、`GET /pull/reviews`、`GET /pull/review-comments`（GET）与 `POST /pull/review-comment`（写入，走 `assertWriteAllowed` + `performWrite` 的 dryRun / 幂等 / 审计；Gitee 必须 `position`，GitHub 必须 `line`）。
-- **工具**：`tracker` 新增只读 `pull_checks`、`pull_review_comments`（与其它 action 一样只发 GET）；工具描述与 schema enum 同步。
+- **工具**：`tracker` 新增只读 `pull_checks`、`pull_review_comments`、`pull_reviews`、`pull_readiness`（只发 GET / 只读 GraphQL query）；工具描述与 schema enum 同步；PR 详情输出 mergeable / reviewDecision。见下文 #11。
 - **runtime skill**：`lib/skill.js` 导出 `registerTrackerSkill`，`apply` 里 `ctx.inject(['skills'], ...)` 调 `skills.register({name:'tracker', source:'runtime', provider:'dsh-tracker', content, description})`；告诉 DSH agent 何时用 `tracker`、各 action 的必填参数和配置入口。没有 skills 服务时不报错。
 - **UI**：PullsView 详情增加 CI 检查（总体状态/每项/详情链接/刷新）、已提交评审（GitHub）、行内评审评论列表与发布表单（path/位置/正文）。`submitInline` 先刷新再 setNotice，成功提示不被清掉。
 - **测试**：适配器 GitHub/Gitee 各 2–3 个、路由 2 个、工具 2 个、client 2 个、skill 1 个；140 tests pass。
@@ -114,6 +114,15 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **push 审计**：autoPr 的 `git push` 成败各写一条 `ticket.push` 审计（via:agent, agent:ticketId, callId），dryRun 跳过时无此条。
 - **`dir` 限域**：`lib/localgit.js` 新增 `dirWithinScanRoots(ctx, config, dir)`（`path.relative` 判断，必须是 `localRoots` 或 DSH workspace 根内的绝对路径）。`createTicket`、`createTicketPlan` 与 `resolveTicketRepo` 三处都校验，越界/相对路径 `forbidden`；历史工单在解析时还会再拒绝一次。
 - **测试**：`test/tickets.test.mjs` +4（路由写门与 dryRun 计划、dryRun+autoPr 不 push、`ticket.push` 审计、dir 限域含历史工单），`test/tools.test.mjs` +2（agentWrites 工单写门 + cancel 可用 + dryRun 预览、tool dir 越界）并更新既有测试配置以开启 `writeEnabled`/`agentWrites`。
+
+## #11：PR 读能力（pull_reviews / mergeable / required checks / 就绪度）
+
+- **`pull_reviews`**：只读工具 action，走 `adapter.listReviews`（GitHub REST `/pulls/{n}/reviews`；Gitee 不支持时 `unsupported`）；`GET /pull/reviews` 路由已存在。
+- **PR 字段**：`mapPull` 增加 `mergeable`（boolean|null，GitHub 仍在计算时为 null）、`mergeableState`、`reviewDecision`（GitHub `getPull` 额外发只读 GraphQL `reviewDecision mergeable mergeStateStatus`；GraphQL 失败/无权限时置 null 并在 warning 中如实说未知）；Gitee 复用同名字段，始终 null。
+- **`pull_checks` 语义**：`getPullChecks` 额外读 GitHub branch protection（`GET /repos/{o}/{r}/branches/{base}/protection`）得到 `requiredKnown` / `required` / `missing` / `satisfied` / `stale`。无权限/404 时 `requiredKnown:false`（不捏造 required，也不假装已满足）；`missing` 只在 known 时计算；`state=none` / 无检查视为未满足。路由与工具都比较 checks sha 与当前 PR head：不一致时 `stale:true, satisfied:false`。
+- **`pull_readiness`**：共享纯函数 `lib/readiness.js` 的 `summarizeReadiness({pull, checks, reviews, reviewComments})`，输出 `{ready, uncertain, blockers[], warnings[], mergeable, mergeableState, reviewDecision, checks, reviews: {total, approved, changesRequested}, unresolvedReviewComments}`，blocker/warning 用稳定 code（如 `draft`、`checks-required-missing`、`checks-stale`、`review-comments-unresolved`）。只看已知数据：未知项进 `warnings` 并令 `ready=false` 之外的 `uncertain=true`，不会把「未知」当通过；`ready` 只表示「未发现已知阻塞」，是**建议**，不会阻止/替代 `pull_merge` 的 `expectedHeadSha` 校验。
+- **入口**：工具 `pull_readiness`、`GET /pull/readiness` 只读路由、PR 详情页「合并就绪度（建议）」面板（blocker/warning/mergeable/reviewDecision，支持 Gitee 的未知语义）；能力矩阵新增 `pulls.readiness`，路由数 38。
+- **测试**：新增 `test/readiness.test.mjs` 6 例（纯逻辑：none/pending/failure、stale、required missing/unknown、draft/conflict/review、无 pull）；`test/github.test.mjs` 3 例（GraphQL 字段、REST-only 时 null、protection 403 → requiredKnown false）；`test/tools.test.mjs` 2 例 + `test/api.test.mjs` 1 例 + `client.test.mjs` 2 例（readiness 面板渲染）。
 
 ## #10：工单 PR 生命周期（Closes、ready、cleanup、新鲜基线）
 
