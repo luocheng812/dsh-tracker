@@ -6,6 +6,8 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ### Changed — 0.1.2 usability (ticket sessions, reports, milestones, UI reuse)
 
+- **大文件拆分**：`src/client/i18n.ts`（974 行，zh/en 字典）拆成 `i18n.zh.ts` / `i18n.en.ts` 两个字典 + 极薄的 locale plumbing（`i18n.ts`），新增 `test/client/i18n.test.ts` 守卫两字典 key 一致；`src/host/services/tickets.ts` 的纯执行 helper（git / worker session / 验收 / 写依赖，约 307 行）移到 `src/host/services/ticket-runner.ts`，`tickets.ts` 从 1113 行降到约 830 行并重新导出公共符号，外部 import 面不变。行为零变化，374 tests。
+
 - **一级导航分组**：6 个页签按「工作区（我的项目 / 远端 / 里程碑）· 协作（工单 / 待我处理）· 洞察（汇总 / 报表）」分区，用组间分隔线与 `aria-label` 明示，不删功能、不改路由；窄屏保持横向滚动。
 
 - **安全默认收紧 `allowRepos`**：空数组从「不限制任何可写仓库」改为「**拒绝所有写**」，显式 `['*']` 才恢复旧语义；`policyOf` / `writeAllowed` / `assertWritePolicy` / 客户端 `selectedWritable`、设置页校验、`status` 文案全部同步，`['*']` 通过 `isValidProjectEntry` 之外的白名单特例。所有测试改为显式声明可写范围，新增专门测试覆盖默认拒绝 / 通配 / 精确白名单。
