@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added — #3 本地仓库 attention 规则（可配置）
+
+- 新 `lib/attention.js` 纯函数：`attentionPolicy`、`attentionReasons`、`daysSinceCommit`、`withAttention`、`applyAttention`。**默认只保留原来的 dirty + ahead**，不打扰；三条可选规则：`localAttentionBehind`（behind>0）、`localAttentionNoUpstream`（无 upstream）、`localAttentionStaleDays`（>0 时按最后提交日期算整天数 ≥ N 天，0 关，上限 3650）。
+- `GET /local` 返回 `repos[].attention = {needs, reasons, staleDays}`、`counts.attention`、`attentionPolicy`；`GET /local/repo` 同；`tracker local` / `local_repo` 工具输出带规则、原因与 `需要注意 N` 计数。
+- 设置：`lib/settings.js` 白名单/校验/描述/保存循环加入三字段；设置页本地目录区新增「需要注意」规则开关与 staleDays 输入（中英文 i18n）。
+- UI：`src/03a-local.js` 的「需要注意」过滤改由 Host 的 `attention.needs` 驱动（旧 Host 无此字段时回退 dirty||ahead），仓库行显示 `需注意 · 落后上游` / `需注意 · 未设上游` / `久未提交 N 天` 徽章，顶部统计带规则提示。
+- 测试：新增 `test/attention.test.mjs` 5 例（默认安静/各规则独立/日期/聚合/路由/settings 校验持久化）、`settings-ui` +1、`client` +2；总 237 tests。文档：README/README.en（规则表与配置表）+ CHANGELOG。
+
 ### Docs — #5 插件详情页的使用说明（locale meta.description）
 
 - DSH 官方约束下 `docs/DETAIL.md` / `docs/DETAIL.zh.md` 必须保持**恰好一行图片**；使用说明改写进 `locale/zh.json`、`locale/en.json` 的 `meta.description`：从侧栏打开、默认「我的项目」本地 git 状态、远端 Issue/Milestone/PR 与 CI/评审、设置入口与写策略、tracker 读写 action、工单引擎与最小 flow、限制（本地只读、Gitee 部分字段可能为空）。中文 816 字 / 英文 1396 字。

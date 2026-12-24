@@ -115,6 +115,14 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **`dir` 限域**：`lib/localgit.js` 新增 `dirWithinScanRoots(ctx, config, dir)`（`path.relative` 判断，必须是 `localRoots` 或 DSH workspace 根内的绝对路径）。`createTicket`、`createTicketPlan` 与 `resolveTicketRepo` 三处都校验，越界/相对路径 `forbidden`；历史工单在解析时还会再拒绝一次。
 - **测试**：`test/tickets.test.mjs` +4（路由写门与 dryRun 计划、dryRun+autoPr 不 push、`ticket.push` 审计、dir 限域含历史工单），`test/tools.test.mjs` +2（agentWrites 工单写门 + cancel 可用 + dryRun 预览、tool dir 越界）并更新既有测试配置以开启 `writeEnabled`/`agentWrites`。
 
+## #3：本地仓库 attention 规则（可配置阈值）
+
+- `lib/attention.js`：`ATTENTION_DEFAULTS={behind:false,noUpstream:false,staleDays:0}`，`attentionPolicy(config)` 读 `localAttentionBehind` / `localAttentionNoUpstream` / `localAttentionStaleDays`；`attentionReasons(repo,policy,now)` 返回原因 code（dirty/ahead 始终，behind/no-upstream/stale 可选）；`daysSinceCommit(date,now)` 用 `YYYY-MM-DD` UTC 整天数；`withAttention` 加 `attention:{needs,reasons,staleDays}`；`applyAttention(snapshot,config)` 加 `counts.attention` 与 `attentionPolicy`。默认不改变原有 dirty||ahead 行为。
+- `lib/routes.js`：`GET /local` 返回 `applyAttention(scanRepos(...), config)`；`GET /local/repo` 返回 `withAttention(repo, attentionPolicy(config))`。`lib/tools.js` 的 `local` / `local_repo` 输出规则、原因和 `需要注意 N`。
+- `lib/settings.js`：`EDITABLE_KEYS`、`describeSettings.values`、`parseSettingsUpdate`（布尔校验；staleDays 0–3650 取整）和 `saveSettings` 的 `editor.edit` 字段循环全部加三字段。`src/04-settings.js` 在 localRoots 区加 title/两个 toggle/staleDays number 输入并随 policy 保存；`src/01-i18n.js` 中英文。
+- UI `src/03a-local.js`：`isAttention(r)` 优先 `r.attention.needs`（回退 dirty||ahead），`attention`/可见列表都由它决定；行内新增 behind/no-upstream/stale 徽章；顶部 `需要你处理` 统计带 `settings.localAttention` 提示。
+- 测试：`test/attention.test.mjs` 5、`test/settings-ui.test.mjs` +1、`test/client.test.mjs` +2（注：新 client 测试须先点「刷新」让新 handler 的 local 响应生效）。
+
 ## #6：最小 flow（issue → 工单 → worktree → 验收 → PR → merge → 清理）
 
 - **flow 不是新状态库**：`lib/flows.js` 从已有 ticket 字段 + 可选实时 adapter 数据派生 `{ticketId, platform, project, number, title, state, stage, issue, ticket:{trigger,attempts,error,warning,summary,commits,diffStat,verification,cleanup,workerSandbox}, branch, worktree, sessionId, pr, readiness, nextSteps, timeline}`。`stage` 粗粒度：queued / running / verification-failed / awaiting-pr / pr-open / pr-draft / pr-blocked / pr-ready / pr-merged / cleaned / failed / cancelled。`nextStepsFor` 只给建议文本（draft → `pull_ready`，ready → 人 `pull_merge`，「不会自动执行」），**不自动合并**。

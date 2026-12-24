@@ -66,9 +66,13 @@
     React.useEffect(function () { load(tick > 0) }, [tick, load])
 
     var repos = (snap && snap.repos) || []
-    var attention = repos.filter(function (r) { return r.changed.length > 0 || r.ahead > 0 })
+    // Attention comes from the Host (server knows the configured rules); old Hosts without
+    // the field fall back to the original dirty || ahead rule so nothing breaks.
+    var isAttention = function (r) { return r.attention ? r.attention.needs === true : r.changed.length > 0 || r.ahead > 0 }
+    var reasonsOf = function (r) { return r.attention && r.attention.reasons ? r.attention.reasons : [] }
+    var attention = repos.filter(isAttention)
     var visible = repos.filter(function (r) {
-      if (filter === 'attention' && !(r.changed.length > 0 || r.ahead > 0)) return false
+      if (filter === 'attention' && !isAttention(r)) return false
       if (filter === 'dirty' && !(r.changed.length > 0)) return false
       if (filter === 'ahead' && !(r.ahead > 0)) return false
       if (q) {
@@ -117,7 +121,7 @@
     return h('div', { className: 'dtr-local' },
       h('div', { className: 'dtr-stats' },
         h(LocalStat, { value: counts.total, label: t('local.stat.total'), hint: snap.roots && snap.roots.length ? snap.source === 'config' ? t('local.scope') + ': localRoots' : t('local.scope') + ': DSH workspaces' : t('local.empty.all') }),
-        h(LocalStat, { value: attention.length, label: t('local.stat.attention'), alert: attention.length > 0 }),
+        h(LocalStat, { value: attention.length, label: t('local.stat.attention'), alert: attention.length > 0, hint: t('local.stat.attention.hint') }),
         h(LocalStat, { value: counts.dirty, label: t('local.stat.dirty') }),
         h(LocalStat, { value: counts.ahead, label: t('local.stat.ahead') }),
         h(LocalStat, { value: counts.noUpstream, label: t('local.stat.noupstream') })),
@@ -143,6 +147,9 @@
             if (repo.ahead) flags.push(h('span', { key: 'a', className: 'dtr-lbadge ahead' }, t('local.ahead') + ' ' + repo.ahead))
             if (repo.behind) flags.push(h('span', { key: 'b', className: 'dtr-lbadge muted' }, t('local.behind') + ' ' + repo.behind))
             if (!repo.upstream) flags.push(h('span', { key: 'n', className: 'dtr-lbadge muted' }, t('local.noUpstream')))
+            if (reasonsOf(repo).indexOf('behind') >= 0) flags.push(h('span', { key: 'ab', className: 'dtr-lbadge dirty' }, t('local.attention.behind')))
+            if (reasonsOf(repo).indexOf('no-upstream') >= 0) flags.push(h('span', { key: 'an', className: 'dtr-lbadge dirty' }, t('local.attention.noUpstream')))
+            if (reasonsOf(repo).indexOf('stale') >= 0) flags.push(h('span', { key: 'as', className: 'dtr-lbadge dirty' }, t('local.attention.stale') + (repo.attention.staleDays != null ? ' ' + repo.attention.staleDays + t('local.attention.days') : '')))
             return h('button', { key: repo.dir, type: 'button', className: 'dtr-lrepo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { pick(repo) } },
               h('div', { className: 'dtr-lrepo-top' },
                 h('span', { className: 'dtr-lrepo-name' }, repo.name),

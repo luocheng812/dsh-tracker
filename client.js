@@ -333,6 +333,14 @@
     'settings.more.body': '还可通过 profile 的 cordis.patch.yml 配置 stateDir（审计与幂等缓存的目录，默认 %LOCALAPPDATA%\\dsh-tracker，或用环境变量 TRACKER_STATE_DIR）。令牌不接受明文写入配置文件；旧字段 github.token / gitee.token 会被忽略。界面保存会写回 profile patch，并热重载本插件。',
     'settings.localRoots': '本地扫描目录（localRoots）',
     'settings.localRoots.hint': '「我的项目」页要扫描的本地项目根目录：每行一个绝对路径。留空时自动使用 DSH 工作区列表及其父目录，不需要这里配置。',
+    'settings.localAttention.title': '「需要注意」规则（本地仓库）',
+    'settings.localAttention.hint': '默认只把「有未提交改动」和「有未推送提交」算作需要注意。下面三项默认关闭 / 0，按需开启，不会突然打扰你。',
+    'settings.localAttentionBehind': '落后上游也提醒',
+    'settings.localAttentionBehind.hint': 'behind > 0（本地落后 origin）也算需要注意。',
+    'settings.localAttentionNoUpstream': '没有上游也提醒',
+    'settings.localAttentionNoUpstream.hint': '没有配置 upstream 的仓库也算需要注意。',
+    'settings.localAttentionStaleDays': '超过 N 天未提交提醒（0 关闭）',
+    'settings.localAttentionStaleDays.hint': '按最后提交日期算整天数；0 = 关闭，例如填 30 表示 30 天及以上没提交就进入「需要注意」。上限 3650。',
     'settings.localRoots.example': '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
     'mode.tickets': '工单',
     'tickets.title': '工单队列',
@@ -433,6 +441,11 @@
     'local.loading': '正在读取本地 git 状态…',
     'local.stat.total': '本地仓库',
     'local.stat.attention': '需要你处理',
+    'local.stat.attention.hint': '含已开启的规则（设置可调）',
+    'local.attention.behind': '需注意 · 落后上游',
+    'local.attention.noUpstream': '需注意 · 未设上游',
+    'local.attention.stale': '久未提交',
+    'local.attention.days': ' 天',
     'local.stat.dirty': '有未提交改动',
     'local.stat.ahead': '有未推送提交',
     'local.stat.noupstream': '没有上游',
@@ -704,6 +717,11 @@
     'local.loading': 'Reading local git state…',
     'local.stat.total': 'Local repos',
     'local.stat.attention': 'Needs you',
+    'local.stat.attention.hint': 'includes enabled rules (Settings)',
+    'local.attention.behind': 'needs attention · behind upstream',
+    'local.attention.noUpstream': 'needs attention · no upstream',
+    'local.attention.stale': 'Stale',
+    'local.attention.days': ' days',
     'local.stat.dirty': 'Uncommitted',
     'local.stat.ahead': 'Unpushed',
     'local.stat.noupstream': 'No upstream',
@@ -736,6 +754,14 @@
     'settings.localRoots': 'Local scan roots (localRoots)',
     'settings.localRoots.hint': 'Absolute directories to scan for "My projects": one per line. Leave empty to auto-use the DSH workspace list and their parent folders.',
     'settings.localRoots.example': 'One absolute directory per line, e.g. D:\\Projects or D:\\Projects\\work. Read-only scan: git status/log only, never commit, push or switch branches.',
+    'settings.localAttention.title': 'Attention rules (local repos)',
+    'settings.localAttention.hint': 'By default only uncommitted changes and unpushed commits need attention. The rules below are off / 0 by default — enable what you want.',
+    'settings.localAttentionBehind': 'Flag behind-upstream repos',
+    'settings.localAttentionBehind.hint': 'behind > 0 (local is behind origin) counts as needing attention.',
+    'settings.localAttentionNoUpstream': 'Flag repos without upstream',
+    'settings.localAttentionNoUpstream.hint': 'A repo with no configured upstream counts as needing attention.',
+    'settings.localAttentionStaleDays': 'Flag repos with no commit for N days (0 = off)',
+    'settings.localAttentionStaleDays.hint': 'Whole days since the last commit date; 0 disables it. Example: 30 means 30+ days without a commit needs attention. Max 3650.',
     'mode.tickets': 'Tickets',
     'tickets.title': 'Ticket queue',
     'tickets.hint': 'One ticket = one durable work order: the engine starts an independent DSH session + git worktree for it; the worker edits code, then the engine commits, optionally opens a draft PR and comments the result back on the issue. Off by default (ticketsEnabled).',
@@ -2444,9 +2470,13 @@
     React.useEffect(function () { load(tick > 0) }, [tick, load])
 
     var repos = (snap && snap.repos) || []
-    var attention = repos.filter(function (r) { return r.changed.length > 0 || r.ahead > 0 })
+    // Attention comes from the Host (server knows the configured rules); old Hosts without
+    // the field fall back to the original dirty || ahead rule so nothing breaks.
+    var isAttention = function (r) { return r.attention ? r.attention.needs === true : r.changed.length > 0 || r.ahead > 0 }
+    var reasonsOf = function (r) { return r.attention && r.attention.reasons ? r.attention.reasons : [] }
+    var attention = repos.filter(isAttention)
     var visible = repos.filter(function (r) {
-      if (filter === 'attention' && !(r.changed.length > 0 || r.ahead > 0)) return false
+      if (filter === 'attention' && !isAttention(r)) return false
       if (filter === 'dirty' && !(r.changed.length > 0)) return false
       if (filter === 'ahead' && !(r.ahead > 0)) return false
       if (q) {
@@ -2495,7 +2525,7 @@
     return h('div', { className: 'dtr-local' },
       h('div', { className: 'dtr-stats' },
         h(LocalStat, { value: counts.total, label: t('local.stat.total'), hint: snap.roots && snap.roots.length ? snap.source === 'config' ? t('local.scope') + ': localRoots' : t('local.scope') + ': DSH workspaces' : t('local.empty.all') }),
-        h(LocalStat, { value: attention.length, label: t('local.stat.attention'), alert: attention.length > 0 }),
+        h(LocalStat, { value: attention.length, label: t('local.stat.attention'), alert: attention.length > 0, hint: t('local.stat.attention.hint') }),
         h(LocalStat, { value: counts.dirty, label: t('local.stat.dirty') }),
         h(LocalStat, { value: counts.ahead, label: t('local.stat.ahead') }),
         h(LocalStat, { value: counts.noUpstream, label: t('local.stat.noupstream') })),
@@ -2521,6 +2551,9 @@
             if (repo.ahead) flags.push(h('span', { key: 'a', className: 'dtr-lbadge ahead' }, t('local.ahead') + ' ' + repo.ahead))
             if (repo.behind) flags.push(h('span', { key: 'b', className: 'dtr-lbadge muted' }, t('local.behind') + ' ' + repo.behind))
             if (!repo.upstream) flags.push(h('span', { key: 'n', className: 'dtr-lbadge muted' }, t('local.noUpstream')))
+            if (reasonsOf(repo).indexOf('behind') >= 0) flags.push(h('span', { key: 'ab', className: 'dtr-lbadge dirty' }, t('local.attention.behind')))
+            if (reasonsOf(repo).indexOf('no-upstream') >= 0) flags.push(h('span', { key: 'an', className: 'dtr-lbadge dirty' }, t('local.attention.noUpstream')))
+            if (reasonsOf(repo).indexOf('stale') >= 0) flags.push(h('span', { key: 'as', className: 'dtr-lbadge dirty' }, t('local.attention.stale') + (repo.attention.staleDays != null ? ' ' + repo.attention.staleDays + t('local.attention.days') : '')))
             return h('button', { key: repo.dir, type: 'button', className: 'dtr-lrepo' + (active ? ' active' : ''), 'aria-pressed': !!active, onClick: function () { pick(repo) } },
               h('div', { className: 'dtr-lrepo-top' },
                 h('span', { className: 'dtr-lrepo-name' }, repo.name),
@@ -2821,6 +2854,9 @@
       allowRepos: (values.allowRepos || []).join('\n'),
       allowHosts: (values.allowHosts || []).join('\n'),
       localRoots: (values.localRoots || []).join('\n'),
+      localAttentionBehind: values.localAttentionBehind === true,
+      localAttentionNoUpstream: values.localAttentionNoUpstream === true,
+      localAttentionStaleDays: String(values.localAttentionStaleDays || 0),
       ticketsEnabled: values.ticketsEnabled === true,
       ticketAutoPr: values.ticketAutoPr === true,
       ticketAutoRun: values.ticketAutoRun === true,
@@ -2900,6 +2936,9 @@
         allowRepos: repos,
         allowHosts: hosts,
         localRoots: roots,
+        localAttentionBehind: form.localAttentionBehind === true,
+        localAttentionNoUpstream: form.localAttentionNoUpstream === true,
+        localAttentionStaleDays: Number(form.localAttentionStaleDays || 0),
         ticketsEnabled: form.ticketsEnabled === true,
         ticketAutoPr: form.ticketAutoPr === true,
         ticketAutoRun: form.ticketAutoRun === true,
@@ -3048,7 +3087,16 @@
           h('div', { className: 'dtr-set-card' },
             h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.localRoots')),
               h('textarea', { className: 'dtr-input dtr-set-input dtr-set-textarea', rows: 3, placeholder: 'D:\\Projects', value: form.localRoots, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { localRoots: fieldValue(e) } }) } }),
-              h('span', { className: 'dtr-set-hint' }, t('settings.localRoots.example'))))),
+              h('span', { className: 'dtr-set-hint' }, t('settings.localRoots.example')))),
+          h('div', { className: 'dtr-set-card' },
+            h('h3', { className: 'dtr-set-label' }, t('settings.localAttention.title')),
+            h('p', { className: 'dtr-set-hint' }, t('settings.localAttention.hint')),
+            toggleRow('localAttentionBehind', t('settings.localAttentionBehind'), t('settings.localAttentionBehind.hint'), form.localAttentionBehind, function (v) { patchForm(function () { return { localAttentionBehind: v } }) }),
+            toggleRow('localAttentionNoUpstream', t('settings.localAttentionNoUpstream'), t('settings.localAttentionNoUpstream.hint'), form.localAttentionNoUpstream, function (v) { patchForm(function () { return { localAttentionNoUpstream: v } }) }),
+            h('label', { className: 'dtr-set-field' }, h('span', { className: 'dtr-set-label' }, t('settings.localAttentionStaleDays')),
+              h('input', { className: 'dtr-input dtr-set-input', type: 'number', min: 0, max: 3650, value: form.localAttentionStaleDays, disabled: !writableConfig || saving !== '', onChange: function (e) { patchForm(function () { return { localAttentionStaleDays: fieldValue(e) } }) } }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.localAttentionStaleDays.hint'))),
+            h('div', { className: 'dtr-set-actions' }, h('button', { type: 'button', className: 'dtr-btn primary', disabled: !writableConfig || saving !== '', onClick: savePolicy }, saving === 'policy' ? '…' : t('settings.save'))))),
         h('section', { className: 'dtr-set-section' },
           h('h2', { className: 'dtr-set-section-title' }, t('settings.advanced')),
           h('div', { className: 'dtr-set-actions' }, h('button', { type: 'button', className: 'dtr-btn', 'aria-expanded': advanced, onClick: function () { setAdvanced(!advanced) } }, t('settings.advanced') + (advanced ? ' ▴' : ' ▾'))),

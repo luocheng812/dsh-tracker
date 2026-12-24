@@ -36,8 +36,21 @@ Current version: **0.4.0**. After installation, open it from the DSH sidebar ent
 
 The first screen is **local git state**, not a remote issue table (read-only):
 
-- Five stat cards: local repos, needs you (dirty or unpushed), uncommitted, unpushed, no upstream.
-- Left list: defaults to "Needs attention" (dirty / ahead) with All / Uncommitted / Unpushed filters; each row shows repo name, branch, platform, dirty/ahead/behind counts, last commit date and subject. Filter by name, path or owner/repo.
+- Five stat cards: local repos, needs you (repos matching the attention rules; by default dirty or unpushed), uncommitted, unpushed, no upstream.
+- Left list: defaults to "Needs attention" with All / Uncommitted / Unpushed filters; each row shows repo name, branch, platform, dirty/ahead/behind counts, last commit date and subject. Filter by name, path or owner/repo.
+
+### Attention rules (#3, configurable)
+
+By default **only** uncommitted changes and unpushed commits need attention (unchanged, quiet by default). In **DSH Settings → Project tracker → Attention rules** you can enable three more rules:
+
+| Key                        | Default | Meaning                                                                        |
+| -------------------------- | ------- | ------------------------------------------------------------------------------ |
+| `localAttentionBehind`     | `false` | `behind > 0` (local behind upstream) also needs attention                      |
+| `localAttentionNoUpstream` | `false` | a repo with no upstream also needs attention                                   |
+| `localAttentionStaleDays`  | `0`     | when `> 0`, last commit ≥ N whole days ago needs attention (0 = off; max 3650) |
+
+The Host computes the rules in `GET /local` and returns `repos[].attention = { needs, reasons[], staleDays }`, `counts.attention` and `attentionPolicy`; `tracker` `local` / `local_repo` outputs carry the same policy, reasons and count. The UI filters "Needs attention" by `attention.needs` and shows reason badges (behind upstream / no upstream / stale N days); an older Host without `attention` falls back to dirty||ahead. All switches/thresholds are editable in Settings, validated in `describeSettings`/`parseSettingsUpdate` and persisted to the profile config.
+
 - Right detail: uncommitted changes (per file M/A/D/R/NEW + add/remove line counts), unpushed commits, recent commits, branches and the remote URL. "Open remote issues / PRs" switches to the Remote tab and selects the same owner/repo when connected.
 - `localRoots` setting (DSH Settings → Project tracker → Local scan roots): one absolute directory per line; empty means auto-discover from the DSH workspace list and their parent directories. Scanning is one level deep; never recursive over the disk.
 - **No network by default**: GitHub / Gitee APIs (`/status`, `/projects`) are only called after you open the "Remote issues / PRs" tab; "My projects" reads local git only, so slow networks or a dead token cannot hold up the local view.
@@ -83,6 +96,9 @@ That page is the plugin's complete configuration surface:
 | `github.apiBase` / `gitee.apiBase`   | official API                                   | Custom API base                                                                                                                 | yes                              |
 | `github.ghCommand`                   | auto-detected                                  | Executable for the `gh auth token` fallback                                                                                     | yes                              |
 | `localRoots`                         | `[]`                                           | Local project scan roots (one absolute path per line)                                                                           | yes                              |
+| `localAttentionBehind`               | `false`                                        | `behind > 0` also counts as needing attention                                                                                   | yes                              |
+| `localAttentionNoUpstream`           | `false`                                        | no upstream also counts as needing attention                                                                                    | yes                              |
+| `localAttentionStaleDays`            | `0`                                            | ≥ N days since last commit needs attention (0 = off, max 3650)                                                                  | yes                              |
 | `ticketsEnabled`                     | `false`                                        | Enable the M2 ticket engine                                                                                                     | yes                              |
 | `ticketAutoRun`                      | `false`                                        | Start the worker as soon as a trigger queues a ticket                                                                           | yes                              |
 | `ticketAutoPr`                       | `false`                                        | Push the ticket branch and open a draft PR (body includes `Closes #N`)                                                          | yes                              |

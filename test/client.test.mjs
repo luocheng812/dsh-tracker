@@ -1109,3 +1109,52 @@ test('ticket detail shows the flow stage, next steps and readiness from GET /flo
     await ui.unmount()
   }
 })
+
+test('attention filter follows Host attention needs/reasons; default stays quiet when Host omits the field', async () => {
+  const ui = await mountClient()
+  const behindOnly = {
+    ...LOCAL_SNAP.repos[1],
+    name: 'behind-only',
+    dir: 'D:/Projects/behind-only',
+    behind: 4,
+    upstream: 'origin/main',
+    changed: [],
+    ahead: 0,
+    attention: { needs: true, reasons: ['behind'], staleDays: 1 }
+  }
+  const snap = { ...LOCAL_SNAP, repos: [LOCAL_SNAP.repos[0], behindOnly], counts: { ...LOCAL_SNAP.counts, total: 2, attention: 2 } }
+  ui.setHandler(routeTable({ ...baseRoutes(false), local: snap, 'local/repo': (q) => ({ ...LOCAL_DETAIL, ...snap.repos.find((r) => r.dir === q.dir) }) }))
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    await ui.flush()
+    assert.match(ui.text(), /behind-only/)
+    assert.match(ui.text(), /需注意 · 落后上游/)
+    assert.match(ui.text(), /包含已开启的规则|含已开启的规则/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('a repo flagged only by a Host attention rule (not dirty/ahead) is listed under attention', async () => {
+  const ui = await mountClient()
+  const stale = {
+    ...LOCAL_SNAP.repos[1],
+    name: 'stale-only',
+    dir: 'D:/Projects/stale-only',
+    behind: 0,
+    changed: [],
+    ahead: 0,
+    attention: { needs: true, reasons: ['stale'], staleDays: 90 }
+  }
+  const snap = { ...LOCAL_SNAP, repos: [stale], counts: { total: 1, dirty: 0, ahead: 0, noUpstream: 0, noCommits: 0, attention: 1 } }
+  ui.setHandler(routeTable({ ...baseRoutes(false), local: snap, 'local/repo': (q) => ({ ...LOCAL_DETAIL, ...stale, dir: q.dir }) }))
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    await ui.flush()
+    assert.match(ui.text(), /久未提交 90 天/)
+  } finally {
+    await ui.unmount()
+  }
+})

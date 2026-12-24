@@ -36,8 +36,21 @@
 
 打开「项目追踪」看到的第一屏不是远端 issue，而是**本机的 git 仓库状态**（只读）：
 
-- 顶部 5 格：`本地仓库`、`需要你处理`（有未提交改动或有未推送提交的仓库数）、`有未提交改动`、`有未推送提交`、`没有上游`。
+- 顶部 5 格：`本地仓库`、`需要你处理`（命中 attention 规则的仓库数；默认=有未提交改动或有未推送提交）、`有未提交改动`、`有未推送提交`、`没有上游`。
 - 左列：默认筛「需要注意」，另有「全部 / 未提交 / 未推送」；每条显示仓库名、当前分支、平台、未提交数 / ahead / behind、最后提交日期与主题。支持按名字 / 路径 / 远端（owner/repo）筛选。
+
+### 「需要注意」规则（#3，可配置）
+
+默认**只**把「有未提交改动」和「有未推送提交」算作需要注意（保持不变、默认不打扰）。在 **DSH 设置 →「项目追踪」→「需要注意」规则** 里可以开启另外三条规则：
+
+| 设置键                     | 默认    | 含义                                                                               |
+| -------------------------- | ------- | ---------------------------------------------------------------------------------- |
+| `localAttentionBehind`     | `false` | `behind > 0`（本地落后上游）也算需要注意                                           |
+| `localAttentionNoUpstream` | `false` | 没有配置上游的仓库也算需要注意                                                     |
+| `localAttentionStaleDays`  | `0`     | `> 0` 时，最后提交距今 ≥ N 天算需要注意（按最后提交日期整天数；0 关闭；上限 3650） |
+
+规则由 Host 在 `GET /local` 里计算并返回 `repos[].attention = { needs, reasons[], staleDays }`、`counts.attention` 与 `attentionPolicy`；`tracker` 的 `local` / `local_repo` 输出同样带规则、原因与计数。UI 只按 `attention.needs` 过滤「需要注意」并显示原因徽章（`落后上游` / `未设上游` / `久未提交 N 天`）；旧 Host 无 `attention` 字段时回退到原来的 dirty||ahead。阈值与开关全部在设置页可调、在 `describeSettings`/`parseSettingsUpdate` 中校验并持久化到 profile 配置。
+
 - 右列详情：**未提交改动**（逐文件 `M/A/D/R/NEW` 标记 + 增删行数）、**未推送提交**、**最近提交**、**分支列表**、**远端地址**。
 - `查看远端 Issue / PR` 会切到「远端 Issue / PR」页签并定位到同名 owner/repo（如已连接）。
 - **只读**：只用 `git status` / `git log` / `git for-each-ref` / `git diff --numstat` / `git stash list`；不会 commit、push、切换分支或改文件。
@@ -102,6 +115,9 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 | `github.apiBase` / `gitee.apiBase`   | 官方 API                                       | 自定义 API 基地址                                                                                               | ✅                                   |
 | `github.ghCommand`                   | 自动探测                                       | `gh auth token` 回退用可执行文件                                                                                | ✅                                   |
 | `localRoots`                         | `[]`                                           | 本地项目扫描根目录（每行一个绝对路径）                                                                          | ✅                                   |
+| `localAttentionBehind`               | `false`                                        | `behind > 0` 也算需要注意                                                                                       | ✅                                   |
+| `localAttentionNoUpstream`           | `false`                                        | 没有上游也算需要注意                                                                                            | ✅                                   |
+| `localAttentionStaleDays`            | `0`                                            | 超过 N 天未提交（0 关闭，上限 3650）也算需要注意                                                                | ✅                                   |
 | `ticketsEnabled`                     | `false`                                        | 启用 M2 工单引擎                                                                                                | ✅                                   |
 | `ticketAutoRun`                      | `false`                                        | 触发扫描入队后立刻运行 worker                                                                                   | ✅                                   |
 | `ticketAutoPr`                       | `false`                                        | worker 提交后 push + draft PR（正文含 `Closes #N`）                                                             | ✅                                   |
