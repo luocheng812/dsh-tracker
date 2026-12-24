@@ -42,7 +42,7 @@
 - 一个 PR 一个目的，尽量小范围改动；不要顺手重构无关代码。改 `src/` 后运行 `pnpm run build`；`dist/` 是生成物，不入库但 `build:check` 会校验漂移。
 - PR 正文：问题 / 改动 / 验证（命令与结果）/ 风险与回滚 / 影响文档。合并后要关闭 issue 时，GitHub 上写 `Closes #N`。
 - 工单 autoPr 生成的是 draft PR；需要人工转为 ready（GitHub 可用 `pull_ready` 或界面；Gitee / 工蜂不支持 draft→ready 操作）。
-- 提交前本地执行 `pnpm run check` 与 `pnpm run verify`；CI 在 `ubuntu-latest` / `windows-latest` × Node 22 / 24 矩阵上运行同样的检查。
+- 提交前本地执行 `pnpm run check` 与 `pnpm run verify`；CI 先 `pnpm run build`（`dist/` 不入库）再在 `ubuntu-latest` / `windows-latest` × Node 22 / 24 矩阵上运行同样的检查。
 - 评审时检查：PR 状态、最新 head SHA、CI checks、已提交评审、未解决行内评论、diff 与风险。`state: none` 或检查无法读取不等于通过。
 - 合并必须带最新 `expectedHeadSha`；head 已变化会返回 `conflict`。合并方式按平台能力选择：GitHub / Gitee 支持 merge / squash / rebase，工蜂仅 merge。
 - 合并后核对是否删除了源分支：GitHub 单独删除并给 `branchDeleted` / warning；Gitee 返回 `null` 表示未单独确认；工蜂不会删除并给出 warning。
