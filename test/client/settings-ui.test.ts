@@ -103,9 +103,10 @@ test('settings page renders token status without echoing the stored token, and t
     assert.match(text, /agentWrites/)
     assert.match(text, /dry-run/)
     assert.match(text, /TRACKER_GITHUB_TOKEN/)
-    const checkboxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
-    assert.ok(checkboxes.length >= 2)
-    assert.equal(checkboxes[0].checked, false)
+    // Copied from the official Switch primitive: toggles are buttons with role=switch/aria-checked.
+    const switches = [...ui.container.querySelectorAll('button[role=switch]')]
+    assert.ok(switches.length >= 2)
+    assert.equal(switches[0].getAttribute('aria-checked'), 'false')
     assert.ok(ui.container.querySelectorAll('input[type=password]').length >= 2)
   } finally {
     await ui.unmount()
@@ -115,8 +116,8 @@ test('settings page renders token status without echoing the stored token, and t
 test('settings page saves policy: toggles writeEnabled and parses allowRepos/allowHosts lines', async () => {
   const { ui, calls } = await openSettings()
   try {
-    const boxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
-    await ui.click(boxes[0])
+    const switches = [...ui.container.querySelectorAll('button[role=switch]')]
+    await ui.click(switches[0])
     const textareas = [...ui.container.querySelectorAll('textarea')]
     assert.ok(textareas.length >= 2)
     await ui.setValue(textareas[0], 'alice/demo\n bob/thing ')
@@ -180,8 +181,8 @@ test('settings page surfaces a save error message', async () => {
       return routeTable({ 'GET settings': () => settingsPayload() })(url, init)
     })
     await ui.render(ui.registrations['settings.section'], { id: 'dsh-tracker' })
-    const boxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
-    await ui.click(boxes[0])
+    const switches = [...ui.container.querySelectorAll('button[role=switch]')]
+    await ui.click(switches[0])
     await ui.clickButton('保存设置')
     await ui.flush()
     assert.match(ui.text(), /保存失败/)

@@ -1,3 +1,19 @@
+/**
+ * Local UI atoms (copied-and-adapted, NOT a runtime import).
+ *
+ * DSH's official `references/practices.md` forbids `require('@deepseek-ai/dsh-client-ui-primitives')`
+ * or any other Harness Client package at runtime (they change without notice and a throwing
+ * component blanks the slot entry). The prescribed pattern is to copy markup/CSS/behavior,
+ * rename classes under this plugin's `dtr-` prefix, keep only `--dsw-alias-*` token references,
+ * and keep the behaviors users rely on.
+ *
+ * Source attribution: @deepseek-ai/dsh-client-ui-primitives@0.3.0-rc.4 (MIT),
+ * `src/client/{SegmentedControl,SegmentedTabs,Tag,Pill,StateDot,Button,Switch,Input,use-clipboard-copy,focus}.ts(x)`.
+ * Aligned behaviors: `role="switch"` + `aria-checked` (Switch), `role="tablist"/"tab"`
+ * + `aria-selected` (SegmentedTabs), clipboard copy with fallback (use-clipboard-copy).
+ * The genuine open-source dependency is React, supplied by the DSH client module table
+ * (`require('react')`); third-party UI kits cannot be loaded by a Client bundle.
+ */
 /** Shared UI primitives: icons, badges, placeholders, segmented tabs, pager and comment list. */
 import { h, React } from '../h.ts'
 import { api, withParams } from '../api.ts'
@@ -363,7 +379,11 @@ export function fieldChecked(event: any): boolean {
   return !!(event && event.target && event.target.checked)
 }
 
-/** Local path copy: clipboard API with a textarea + execCommand fallback. */
+/**
+ * Local path / Markdown copy: clipboard API with a textarea + execCommand fallback.
+ * Copied behavior from @deepseek-ai/dsh-client-ui-primitives@0.3.0-rc.4 `src/client/use-clipboard-copy.ts`
+ * (official primitives are MIT; runtime imports of Harness Client packages are forbidden).
+ */
 export function copyLocalPath(dir: string): Promise<boolean> {
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {

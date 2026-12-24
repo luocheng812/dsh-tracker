@@ -22,6 +22,7 @@ export const EDITABLE_KEYS = [
   'ticketAutoRun',
   'ticketAutoPr',
   'ticketCleanup',
+  'ticketArchiveSession',
   'ticketVerifyCommand',
   'ticketVerifyTimeoutSec',
   'ticketLabels',
@@ -121,6 +122,7 @@ export async function describeSettings(ctx: any, config: any = {}) {
       ticketAutoPr: config.ticketAutoPr === true,
       ticketAutoRun: config.ticketAutoRun === true,
       ticketCleanup: config.ticketCleanup === true,
+      ticketArchiveSession: config.ticketArchiveSession !== false,
       ticketVerifyCommand: typeof config.ticketVerifyCommand === 'string' ? config.ticketVerifyCommand : '',
       ticketVerifyTimeoutSec:
         Number.isFinite(Number(config.ticketVerifyTimeoutSec)) && Number(config.ticketVerifyTimeoutSec) > 0
@@ -164,6 +166,7 @@ export function parseSettingsUpdate(body: any): { patch: Record<string, any>; to
     'ticketsEnabled',
     'ticketAutoPr',
     'ticketCleanup',
+    'ticketArchiveSession',
     'ticketAutoRun',
     'localAttentionBehind',
     'localAttentionNoUpstream'
@@ -364,6 +367,7 @@ export async function saveSettings(ctx: any, config: any, body: any) {
           'ticketAutoRun',
           'ticketAutoPr',
           'ticketCleanup',
+          'ticketArchiveSession',
           'ticketLabels',
           'ticketMentions',
           'ticketRepos',

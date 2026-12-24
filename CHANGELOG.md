@@ -4,6 +4,13 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ## Unreleased
 
+### Changed — 0.1.2 usability (ticket sessions, reports, milestones, UI reuse)
+
+- **工单会话不再堆积**：`runTicket` 的 `finally` 现在在工单结算（done/failed/cancelled）后调用 DSH 官方 `workspaceRegistry.archiveSession(sessionId)`；新增 `ticketArchiveSession` 配置（默认**开**，显式 `false` 关闭）与设置页开关、zh/en 文案。归档是 best-effort：服务缺失或 `workspace/session-active` 只写 `warning` + `sessionArchive` 记录与历史，绝不影响工单状态。`ticketCleanup` 语义不变（只清 worktree/分支）。
+- **「复盘」改名「汇总 / 报表」**：页内加 `report.intro` 明示「只读统计报表、不写远端、不记录回顾结论」，周报/站会摘要与跨仓库里程碑进度汇总两块保持不动。
+- **里程碑提为一级页签**：`mode.milestones` 复用远端仓库选择壳并强制显示 `MilestonesView`（管理：新建/编辑/删除），页内提示跨仓库进度汇总在「汇总 / 报表」；二级 Milestone tab 仍在。
+- **UI 复用规范化**：官方 `references/practices.md` 禁止运行时 import Harness Client 包，`src/client/components/common.ts` 现在带来源标注（`@deepseek-ai/dsh-client-ui-primitives@0.3.0-rc.4`, MIT）；设置页开关从裸 checkbox 改为官方 `Switch` 契约（`role=switch`/`aria-checked`/`aria-label`，写入期间 disabled）；剪贴板回退标注来自 `use-clipboard-copy`。新增 `test/client/ui-reuse.test.ts` 守卫。
+
 ### Changed — standard DSH bundle hardening
 
 - **官方 locale 服务**：`src/client/i18n.ts` 不再靠 `document.documentElement.lang` 自己判语言；`src/client/App.ts` 的 client factory 声明 `inject: ['slots', 'layout', 'locale']`，用 `ctx.locale.register('dshTracker', { zh, en })` 注册字典、`ctx.locale.bind` 绑定 `t`，4 个 slot 注册都带 `locale: 'dshTracker'`（框架注入 `t` seat 并在语言切换时刷新）；`locale/change` 事件同步 `locale.tag`，`isEnglish()` 走官方活动语言。

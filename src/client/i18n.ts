@@ -257,7 +257,11 @@ export const ZH: Dict = {
     '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
   'mode.tickets': '工单',
   'mode.inbox': '待我处理',
-  'mode.review': '复盘',
+  'mode.review': '汇总 / 报表',
+  'mode.milestones': '里程碑',
+  'report.intro':
+    '本页只有只读统计报表：周报 / 站会摘要与跨仓库里程碑进度汇总，不会修改任何远端数据，也不记录回顾结论。里程碑的新建 / 编辑 / 删除在「里程碑」页签里。',
+  'milestone.entry.hint': ' Milestone 的管理（新建 / 编辑 / 删除）在此页签；跨仓库进度汇总在「汇总 / 报表」页签。',
   'review.title': '里程碑进度汇总',
   'review.loading': '正在汇总里程碑…',
   'review.counts': '里程碑',
@@ -374,6 +378,9 @@ export const ZH: Dict = {
   'settings.ticketCleanup': '完成后清理 worktree（ticketCleanup）',
   'settings.ticketCleanup.hint':
     'done 后删除工单的 worktree 与本地 ticket 分支（仅当已开 PR/push，或没有提交时）；没有 PR 的未推送提交不会被丢弃。默认关闭。',
+  'settings.ticketArchiveSession': '归档工单会话（ticketArchiveSession）',
+  'settings.ticketArchiveSession.hint':
+    '工单结算后通过 DSH 官方 Workspace 归档 worker 会话，避免会话列表堆积；失败只记警告，不影响工单状态。默认开启。',
   'settings.ticketLabels': '标签触发（ticketLabels）',
   'settings.ticketLabels.hint': '逗号分隔；带这些标签的 open issue 在 ticket_poll 时会入队一张工单。',
   'settings.ticketMentions': '@提及触发（ticketMentions）',
@@ -765,7 +772,11 @@ export const EN: Dict = {
     'Whole days since the last commit date; 0 disables it. Example: 30 means 30+ days without a commit needs attention. Max 3650.',
   'mode.tickets': 'Tickets',
   'mode.inbox': 'Waiting on me',
-  'mode.review': 'Review',
+  'mode.review': 'Reports',
+  'mode.milestones': 'Milestones',
+  'report.intro':
+    'Read-only statistics only: weekly/standup digest and cross-repo milestone progress. Nothing here writes to upstream or records retrospective decisions. Create/edit/delete milestones in the Milestones tab.',
+  'milestone.entry.hint': ' Milestone management (create/edit/delete) lives here; cross-repo progress summaries are in the Reports tab.',
   'review.title': 'Milestone progress',
   'review.loading': 'Collecting milestones…',
   'review.counts': 'Milestones',
@@ -880,6 +891,9 @@ export const EN: Dict = {
   'settings.ticketCleanup': 'Clean up worktree on done (ticketCleanup)',
   'settings.ticketCleanup.hint':
     'After done, remove the ticket worktree and local ticket branch (only when a PR was opened/pushed, or there were no commits); unpushed commits without a PR are never discarded. Off by default.',
+  'settings.ticketArchiveSession': 'Archive ticket session (ticketArchiveSession)',
+  'settings.ticketArchiveSession.hint':
+    'After a ticket settles, archive its worker session through the official DSH Workspace registry so sessions do not pile up; failures only add a warning. On by default.',
   'settings.ticketLabels': 'Label triggers (ticketLabels)',
   'settings.ticketLabels.hint': 'Comma separated; an open issue with one of these labels becomes a ticket on ticket_poll.',
   'settings.ticketMentions': '@mention triggers (ticketMentions)',

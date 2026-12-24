@@ -19,9 +19,10 @@
 | --- | --- | --- |
 | 我的项目 | 本机 git 仓库状态：分支、未提交改动、未推送提交、ahead/behind、最近提交、分支列表、远端地址；可按规则标出需要注意的仓库 | 否，只读本机 git |
 | 远端 Issue / PR | 已连接平台的仓库、Issue、Milestone、Pull Request / MR、diff、CI 检查、已提交评审、行内评论与合并就绪度 | 是 |
-| 工单 | 持久化工单队列；可新建、运行、取消、重试、扫描触发，查看 worker 总结与历史 | 是（worker 与回帖时） |
+| 工单 | 持久化工单队列；可新建、运行、取消、重试、扫描触发，查看 worker 总结与历史；worker 会话结算后自动归档 | 是（worker 与回帖时） |
 | 待我处理 | 跨仓库只读收件箱；顶部有「上次查看以来的变化」 | 是 |
-| 复盘 | 跨仓库里程碑进度汇总；周报 / 站会摘要（Markdown 可复制） | 是 |
+| 汇总 / 报表 | **只读统计**：跨仓库里程碑进度汇总；周报 / 站会摘要（Markdown 可复制）；不写远端、不记录回顾结论 | 是 |
+| 里程碑 | Milestone 新建 / 编辑 / 删除与单仓库进度；一级页签 | 是 |
 
 设置入口：**DSH 设置 → 项目追踪**，或 **插件 → 项目追踪 → 配置 dsh-tracker**。
 
@@ -75,17 +76,24 @@
 - 「上次查看以来的变化」以 `stateDir/lastSeen.json` 为游标；无基线时返回 `firstRun: true` 且不调用上游。「标记已查看」只写本地游标，不受写门控。
 - 目前仅 GitHub 提供跨仓库收件箱与增量数据源；Gitee / 工蜂返回 `unsupported`。
 
-### 复盘
+### 汇总 / 报表
+
+只读统计报表，不是回顾记录；里程碑的新建 / 编辑 / 删除在「里程碑」页签。
 
 - 里程碑进度汇总：遍历已连接平台的可见仓库，返回每行 `percent`（`total=0` 时为 0）、`overdue`、`openIssues`、`closedIssues`；单仓库失败进 `errors[]`。
 - 周报 / 站会摘要：最近 N 天（1–30，默认 7）已合并 PR、已关闭 issue、新建 PR / issue，生成 Markdown；仅 GitHub 数据源，UI 支持 7 / 14 / 30 天与复制 Markdown。
 
 ### 工单
 
-- 默认关闭，需 `ticketsEnabled: true`。队列与状态见「工单」页签：queued / running / done / failed / cancelled / skipped。
+- 默认关闭，需 `ticketsEnabled: true`；`ticketArchiveSession` 默认开启，结算后归档 worker 会话避免会话列表堆积。队列与状态见「工单」页签：queued / running / done / failed / cancelled / skipped。
 - 工单详情显示状态、来源、分支 / worktree、worker 会话、PR、验收结果、错误 / 提醒、总结与历史。
 - 操作：新建、创建并运行、运行、取消、重试、扫描触发。运行在独立 DSH worker 会话与 git worktree 中执行；不自动合并、不自动改版本。
 - 完整行为与安全边界见下文「工单引擎与 flow」。
+
+### 里程碑
+
+- 一级页签「里程碑」按所选仓库查看 Milestone 列表与进度，可新建 / 编辑 / 删除（写操作需开启写策略；Gitee 新建必填截止日期）。
+- 默认筛开放；当前唯一远端 milestone 已关闭时切「全部」即可看到。跨仓库进度汇总在「汇总 / 报表」。
 
 ## 设置
 
@@ -112,6 +120,7 @@
 | `ticketsEnabled` | `false` | 启用工单引擎 | ✅ |
 | `ticketAutoRun` | `false` | 新入队的标签 / 手动工单是否立刻起 worker；mention 工单仍需人工确认 | ✅ |
 | `ticketAutoPr` | `false` | worker 提交后 push 工单分支并自动开 PR / MR | ✅ |
+| `ticketArchiveSession` | `true` | 工单结算后归档 worker 会话（不产生永久会话） | ✅ |
 | `ticketCleanup` | `false` | done 后清理 worktree 与本地工单分支（无 PR 的未推送提交保留） | ✅ |
 | `ticketVerifyCommand` / `ticketVerifyTimeoutSec` | 空 / `600` | 提交前在 worktree 执行的验收命令与超时（10–3600 秒） | ✅ |
 | `ticketLabels` / `ticketMentions` / `ticketRepos` | `[]` | 触发标签、提及文本、扫描仓库（`owner/repo` 或 `platform:owner/repo`；工蜂可多级） | ✅ |
@@ -185,7 +194,8 @@
 2. `ticket_run` 启动 worker 会话，cwd 指向 `<stateDir>/worktrees/<ticketId>`，分支 `ticket/<ticketId>`；建 worktree 前先 fetch 基线，失败则回落本地 base 并记录 warning。
 3. worker 结束后，若配置 `ticketVerifyCommand` 则先执行验收；失败则工单 `failed`，不提交、不 push、不开 PR、不回帖。
 4. 引擎在 worktree 执行 `git add -A && commit`；`ticketAutoPr` 开启时 push 工单分支并创建 PR / MR，再向来源 issue 回帖。
-5. 永不自动合并、不自动改版本；`ticket/<id>` 分支与 PR 仍需人评审。
+5. 结算后按 `ticketArchiveSession`（默认开）通过官方 Workspace 归档 worker 会话；失败只记 warning。
+6. 永不自动合并、不自动改版本；`ticket/<id>` 分支与 PR 仍需人评审。
 
 - 触发扫描：`ticketRepos` 中 open issue 命中 `ticketLabels`，或评论命中 `ticketMentions`（大小写不敏感、跳过自己的评论），按 `seen` 去重。`ticketsEnabled && ticketRepos` 时每 60 秒自动轮询；`ticketAutoRun` 时每 15 秒泵消费 queued 工单。
 - 信任边界：mention 触发工单默认 `requiresApproval: true`，即使 `ticketAutoRun: true` 也不自动运行，必须人工通过 `ticket_run` 或界面「确认并运行」；worker 固定到 `workspace-write` 沙箱，prompt 将 issue / 评论原文标为不可信内容。

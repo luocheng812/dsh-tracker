@@ -16,6 +16,7 @@ export interface TicketPolicyConfig {
   autoPr: boolean
   autoRun: boolean
   cleanup: boolean
+  archiveSession: boolean
   verifyCommand: string
   verifyTimeoutSec: number
   labels: string[]
@@ -33,6 +34,9 @@ export function ticketPolicy(config: any = {}): TicketPolicyConfig {
     autoPr: config.ticketAutoPr === true,
     autoRun: config.ticketAutoRun === true,
     cleanup: config.ticketCleanup === true,
+    // Archive the worker DSH session once the ticket settles (default on): a ticket run must not
+    // leave a permanent session in the user's session list. Explicit `false` opts out.
+    archiveSession: config.ticketArchiveSession !== false,
     // Optional pre-commit acceptance command run in the worktree; non-zero exit fails the ticket
     // and prevents autoPr push/PR. Empty by default (no extra gate beyond what the worker ran).
     verifyCommand: typeof config.ticketVerifyCommand === 'string' ? config.ticketVerifyCommand.trim().slice(0, 500) : '',

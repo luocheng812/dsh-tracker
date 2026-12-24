@@ -266,6 +266,27 @@ async function startWorkerSession(ctx: any, config: any, ticket: any, worktree: 
   return { sessionId: actualId, agent, startSeq, requestId, workerSandbox }
 }
 
+/**
+ * Archive the worker session through DSH's official Workspace registry. Best-effort: a missing
+ * service, an already-archived session, or still-running activity must never fail a settled ticket.
+ * `stopActivity` is deliberately omitted — we only archive after the worker turn has ended.
+ */
+async function archiveWorkerSession(ctx: any, sessionId: unknown): Promise<{ archived: boolean; reason?: string }> {
+  const id = typeof sessionId === 'string' ? sessionId.trim() : ''
+  if (!id) return { archived: false, reason: 'no worker session id' }
+  let registry: any = null
+  try {
+    registry = typeof ctx?.get === 'function' ? ctx.get('workspaceRegistry') : null
+  } catch {}
+  if (!registry || typeof registry.archiveSession !== 'function') return { archived: false, reason: 'workspaceRegistry unavailable' }
+  try {
+    await registry.archiveSession(id, {})
+    return { archived: true }
+  } catch (error: any) {
+    return { archived: false, reason: String(error?.message ?? error).slice(0, 200) }
+  }
+}
+
 /** Run the optional acceptance command in the ticket worktree. Never trust output length. */
 async function runVerifyCommand(cwd: string, command: string, timeoutSec = 600): Promise<any> {
   try {
@@ -815,6 +836,29 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
     })
   } finally {
     activeWorkers.delete(ticket.id)
+    // Always try to archive the worker session, whatever the settlement outcome (done / failed /
+    // cancelled). A session left behind is exactly the clutter this option prevents; failures are
+    // recorded as a warning, never allowed to change the ticket state.
+    if (policy.archiveSession && worker?.sessionId) {
+      const result = await archiveWorkerSession(ctx, worker.sessionId)
+      try {
+        const current: any = await getTicket(ctx, config, ticket.id)
+        const note = result.archived ? 'worker session archived' : 'worker session archive failed: ' + result.reason
+        const warning = result.archived
+          ? current.warning
+          : [current.warning, 'session archive failed: ' + result.reason].filter(Boolean).join('; ')
+        await patchTicket(ctx, config, ticket.id, {
+          sessionArchive: {
+            at: new Date().toISOString(),
+            archived: result.archived,
+            sessionId: worker.sessionId,
+            ...(result.reason ? { reason: result.reason } : {})
+          },
+          ...(warning && warning !== current.warning ? { warning } : {}),
+          history: addHistory(current, current.state, note)
+        })
+      } catch {}
+    }
   }
 }
 
