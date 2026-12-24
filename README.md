@@ -73,6 +73,8 @@
 - UI：按 all / open / closed 筛选、进度条、逾期标记、外链（新标签）、刷新、错误提示、只读说明。
 - `tracker` 读 action `milestone_progress`（可选 `state`）返回同样的 Markdown 摘要。
 
+同一页签顶部还有**周报 / 站会摘要（#34）**：`GET /api/dsh-tracker/digest?days=7`（`days` 1–30，默认 7）用 GitHub Search 取最近 N 天的四节——`merged`（`is:pr is:merged author:@me merged:>=日期`）、`closedIssues`（`is:issue is:closed assignee:@me closed:>=日期`）、`openedPullRequests`（`is:pr author:@me created:>=日期`）、`openedIssues`（`is:issue author:@me created:>=日期`）；返回 `{ days, since, until, generatedAt, sections, counts, errors[], markdown }`，`markdown` 可直接复制发周报。单查询失败只记 `errors[]` 不拖垮其他节；Gitee → `unsupported`。UI 可选 7 / 14 / 30 天、预览只读 Markdown 文本、点「复制 Markdown」走浏览器剪贴板（不发 Host 写请求）。`tracker` 读 action `digest`（可选 `days`）返回同一 Markdown。
+
 ### 「需要注意」规则（#3，可配置）
 
 默认**只**把「有未提交改动」和「有未推送提交」算作需要注意（保持不变、默认不打扰）。在 **DSH 设置 →「项目追踪」→「需要注意」规则** 里可以开启另外三条规则：
@@ -194,6 +196,7 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 | `local_repo`           | `dir`                 | 单仓库详情（变更文件、未推送提交、最近提交、分支）                                                                                                       |
 | `inbox`                | —（可选 `limit`）     | 跨仓库只读「待我处理」：指给我的 issue、请我评审的 PR、我的 PR CI 失败；按 `buckets` 分组并返回 `counts`，不写任何东西                                   |
 | `changes`              | —（可选 `limit`）     | 自上次查看以来的增量摘要（GitHub；按 `stateDir/lastSeen.json` 的 updatedAt 游标）；无基线时 `firstRun: true`；只读                                       |
+| `digest`               | —（可选 `days`）      | 周报 / 站会摘要：最近 N 天（1–30，默认 7）已合并 PR、已关闭 issue、新建 PR / issue，返回 Markdown；只读（GitHub；Gitee unsupported）                     |
 | `milestone_progress`   | —（可选 `state`）     | 跨仓库只读里程碑进度汇总（`state` = open/closed/all）；每个里程碑含 `percent` / `overdue` / `openIssues` / `closedIssues`，单仓库失败进 `errors[]`；不写 |
 | `changes_mark`         | —（可选 `platform`）  | 把当前时间记为 lastSeen 游标（默认 github）；只写本地 stateDir 的 `lastSeen.json`，**不写 GitHub / Gitee**（不算远端写，不占写门控）                     |
 
@@ -338,6 +341,7 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 | ---- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | GET  | `/status`             | 账号连接状态、策略 `policy`（`writeEnabled`、`allowRepos`）与 `capabilities` 能力矩阵                                                                                                                                                | 否       |
 | GET  | `/audit`              | 最近审计日志（`limit` 默认 200，最多 1000）；只读                                                                                                                                                                                    | 否       |
+| GET  | `/digest`             | 周报 / 站会摘要：`days` 1–30 默认 7；GitHub Search 四节（merged / closedIssues / openedPullRequests / openedIssues）并返回 `markdown`；只读，Gitee 标 unsupported                                                                    | 否       |
 | GET  | `/milestones/summary` | 跨仓库只读里程碑进度汇总（`state` = open/closed/all 默认 all）；遍历已连接平台的仓库逐个 `listMilestones`；每行含 `percent` / `overdue` / `openIssues` / `closedIssues` / `webUrl`；单仓库失败进 `errors[]` 不拖垮其余               | 否       |
 | GET  | `/changes`            | 自上次查看以来的增量摘要（GitHub；`limit` 1–100 默认 20）；无游标时 `firstRun:true` 且不请求上游；返回 `since` / `items` / `counts` / `errors[]`                                                                                     | 否       |
 | POST | `/changes/mark`       | 记录 lastSeen 游标（`platform` 默认 github）；只写本地 stateDir 的 `lastSeen.json`（审计 `changes.mark`），不写远端                                                                                                                  | 本地状态 |
@@ -379,7 +383,7 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 - **平台**：只实现 GitHub 与 Gitee；GitLab 与工蜂（Gongfeng）适配器未实现。
 - **CI/check 状态**：PR 详情读取 head sha 的检查（GitHub：check-runs + legacy commit statuses；Gitee：`commits/{sha}/check-runs`，带 `pull_request_id`）。**不创建/不重跑检查**（那是 CI 服务的职责）；Gitee 的检查项依赖第三方 CI 通过 webhook + API 上报，没有就显示「无检查」。
 - **行内 PR review 评论**：可列出（文件、行号、已解决）并发表。GitHub 用新文件行号 `line` + `side`；Gitee 用 diff 位置 `position`（从 1 起）——面板表单要填对，没有自动从行号换算。已提交评审列表只支持 GitHub（Gitee 无 reviews 端点，`reviews:false`）；Gitee 的整体审查仍是仅 `force`。
-- **PR 相关路由**：`/pull/checks`（含 required/stale/satisfied）、`/pull/reviews`、`/pull/readiness`（只读就绪度汇总）、`/pull/review-comments`（GET）与 `/pull/review-comment`（POST，写入动作，走统一门控）；路由总数 45（含只读 `/inbox`、`/local/links`、`/changes`、`/milestones/summary` 与本地游标 `POST /changes/mark`）。
+- **PR 相关路由**：`/pull/checks`（含 required/stale/satisfied）、`/pull/reviews`、`/pull/readiness`（只读就绪度汇总）、`/pull/review-comments`（GET）与 `/pull/review-comment`（POST，写入动作，走统一门控）；路由总数 46（含只读 `/inbox`、`/local/links`、`/changes`、`/milestones/summary`、`/digest` 与本地游标 `POST /changes/mark`）。
 - **Gitee diff**：由认证的 `/repos/{owner}/{repo}/pulls/{n}/files` 接口一次取回（`per_page=100`）并按条目 `patch` 重建统一 diff（含 `diff --git`、`---`/`+++`、hunk；Gitee 的 `patch.diff` 本身从 `@@` 开始，文件头是本地补的）。当前 Gitee 公开文档没有列出该接口的 `page` 参数，实测 `per_page`/`page` 不生效；本实现因此只取一次，返回满 100 条时标记 `truncated: true` 并显示「Gitee 的 files 接口最多返回 100 个文件，当前 diff 可能不完整」——**这是保守上限，不是对平台实际上限的保证**（若平台返回更多仍可能不完整）。二进制或过大文件没有文本 patch，只显示「Binary or too-large change: diff content omitted by Gitee」/「No textual diff returned by Gitee」等标记行。Gitee 没有把 head SHA 作为合并前置条件传入合并请求的参数，`expectedHeadSha` 只是合并前的读时比对（存在理论上的 TOCTOU 窗口）；GitHub 会把 SHA 一并提交给服务端校验。
 - **合并后删除源分支**：GitHub 在合并成功后**单独** DELETE 源分支；删除失败不会把合并报成失败，而是在返回值里加 `warning` 与 `branchDeleted: false`（成功为 `branchDeleted: true`，未勾选则 `branchDeleted: false`），面板以提示条显示。若 PR 来自 fork，要删除的 head 仓库不在 `allowRepos` 白名单内时**不会删除**，同样返回 `warning` + `branchDeleted: false`（合并本身仍按已授权的 project 进行）。Gitee 把 `prune_source_branch` 随合并请求提交，返回 `branchDeleted: null`（表示未单独确认删除结果），目前没有 warning。
 - **Gitee 搜索**：用 issues 接口的 `q` 参数，不像 GitHub 有独立的 Search API 语义。

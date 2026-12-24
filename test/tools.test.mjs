@@ -222,7 +222,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 45)
+  assert.equal(routes.length, 46)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -726,4 +726,19 @@ test('milestone_progress stays available with writes disabled', async () => {
     { ctx: { get: () => null }, config: { writeEnabled: false, agentWrites: false }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
   )
   assert.match(out, /里程碑进度汇总/)
+})
+
+test('digest is a read-only tool action returning the weekly Markdown digest', async () => {
+  assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('digest'))
+  const out = await run({ action: 'digest', days: 7 })
+  assert.match(out, /周报 \/ 站会摘要/)
+  assert.match(out, /已合并 PR/)
+  assert.match(out, /已关闭 issue/)
+  assert.match(out, /新建 PR/)
+  assert.match(out, /新建 issue/)
+  assert.ok(calls.some((c) => c.url.includes('/search/issues')))
+  assert.ok(
+    calls.every((c) => c.method === 'GET'),
+    'digest only reads'
+  )
 })
