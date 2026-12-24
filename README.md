@@ -51,6 +51,12 @@
 - 只扫描一层：不会递归整个磁盘；找不到的目录、符号链接、很大的仓库都不会被强扫（每条 git 命令 8s 超时；15s 快照缓存，点「刷新」强制重扫）。
 - 首次实测（开发机，2026-12-23）：配置 4 条 `localRoots` 后扫描到 **24 个仓库**（含 DSH 插件仓库与 Obsidian 笔记库，其中 dirty 4、ahead 1、无上游 4、无提交 1）。界面截图 `docs/screenshots/local-home-*.png` 由 `scripts/preview-ui.mjs` 用这些仓库的真实状态快照渲染。
 
+## 在 DSH 里怎么用 / 插件详情页写什么
+
+DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/DETAIL.md`（英文）与 `docs/DETAIL.zh.md`（中文）必须是**恰好一行图片**（`![alt](preview.svg)`），`scripts/verify-package.mjs` 会校验。**使用说明、配置、能力矩阵与限制不放在 DETAIL 文档里**，而是放在两个 locale 的 `meta.description`（中文 `locale/zh.json` 816 字、英文 `locale/en.json` 1396 字），并在正文提示查看 README。
+
+`meta.description` 现在包含：从侧栏打开、默认「我的项目」的本地 git 状态与需要注意的仓库、远端 Issue/Milestone/PR 与 CI/评审、设置入口（令牌、`writeEnabled`/`agentWrites`/`allowRepos`/`dryRun`、`localRoots`）、tracker 工具读/写 action、工单引擎与最小 flow、以及限制（本地只读、Gitee 部分字段可能为空）。`test/package.test.mjs` 断言中英文 description 都覆盖这些要点且 DETAIL 仍为一图一行、`pnpm run verify` 通过。
+
 ## 安装
 
 这是一个 DSH bundle（`package.json` 声明 `dsh.bundle.patch`，`cordis.patch.yml` 插入 Host 插件行，`client.js` 提供侧栏入口与主页面）。

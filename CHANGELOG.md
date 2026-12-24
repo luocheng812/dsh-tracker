@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Docs — #5 插件详情页的使用说明（locale meta.description）
+
+- DSH 官方约束下 `docs/DETAIL.md` / `docs/DETAIL.zh.md` 必须保持**恰好一行图片**；使用说明改写进 `locale/zh.json`、`locale/en.json` 的 `meta.description`：从侧栏打开、默认「我的项目」本地 git 状态、远端 Issue/Milestone/PR 与 CI/评审、设置入口与写策略、tracker 读写 action、工单引擎与最小 flow、限制（本地只读、Gitee 部分字段可能为空）。中文 816 字 / 英文 1396 字。
+- README / README.en 新增「插件详情页写什么」：说明 DETAIL 的格式约束、为什么正文放在 description、以及由 `test/package.test.mjs` 守护（description 覆盖要点、DETAIL 仍为一图一行、`pnpm run verify` 通过）。
+- **未验证**：未在 DSH 插件管理器的真实详情页里目视确认新 description 的排版（本次只做了静态与 verify 校验）。
+
 ### Added — #6 最小 flow：issue → worktree → 验收 → PR → 合并 → 清理
 
 - **`flow_start`**（agent 写；`agentWrites` + `writeEnabled` + `allowRepos`，支持 `dryRun`）：读 **open** issue 的正文 + 最近 30 条评论，建一张可信手动工单（`instructionSource: flow-issue`），`triggerKey: flow:<platform>:<project>#<number>` 去重；`run: true` 才入队运行。返回 flow 视图。不自动合并、不建/改 issue。
