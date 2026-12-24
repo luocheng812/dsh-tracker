@@ -43,12 +43,16 @@
 
 `node scripts/smoke-github-readonly.mjs`：用 GitHub CLI keyring 的 token 走插件自身路由处理器，只读调用 `/status`、`/projects`、`/issues`、`/milestones`、`/pulls`。实测 `github:luocheng812` 已连接、problems 0、可见仓库 18 个、issues 10、milestones 1、pulls 28，全部 200、`ok: true`。不写上游。
 
+## 真实 DSH 窗口的 UI 观测（Level 4，只读）
+
+通过 CUA 无障碍树在运行中的 DSH 窗口读到侧栏固定入口「项目追踪」按钮及插件侧栏结构（未激活窗口、未使用系统输入）。`screenshot` 两次因 `WINDOW_CHANGED`（窗口捕获期间尺寸变化）未拿到截图，因此**没有做像素级视觉复核**；设置页逐项图形走查仍需用户配合。
+
 ## 未验证项
 
 - **工蜂真实写操作**：评论、评审、合并、新建/编辑 issue / milestone、工单 push 与回帖均未在真实环境执行（当前是只读配置；写路径仅 mock 单测与真实只读下的 dry-run / 门控验证）。
 - **GitHub 真实写操作 / Gitee 本版本真实调用**：GitHub 只读链路已真实冒烟（见上），写操作仅 mock 单测与 dry-run / 门控验证；Gitee 无可用令牌、整平台未真实调用。
 - **TS 重写后的真实 DSH worker 工单闭环**：工单引擎逻辑有单测；但 0.1.x 重写版本没有重新执行真实 DSH worker 会话 + worktree + autoPr 的端到端验证。此前重写前 JS 版本记录过一次真实流程，但不能当作当前版本的验证结果。
-- **DSH 设置页图形走查**：未逐项操作真实界面；设置逻辑有路由级与 jsdom 测试。
+- **DSH 设置页图形走查**：只读观测到侧栏入口存在，未逐项操作真实界面（窗口正在使用且截图受 WINDOW_CHANGED 限制）；设置逻辑有路由级与 jsdom 测试。
 - **旧版内容**：重写前的 UI 截图、旧 JS 版本的路由/脚本已验证过，但相关截图已删除，旧脚本不在当前仓库中。
 
 ## 相关文档

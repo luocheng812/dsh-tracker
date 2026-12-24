@@ -6,6 +6,8 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ### Changed — 0.1.2 usability (ticket sessions, reports, milestones, UI reuse)
 
+- **验证缺口收口**：`docs/VERIFICATION.md` 新增真实 GitHub 只读冒烟证据与真实 DSH 窗口的 CUA 无障碍树观测记录（未做像素级视觉复核，截图受 WINDOW_CHANGED 限制），并如实缩窄未验证项。
+
 - **真实 GitHub 只读冒烟**：新增 `scripts/smoke-github-readonly.mjs`，用 GitHub CLI keyring token 走插件自身路由处理器只读调用 status / projects / issues / milestones / pulls；实测账号已连接、problems 0、18 仓库 / 10 issue / 1 milestone / 28 PR 全部成功。`docs/VERIFICATION.md` 记录证据并把 GitHub 未验证项缩窄为「真实写操作」。
 
 - **大文件拆分**：`src/client/i18n.ts`（974 行，zh/en 字典）拆成 `i18n.zh.ts` / `i18n.en.ts` 两个字典 + 极薄的 locale plumbing（`i18n.ts`），新增 `test/client/i18n.test.ts` 守卫两字典 key 一致；`src/host/services/tickets.ts` 的纯执行 helper（git / worker session / 验收 / 写依赖，约 307 行）移到 `src/host/services/ticket-runner.ts`，`tickets.ts` 从 1113 行降到约 830 行并重新导出公共符号，外部 import 面不变。行为零变化，374 tests。
