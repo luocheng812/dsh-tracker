@@ -1500,3 +1500,90 @@ test('changes strip: first-run hint, digest after baseline, and mark only posts 
     await ui.unmount()
   }
 })
+
+test('review tab shows the cross-repo milestone progress summary read-only with counts and an overdue badge', async () => {
+  const ui = await mountClient()
+  const calls = []
+  ui.setHandler(async (url, init = {}) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+    calls.push({ name, method: init.method ?? 'GET' })
+    if (name === 'milestones/summary') {
+      if (u.searchParams.get('state') === 'closed')
+        return jsonResponse({
+          ok: true,
+          value: {
+            counts: { open: 0, closed: 1, overdue: 0, total: 1 },
+            items: [
+              {
+                platform: 'github',
+                project: 'o/r',
+                number: 2,
+                title: 'Closed M',
+                state: 'closed',
+                dueOn: null,
+                openIssues: 0,
+                closedIssues: 4,
+                total: 4,
+                percent: 100,
+                overdue: false,
+                webUrl: 'https://github.com/o/r/milestone/2'
+              }
+            ],
+            errors: []
+          }
+        })
+      return jsonResponse({
+        ok: true,
+        value: {
+          counts: { open: 1, closed: 0, overdue: 1, total: 1 },
+          items: [
+            {
+              platform: 'github',
+              project: 'alice/demo',
+              number: 1,
+              title: 'Overdue M',
+              state: 'open',
+              dueOn: '2026-01-01T00:00:00Z',
+              openIssues: 2,
+              closedIssues: 1,
+              total: 3,
+              percent: 33,
+              overdue: true,
+              webUrl: 'https://github.com/alice/demo/milestone/1'
+            }
+          ],
+          errors: [{ platform: 'gitee', project: 'o/r', code: 'unavailable', message: 'gitee down' }]
+        }
+      })
+    }
+    return jsonResponse({ ok: true, value: {} })
+  })
+  try {
+    await ui.clickButton('复盘')
+    await ui.flush()
+    const text = ui.text()
+    assert.match(text, /里程碑进度汇总/)
+    assert.match(text, /Overdue M/)
+    assert.match(text, /逾期/)
+    assert.match(text, /gitee down/)
+    assert.match(text, /只读/)
+    const anchors = [...ui.container.querySelectorAll('a.dtr-ms-row-title')]
+    assert.equal(anchors.length, 1)
+    assert.equal(anchors[0].getAttribute('href'), 'https://github.com/alice/demo/milestone/1')
+    assert.equal(anchors[0].getAttribute('target'), '_blank')
+    await ui.clickButton('已关闭')
+    await ui.flush()
+    assert.match(ui.text(), /Closed M/)
+    assert.ok(calls.some((c) => c.name === 'milestones/summary'))
+    assert.ok(
+      calls.every((c) => c.method === 'GET'),
+      'milestone progress is read-only'
+    )
+    await ui.clickButton('刷新')
+    await ui.flush()
+    assert.ok(calls.filter((c) => c.name === 'milestones/summary').length >= 3)
+  } finally {
+    await ui.unmount()
+  }
+})

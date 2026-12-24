@@ -222,7 +222,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 44)
+  assert.equal(routes.length, 45)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -702,4 +702,28 @@ test('changes reports Gitee as unsupported and works without a project argument'
   } finally {
     fs.rmSync(baseDir, { recursive: true, force: true })
   }
+})
+
+test('milestone_progress is a read-only tool action returning a cross-repo progress summary', async () => {
+  assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('milestone_progress'))
+  const out = await run({ action: 'milestone_progress' })
+  assert.match(out, /里程碑进度汇总/)
+  assert.match(out, /alice\/demo #3 \[open\] v1/)
+  assert.match(out, /1\/3 · 33%/)
+  assert.ok(
+    calls.every((c) => c.method === 'GET'),
+    'milestone progress only reads'
+  )
+  const openOnly = await run({ action: 'milestone_progress', state: 'open' })
+  assert.match(openOnly, /里程碑进度汇总/)
+  await assert.rejects(() => run({ action: 'milestone_progress', state: 'bogus' }), /state must be/)
+})
+
+test('milestone_progress stays available with writes disabled', async () => {
+  const out = await runTracker(
+    { action: 'milestone_progress' },
+    {},
+    { ctx: { get: () => null }, config: { writeEnabled: false, agentWrites: false }, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
+  )
+  assert.match(out, /里程碑进度汇总/)
 })
