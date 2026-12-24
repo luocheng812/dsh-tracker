@@ -181,3 +181,7 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **设置持久化**：`ticketAutoRun` 已进入 `EDITABLE_KEYS` 与 `saveSettings` 的保存白名单，设置页改动不会丢失。
 - **分页校验**：列表/评论/评审/行内评论路由的 `page`/`limit` 必须是整数（`page` ≥ 1、`limit` 1–100），非法值在调用上游前返回 400 `invalid`。
 - **文档口径**：真实 DSH worker + draft PR、Gitee 认证读/写、其余未在真实环境跑过的写操作，都统一标注为未验证；已真实验证过的只有 GitHub 只读冒烟与 `issue.create`（含幂等重放）。
+
+## ticketAutoPr 真机验证标记
+
+This section was added by a real DSH worker ticket to verify ticketAutoPr push + draft PR.
