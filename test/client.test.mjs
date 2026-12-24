@@ -1052,3 +1052,60 @@ test('pull detail readiness shows ready state and is available for Gitee using t
     await ui.unmount()
   }
 })
+
+test('ticket detail shows the flow stage, next steps and readiness from GET /flow', async () => {
+  const ui = await mountClient()
+  const ticket = {
+    id: 'tkt-flow-1',
+    trigger: 'manual',
+    platform: 'github',
+    project: 'alice/demo',
+    number: 5,
+    title: 'Flow ticket',
+    state: 'done',
+    attempts: 1,
+    prNumber: 77,
+    history: [{ at: now, state: 'done', note: 'worker finished' }]
+  }
+  const flow = {
+    ticketId: 'tkt-flow-1',
+    platform: 'github',
+    project: 'alice/demo',
+    number: '5',
+    title: 'Flow ticket',
+    state: 'done',
+    stage: 'pr-blocked',
+    nextSteps: ['阻塞: checks-required-missing', '请用 pull_ready 转 ready'],
+    readiness: { ready: false, uncertain: false, blockers: ['checks-required-missing'], warnings: [] },
+    ticket: {},
+    timeline: []
+  }
+  const calls = []
+  ui.setHandler(async (url) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+    calls.push({ name, method: 'GET' })
+    if (name === 'tickets') return jsonResponse({ ok: true, value: { enabled: true, policy: { enabled: true }, items: [ticket], total: 1 } })
+    if (name === 'ticket') return jsonResponse({ ok: true, value: ticket })
+    if (name === 'flow') return jsonResponse({ ok: true, value: flow })
+    return jsonResponse({ ok: false, error: { code: 'not_found', message: 'no handler ' + name } }, 404)
+  })
+  try {
+    await ui.clickButton('工单')
+    await ui.flush()
+    await ui.clickButton('Flow ticket')
+    await ui.flush()
+    const t = ui.text()
+    assert.match(t, /Flow 阶段/)
+    assert.match(t, /PR 未就绪/)
+    assert.match(t, /下一步/)
+    assert.match(t, /checks-required-missing/)
+    assert.match(t, /请用 pull_ready 转 ready/)
+    assert.ok(
+      calls.some((c) => c.name === 'flow'),
+      'flow loaded for the selected ticket'
+    )
+  } finally {
+    await ui.unmount()
+  }
+})
