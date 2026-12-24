@@ -186,3 +186,28 @@ test('settings page exposes localRoots and saves it with the policy', async () =
     await ui.unmount()
   }
 })
+
+test('settings page exposes attention rules and saves them with the policy (#3)', async () => {
+  const { ui, calls } = await openSettings({
+    'GET settings': () => ({
+      ...settingsPayload(),
+      values: { ...settingsPayload().values, localAttentionBehind: true, localAttentionNoUpstream: false, localAttentionStaleDays: 30 }
+    })
+  })
+  try {
+    assert.match(ui.text(), /「需要注意」规则/)
+    assert.match(ui.text(), /落后上游也提醒/)
+    const all = [...ui.container.querySelectorAll('input')]
+    assert.ok(all.length > 0)
+    const staleInput = all.find((el) => el.type === 'number' && el.value === '30')
+    assert.ok(staleInput, 'staleDays input prefilled from settings')
+    await ui.setValue(staleInput, '45')
+    await ui.clickButton('保存设置')
+    await ui.flush()
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].localAttentionBehind, true)
+    assert.equal(calls[0].localAttentionStaleDays, 45)
+  } finally {
+    await ui.unmount()
+  }
+})
