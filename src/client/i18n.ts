@@ -1,4 +1,4 @@
-/** zh/en dictionaries (ported verbatim from the original browser client). */
+/** zh/en dictionaries registered into DSH's official locale service (see src/client/App.ts). */
 export type Dict = Record<string, string>
 
 export const ZH: Dict = {
@@ -924,21 +924,36 @@ export const EN: Dict = {
     'Read-only digest (GitHub inbox items newer than the cursor by updatedAt). "Mark as seen" only writes the local stateDir cursor — never GitHub or Gitee.'
 }
 
-/** Detect whether the UI should render English copy. */
-export function isEnglish(): boolean {
-  try {
-    const l = typeof document !== 'undefined' ? document.documentElement.lang || navigator.language || 'zh' : 'zh'
-    return /^en/i.test(l)
-  } catch (err) {
-    return false
-  }
+/** Namespace registered with `ctx.locale.register` and bound through `ctx.locale.bind`. */
+export const NS = 'dshTracker'
+
+/**
+ * The framework's locale face, installed by the client factory's apply().
+ * `bind` returns a stable translate function reading the active locale at call time;
+ * the renderer refreshes the injected `t` seat on every locale revision.
+ */
+let bound: ((key: string, params?: Record<string, unknown>) => string) | null = null
+
+export function setTranslate(fn: (key: string, params?: Record<string, unknown>) => string): void {
+  bound = fn
 }
 
-/** Translate a key; falls back to zh then to the key itself. */
+/** Active locale id from the DSH locale service (falls back to Chinese before apply runs). */
+export function localeId(): string {
+  return locale.tag
+}
+
+export const locale = { tag: 'zh' }
+
+/** Translate through the official locale service; falls back to zh then the key. */
 export function t(key: string): string {
-  const lang = isEnglish() ? 'en' : 'zh'
-  const dict = lang === 'en' ? EN : ZH
-  return dict[key] || ZH[key] || key
+  const value = bound ? bound(key) : undefined
+  if (value !== undefined && value !== key) return value
+  return ZH[key] ?? EN[key] ?? key
+}
+
+export function isEnglish(): boolean {
+  return !/^zh/i.test(locale.tag)
 }
 
 export function stateLabel(value: string): string {

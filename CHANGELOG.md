@@ -4,6 +4,15 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ## Unreleased
 
+### Changed — 标准 DSH bundle 合规加固
+
+- **官方 locale 服务**：`src/client/i18n.ts` 不再靠 `document.documentElement.lang` 自己判语言；`src/client/App.ts` 的 client factory 声明 `inject: ['slots', 'layout', 'locale']`，用 `ctx.locale.register('dshTracker', { zh, en })` 注册字典、`ctx.locale.bind` 绑定 `t`，4 个 slot 注册都带 `locale: 'dshTracker'`（框架注入 `t` seat 并在语言切换时刷新）；`locale/change` 事件同步 `locale.tag`，`isEnglish()` 走官方活动语言。
+- **native `Config` schema**：新增 `src/host/config.ts`（schemastery `z.object`，`writeEnabled` / `agentWrites` / `dryRun` 带默认值与类型校验），从 `src/host/index.ts` 与 `index.js` 导出；`package.json` 增加 `peerDependencies['@deepseek-ai/schemastery'] = '>=3.20.0 <4'`，esbuild host bundle 将其标为 external（DSH 安装/ profile 已提供）。DSH 在激活时用 `Config['~standard'].validate` 校验 profile 行，未知键由 schemastery object 保留。
+- **`dsh.client.inject`**：声明 `@deepseek-ai/dsh-client-locale`、`-ui-layout`、`-ui-renderer`、`-ui-sidebar`、`-ui-settings`（与本机 dsh-panorama 同款），确保 locale 基础设施先于本插件激活。
+- **样式只用主题 token**：`src/client/styles.ts` 去掉 `var(--dsw-alias-*, #xxx)` 的字面回退与 `#8a63d2`、`#2da44e` 等字面色；成功/失败/待定/合并色改用 `--dsw-alias-state-*` 与派生 `--dtr-*`。
+- **交付文档**：新增 `README.zh.md` 中文入口并加入 `package.json#files`（用户级工程规范要求）。
+- **测试**：`test/client/harness.ts` 增加官方 `ctx.locale` 替身；新增 2 个用例（官方 locale namespace/字典生效、native Config 与打包合规），总 355 tests。
+
 ### Fixed
 
 - **CI 的 `build:check` 在干净 checkout 上必然失败**：`dist/` 被 `.gitignore` 忽略，CI 里 `pnpm run check` 第一步 `build:check` 找不到 bundle。CI 现在先跑 `pnpm run build` 再跑 `check`（4 个矩阵 job 同样修复）。

@@ -8,7 +8,8 @@
 - 构建：`scripts/build.mjs` 用 esbuild 生成两个 bundle：
   - `dist/host/index.js`：ESM，Node ≥ 22，`node:*` 保持外部；
   - `dist/client/index.js`：IIFE，浏览器，`react` 由 DSH 客户端模块表按 `require('react')` 注入。
-- `dist/` 与 `node_modules/` 不入库。`index.js` 是稳定导出壳：`export { name, inject, apply } from './dist/host/index.js'`。
+- `dist/` 与 `node_modules/` 不入库。`index.js` 是稳定导出壳：`export { name, inject, apply, Config } from './dist/host/index.js'`；`Config` 是 native schemastery schema，由 DSH 在激活时校验 profile 配置行。
+- Client 使用官方 `ctx.locale` 服务（`src/client/i18n.ts` 只提供 zh/en 字典，`App.ts` 注册 `dshTracker` namespace 并绑定 `t`）；`package.json#dsh.client.inject` 声明 locale / layout / renderer / sidebar / settings 依赖。样式只引用 `--dsw-alias-*` 主题 token。
 - `package.json`：`exports` 暴露 `.`、`./client`、locale 与 icon；`dsh.bundle.patch` 指向 `cordis.patch.yml`；`dsh.client` 声明 web 平台立即加载。
 
 ```sh
