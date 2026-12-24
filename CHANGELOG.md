@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added — #11 PR 读能力与合并就绪度（只读）
+
+- 新工具 action `pull_reviews`（已提交评审）与 `pull_readiness`（合并就绪度建议：ready/uncertain/blockers/warnings + mergeable/reviewDecision/checks/reviews）。`pull` 输出增加 mergeable / mergeableState / reviewDecision；`pull_checks` 增加 `requiredKnown` / `required` / `missing` / `satisfied` / `stale`（`state=none` 不算通过；与当前 head 不一致的旧检查标 stale）。
+- GitHub `getPull` 用只读 GraphQL 读 `reviewDecision` / `mergeable` / `mergeStateStatus`（失败则保留 null 并如实说明未知）；`getPullChecks` 读分支保护的 required checks（无权限时 `requiredKnown:false`，不捏造）。Gitee 缺少的字段如实为 null/未知。
+- 新增 `GET /pull/readiness` 只读路由与 PR 详情页「合并就绪度（建议）」面板（blockers/warnings，未知项标 uncertain）；能力矩阵加 `pulls.readiness`，路由 37→38。**不新增写能力**：就绪度只是建议，不替代 `pull_merge` 的 expectedHeadSha 校验，不会自动合并。
+- 新文件 `lib/readiness.js`（纯函数）与 `test/readiness.test.mjs`；adapter / 工具 / 路由 / UI 测试同步（总测试 203→217）。
+
 ### Fixed — #10 工单 PR 生命周期
 
 - **autoPr 正文带 `Closes #N`**（GitHub，有 issue 号时）：merge PR 后 issue 自动关闭；Gitee 仍用 `closeRelatedIssue` 合并参数。

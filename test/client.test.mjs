@@ -8,7 +8,24 @@ const CAPS = {
   github: {
     issues: ['list', 'detail', 'create', 'update', 'comment', 'comments'],
     milestones: ['list', 'create', 'update', 'delete'],
-    pulls: ['list', 'detail', 'diff', 'create', 'comment', 'comments', 'review', 'merge', 'close', 'reopen', 'checks', 'reviewComments', 'reviewComment', 'reviews'],
+    pulls: [
+      'list',
+      'detail',
+      'diff',
+      'create',
+      'comment',
+      'comments',
+      'review',
+      'merge',
+      'close',
+      'reopen',
+      'ready',
+      'checks',
+      'reviewComments',
+      'reviewComment',
+      'reviews',
+      'readiness'
+    ],
     reviewVerdicts: ['approve', 'request_changes', 'comment']
   }
 }
@@ -74,7 +91,28 @@ function baseRoutes(writeEnabled = false) {
     pull: pull(),
     'pull/diff': { baseSha: 'basesha1', headSha: 'headsha1', patch: 'diff --git a/x b/x\n+hello' },
     'pull/comments': { items: [{ id: 'p1', body: 'PR conversation', author: { login: 'carol' }, createdAt: now, webUrl: '', path: null }], page: { nextPage: null, total: null } },
-    'pull/checks': { sha: 'headsha1', state: 'success', checks: [{ id: 'c1', name: 'ci / build', status: 'completed', conclusion: 'success', url: 'https://ci.example/1' }] },
+    'pull/checks': {
+      sha: 'headsha1',
+      state: 'success',
+      checks: [{ id: 'c1', name: 'ci / build', status: 'completed', conclusion: 'success', url: 'https://ci.example/1' }],
+      requiredKnown: true,
+      required: ['ci'],
+      missing: [],
+      satisfied: true,
+      stale: false
+    },
+    'pull/readiness': {
+      ready: true,
+      uncertain: false,
+      blockers: [],
+      warnings: [],
+      mergeable: true,
+      mergeableState: 'clean',
+      reviewDecision: 'APPROVED',
+      checks: { state: 'success', sha: 'headsha1', satisfied: true, stale: false, requiredKnown: true, required: ['ci'], missing: [] },
+      reviews: { total: 1, approved: 1, changesRequested: 0 },
+      unresolvedReviewComments: 0
+    },
     'pull/reviews': { items: [{ id: 'r1', state: 'APPROVED', body: 'LGTM', author: { login: 'carol' }, submittedAt: now }], page: { nextPage: null, total: null } },
     'pull/review-comments': {
       items: [{ id: 'rc1', body: 'nit on line 9', path: 'src/a.js', line: 9, author: { login: 'carol' }, createdAt: now, resolved: false }],
@@ -960,6 +998,56 @@ test('ticket detail request guard: an older response arriving late is ignored af
     await ui.flush()
     assert.match(ui.text(), /FRESH detail/)
     assert.doesNotMatch(ui.text(), /STALE detail/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('pull detail shows merge-readiness blockers from /pull/readiness read-only', async () => {
+  const readiness = {
+    ready: false,
+    uncertain: false,
+    blockers: ['draft', 'checks-required-missing'],
+    warnings: ['mergeable-unknown'],
+    mergeable: null,
+    mergeableState: null,
+    reviewDecision: null,
+    checks: { state: 'success', sha: 'headsha1', satisfied: false, stale: false, requiredKnown: true, required: ['ci'], missing: ['lint'] },
+    reviews: { total: 1, approved: 0, changesRequested: 0 },
+    unresolvedReviewComments: 0
+  }
+  const { ui, calls } = await openRepo(false, { 'pull/readiness': readiness })
+  try {
+    await ui.clickButton('Pull Request')
+    await ui.flush()
+    await ui.clickButton('Fix crash')
+    await ui.flush()
+    const t = ui.text()
+    assert.match(t, /合并就绪度/)
+    assert.match(t, /还不能合并/)
+    assert.match(t, /PR 仍是 draft/)
+    assert.match(t, /缺少必需检查/)
+    assert.match(t, /mergeable 未知/)
+    assert.ok(calls.some((c) => c.route === 'pull/readiness'))
+    assert.ok(
+      calls.filter((c) => c.route === 'pull/readiness').every((c) => c.body === undefined),
+      'readiness is a GET only'
+    )
+    assert.equal(ui.button('合并'), undefined, 'readiness never offers a merge action in read-only mode')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('pull detail readiness shows ready state and is available for Gitee using the shared summary', async () => {
+  const { ui } = await openRepo(false)
+  try {
+    await ui.clickButton('Pull Request')
+    await ui.flush()
+    await ui.clickButton('Fix crash')
+    await ui.flush()
+    assert.match(ui.text(), /合并就绪度/)
+    assert.match(ui.text(), /看起来可以合并/)
   } finally {
     await ui.unmount()
   }

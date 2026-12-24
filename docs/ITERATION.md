@@ -100,7 +100,7 @@ GitHub 侧目前 **`main` 没有分支保护**（2026-12-24 查 `/branches/main/
 - #8 P1：工单写入口统一写门 + `dryRun` 不 push + `dir` 限域
 - #9 P1：运行中工单详情自动刷新
 - ~~#10 P1：autoPr `Closes #N`、draft 转 ready、worktree/分支清理、基线 fetch~~（已实现，见 CHANGELOG `[Unreleased]`；真实 PR 的完整流程待真机复跑）
-- #11 P1：读能力缺口（`pull_reviews` / `mergeable` / required checks）
+- ~~#11 P1：读能力缺口（`pull_reviews` / `mergeable` / required checks）~~（已实现：见 CHANGELOG `[Unreleased]`；新增 `pull_reviews` / `pull_readiness`）
 - #4 真实环境 `ticketAutoPr` push + draft PR 验证
 
 **阶段 2 —— 把产品核心循环连起来（在阶段 1 之后）**

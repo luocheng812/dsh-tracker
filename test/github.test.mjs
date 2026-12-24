@@ -150,3 +150,65 @@ test('GitHub inline review comments list and post with line/path', async () => {
   assert.equal(posted.method, 'POST')
   assert.deepEqual(posted.body, { body: 'nit', path: 'a.js', line: 9, side: 'RIGHT' })
 })
+
+test('GitHub getPull reads mergeable/reviewDecision from REST + GraphQL, and getPullChecks marks required & satisfied', async () => {
+  const { fetchImpl, calls } = mockFetch((url, init = {}) => {
+    if (String(url).endsWith('/graphql')) {
+      return { body: { data: { repository: { pullRequest: { reviewDecision: 'APPROVED', mergeable: true, mergeStateStatus: 'CLEAN' } } } } }
+    }
+    if (String(url).includes('/branches/main/protection')) {
+      return { body: { required_status_checks: { strict: true, contexts: ['ci'], checks: [{ context: 'ci' }, { context: 'lint' }] } } }
+    }
+    if (String(url).includes('/check-runs')) return { body: { total_count: 1, check_runs: [{ id: 1, name: 'ci', status: 'completed', conclusion: 'success' }] } }
+    if (String(url).includes('/commits/abc/status')) return { body: { state: 'success', statuses: [] } }
+    if (String(url).includes('/pulls/7'))
+      return { body: { number: 7, node_id: 'PR_7', state: 'open', mergeable: true, draft: false, head: { ref: 'f', sha: 'abc' }, base: { ref: 'main', sha: 'b' } } }
+    return { body: {} }
+  })
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const pull = await adapter.getPull(ref, 7)
+  assert.equal(pull.mergeable, true)
+  assert.equal(pull.mergeableState, 'clean')
+  assert.equal(pull.reviewDecision, 'APPROVED')
+  const gql = calls.find((c) => c.url.endsWith('/graphql'))
+  assert.ok(gql && gql.method === 'POST')
+  assert.match(gql.body.query, /reviewDecision mergeable mergeStateStatus/)
+  assert.equal(gql.headers.Authorization, 'Bearer t')
+  const checks = await adapter.getPullChecks(ref, 7)
+  assert.equal(checks.sha, 'abc')
+  assert.equal(checks.requiredKnown, true)
+  assert.deepEqual(checks.required.sort(), ['ci', 'lint'])
+  assert.deepEqual(checks.missing, ['lint'])
+  assert.equal(checks.satisfied, false, 'missing required lint keeps satisfied=false even though visible checks are green')
+  assert.equal(checks.stale, false)
+})
+
+test('GitHub getPull still works when GraphQL reviewDecision is unavailable (REST-only), leaving fields unknown/null', async () => {
+  const { fetchImpl } = mockFetch((url, init = {}) => {
+    if (String(url).endsWith('/graphql')) return { status: 502, text: 'bad gateway' }
+    if (String(url).includes('/pulls/7'))
+      return { body: { number: 7, node_id: 'PR_7', state: 'open', mergeable: null, draft: false, head: { ref: 'f', sha: 'abc' }, base: { ref: 'main', sha: 'b' } } }
+    return { body: {} }
+  })
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const pull = await adapter.getPull(ref, 7)
+  assert.equal(pull.mergeable, null)
+  assert.equal(pull.reviewDecision, null)
+})
+
+test('GitHub getPullChecks reports requiredKnown=false when branch protection is unreadable, never claiming required satisfied', async () => {
+  const { fetchImpl } = mockFetch((url) => {
+    if (String(url).includes('/protection')) return { status: 403, body: { message: 'Must have admin rights' } }
+    if (String(url).includes('/check-runs')) return { body: { check_runs: [{ name: 'ci', status: 'completed', conclusion: 'success' }] } }
+    if (String(url).includes('/commits/abc/status')) return { body: { state: 'success', statuses: [] } }
+    if (String(url).includes('/pulls/7')) return { body: { number: 7, state: 'open', head: { ref: 'f', sha: 'abc' }, base: { ref: 'main', sha: 'b' } } }
+    return { body: {} }
+  })
+  const adapter = createGithubAdapter({ token: 't', fetchImpl })
+  const checks = await adapter.getPullChecks(ref, 7)
+  assert.equal(checks.state, 'success')
+  assert.equal(checks.requiredKnown, false)
+  assert.deepEqual(checks.required, [])
+  assert.deepEqual(checks.missing, [])
+  assert.equal(checks.satisfied, true, 'visible checks pass; unknown required policy is surfaced separately')
+})
