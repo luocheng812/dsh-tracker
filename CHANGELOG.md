@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added — #35 本地仓库置顶 / 分组 / 忽略（本地偏好）
+
+- 新 `lib/localprefs.js`：`normalizePrefs` / `prefFor` / `validatePrefPatch` / `updatePref`（全默认时删条目）/ `readLocalPrefs` / `writeLocalPrefs`（`stateDir/localPrefs.json`，temp+rename；缺失/损坏当空且不覆盖）。
+- 新路由 `GET /api/dsh-tracker/local/prefs` 与 `POST /api/dsh-tracker/local/prefs`（路由总数 46 → 47）：`POST` 接受 `{ dir, pinned?, group?, ignored? }` 局部更新；`dir` 必须来自本地扫描（未知 404）、未知字段/类型错误 400、group ≤ 40 字符；审计 `local.prefs`。**只写本地 stateDir**，不触网、不受 `writeEnabled`/`agentWrites` 限制、未新增 `tracker` action。
+- UI：`src/03g-prefs.js` 的 `LocalPrefControls`（置顶 / 忽略 / 分组输入 + 保存，位于仓库详情 actions）、`sortVisibleRepos`（置顶排最前）；`src/03a-local.js` 的 LocalView 加载 prefs，忽略默认隐藏 +「显示已忽略」切换、按分组筛选等；`local.prefs.*` 中英文 i18n。
+- 测试：`test/localprefs.test.mjs` 5 个（纯函数 + 路由）；`client.test.mjs` +1（置顶排序 / 忽略隐藏与显示 / 分组筛选 / POST body）；路数断言 46 → 47；总 300 tests。
+- 未单独做真实冒烟脚本（纯本地 stateDir 行为由单测覆盖，真实运行需要 DSH 客户端刷新页面）。
+
 ### Added — #34 周报 / 站会摘要导出（Markdown，只读）
 
 - 新 `lib/digest.js`：`windowStart`（N 天前的 UTC 日期，1–30）、`digestQueries`（四个 Search 限定词：`is:pr is:merged author:@me merged:>=日期`、`is:issue is:closed assignee:@me closed:>=日期`、`is:pr author:@me created:>=日期`、`is:issue author:@me created:>=日期`）、`mapDigestItem`、`buildDigest`（四节 + counts + markdown）、`renderDigestMarkdown`、`collectDigest`。

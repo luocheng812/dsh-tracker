@@ -113,7 +113,7 @@ GitHub 侧目前 **`main` 没有分支保护**（2026-12-24 查 `/branches/main/
 
 **阶段 3 —— 复盘与扩展（前两阶段验证后再做）**
 
-- ~~周报/站会摘要导出~~（已实现 #34：`digest` action + `GET /digest` + UI 周报预览/复制；见 CHANGELOG `[Unreleased]`）；仓库置顶/分组/忽略（#35）~~只读里程碑进度汇总~~（已实现 #33：`milestone_progress` + `GET /milestones/summary` + UI「复盘」页签；见 CHANGELOG `[Unreleased]`）
+- ~~周报/站会摘要导出~~（已实现 #34：`digest` action + `GET /digest` + UI 周报预览/复制；见 CHANGELOG `[Unreleased]`）；~~仓库置顶/分组/忽略~~（已实现 #35：`local/prefs` 路由 + LocalPrefControls + 本地 stateDir 偏好；见 CHANGELOG `[Unreleased]`）~~只读里程碑进度汇总~~（已实现 #33：`milestone_progress` + `GET /milestones/summary` + UI「复盘」页签；见 CHANGELOG `[Unreleased]`）
 
 **明确不做/暂缓**
 

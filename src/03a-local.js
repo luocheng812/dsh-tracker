@@ -49,6 +49,25 @@
     var noticeHook = React.useState(null)
     var notice = noticeHook[0]
     var setNotice = noticeHook[1]
+    var prefsHook = React.useState({})
+    var prefs = prefsHook[0]
+    var setPrefs = prefsHook[1]
+    var showIgnoredHook = React.useState(false)
+    var showIgnored = showIgnoredHook[0]
+    var setShowIgnored = showIgnoredHook[1]
+    var groupFilterHook = React.useState('all')
+    var groupFilter = groupFilterHook[0]
+    var setGroupFilter = groupFilterHook[1]
+
+    var loadPrefs = React.useCallback(function () {
+      api('local/prefs').then(function (value) { setPrefs((value && value.repos) || {}) }).catch(function () {})
+    }, [])
+    React.useEffect(function () { loadPrefs() }, [tick, loadPrefs])
+
+    function savedPrefs(value) {
+      if (value && value.repos) setPrefs(value.repos)
+      loadPrefs()
+    }
 
     var load = React.useCallback(function (force) {
       var seq = ++loadRef.current
@@ -75,6 +94,9 @@
     var reasonsOf = function (r) { return r.attention && r.attention.reasons ? r.attention.reasons : [] }
     var attention = repos.filter(isAttention)
     var visible = repos.filter(function (r) {
+      var pref = prefs[r.dir] || {}
+      if (pref.ignored && !showIgnored) return false
+      if (groupFilter !== 'all' && (pref.group || '') !== groupFilter) return false
       if (filter === 'attention' && !isAttention(r)) return false
       if (filter === 'dirty' && !(r.changed.length > 0)) return false
       if (filter === 'ahead' && !(r.ahead > 0)) return false
@@ -84,6 +106,7 @@
       }
       return true
     })
+    visible = sortVisibleRepos(visible, prefs)
 
     // Auto-select the first repo that needs attention (or the first repo).
     React.useEffect(function () {
@@ -142,6 +165,11 @@
             [['attention', t('local.filter.attention') + ' ' + attention.length], ['all', t('local.filter.all') + ' ' + repos.length], ['dirty', t('local.filter.dirty') + ' ' + counts.dirty], ['ahead', t('local.filter.ahead') + ' ' + counts.ahead]].map(function (item) {
               return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': filter === item[0], className: 'dtr-lfilter-btn' + (filter === item[0] ? ' active' : ''), onClick: function () { setFilter(item[0]) } }, item[1])
             })),
+          h('div', { className: 'dtr-lfilter dtr-prefs-filter' },
+            ['all'].concat(groupNames(prefs)).map(function (g) {
+              return h('button', { key: g, type: 'button', className: 'dtr-lfilter-btn' + (groupFilter === g ? ' active' : ''), onClick: function () { setGroupFilter(g) } }, g === 'all' ? t('local.prefs.allGroups') : g)
+            }),
+            h('button', { type: 'button', className: 'dtr-lfilter-btn' + (showIgnored ? ' active' : ''), onClick: function () { setShowIgnored(!showIgnored) } }, showIgnored ? t('local.prefs.hideIgnored') : t('local.prefs.showIgnored'))),
           visible.length === 0 ? h(Empty, { icon: 'inbox' }, filter === 'attention' ? t('local.empty.attention') : t('local.empty.all')) :
           h('div', { className: 'dtr-lrepos' }, visible.map(function (repo) {
             var active = selected === repo.dir
@@ -166,8 +194,17 @@
         h('div', { className: 'dtr-card dtr-main dtr-ldetail' },
           !selected ? h(Empty, { icon: 'inbox' }, t('local.detail.none')) : detailLoading && (!detail || detail.dir !== selected) ? h(Empty, { loading: true }, t('local.loading')) :
           detailError ? h('div', null, h(ErrorBanner, { error: detailError })) :
-          detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote, notice: notice, setNotice: setNotice }) : null)),
+          detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote, notice: notice, setNotice: setNotice, pref: prefs[detail.dir], onPrefsSaved: savedPrefs }) : null)),
       h('p', { className: 'dtr-lnote' }, t('local.readonly')))
+  }
+
+  function groupNames(prefs) {
+    var names = []
+    Object.keys(prefs || {}).forEach(function (dir) {
+      var g = prefs[dir] && prefs[dir].group
+      if (g && names.indexOf(g) < 0) names.push(g)
+    })
+    return names.sort()
   }
 
   /* Local ↔ remote branch links (#29): current local branch → matching PRs → closing issues. On demand only. */
@@ -307,6 +344,7 @@
         repo.behind ? h('span', { className: 'dtr-lbadge dirty' }, '↓ ' + repo.behind + ' ' + t('local.behind')) : null,
         repo.slug ? h('span', { className: 'dtr-ldetail-slug' }, repo.slug) : null),
       h('div', { className: 'dtr-ldetail-actions' },
+        h(LocalPrefControls, { repo: repo, pref: props.pref, onSaved: props.onPrefsSaved }),
         h('button', { type: 'button', className: 'dtr-btn', onClick: copyPath }, t('local.action.copy')),
         h('button', { type: 'button', className: 'dtr-btn', onClick: openFolder }, t('local.action.openFolder')),
         repo.slug && props.onOpenRemote ? h('button', { type: 'button', className: 'dtr-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')) : null,

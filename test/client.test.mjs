@@ -1658,3 +1658,69 @@ test('review tab digest: renders the Markdown preview, switches the window and c
     await ui.unmount()
   }
 })
+
+test('local prefs: pin sorts first, ignoring hides the repo until Show ignored, and a group filter narrows the list', async () => {
+  const ui = await mountClient()
+  const calls = []
+  let prefs = { repos: {} }
+  const snap = {
+    ...LOCAL_SNAP,
+    counts: { ...LOCAL_SNAP.counts, total: 2 },
+    repos: LOCAL_SNAP.repos.map((r) => ({ ...r }))
+  }
+  ui.setHandler(async (url, init = {}) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+    calls.push({ name, method: init.method || 'GET', body: init.body })
+    if (name === 'local') return jsonResponse({ ok: true, value: snap })
+    if (name === 'local/repo') {
+      const dir = u.searchParams.get('dir')
+      const src = snap.repos.find((r) => r.dir === dir) || snap.repos[0]
+      return jsonResponse({ ok: true, value: { ...LOCAL_DETAIL, ...src } })
+    }
+    if (name === 'local/prefs') {
+      if ((init.method || 'GET') === 'POST') {
+        const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body
+        const cur = prefs.repos[body.dir] || { pinned: false, group: '', ignored: false }
+        prefs = { repos: { ...prefs.repos, [body.dir]: { ...cur, pinned: body.pinned ?? cur.pinned, group: body.group ?? cur.group, ignored: body.ignored ?? cur.ignored } } }
+        return jsonResponse({ ok: true, value: { dir: body.dir, pref: prefs.repos[body.dir], repos: prefs.repos } })
+      }
+      return jsonResponse({ ok: true, value: { repos: prefs.repos } })
+    }
+    if (name === 'local/links') return jsonResponse({ ok: true, value: { supported: false, pulls: [], issues: [], errors: [] } })
+    return jsonResponse({ ok: true, value: {} })
+  })
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    // dirty-one is auto-selected (attention) — switch to clean-one and pin it.
+    await ui.clickButton('全部 2')
+    await ui.flush()
+    await ui.clickButton('clean-one')
+    await ui.flush()
+    await ui.clickButton('置顶')
+    await ui.flush()
+    const post = calls.find((c) => c.name === 'local/prefs' && c.method === 'POST')
+    assert.deepEqual(post.body, { dir: 'D:/Projects/clean-one', pinned: true })
+    const names = [...ui.container.querySelectorAll('.dtr-lrepo-name')].map((el) => el.textContent)
+    assert.equal(names[0], 'clean-one', 'pinned repo sorts first')
+    // clickButton matches substrings, so pick the exact '忽略' button (not the '显示已忽略' filter).
+    await ui.click(ui.buttons().find((b) => b.textContent.trim() === '忽略'))
+    await ui.flush()
+    assert.equal(ui.container.querySelectorAll('.dtr-lrepo-name').length, 1)
+    await ui.clickButton('显示已忽略')
+    await ui.flush()
+    assert.equal(ui.container.querySelectorAll('.dtr-lrepo-name').length, 2)
+    // Group filter: assign clean-one to group 'work' via the detail input.
+    const groupInput = [...ui.container.querySelectorAll('input.dtr-prefs-group')][0]
+    await ui.setValue(groupInput, 'work')
+    await ui.clickButton('保存')
+    await ui.flush()
+    await ui.clickButton('work')
+    await ui.flush()
+    const visibleNames = [...ui.container.querySelectorAll('.dtr-lrepo-name')].map((el) => el.textContent)
+    assert.deepEqual(visibleNames, ['clean-one'])
+  } finally {
+    await ui.unmount()
+  }
+})

@@ -547,4 +547,8 @@
 .dtr-ms-row-title { font-weight: 600; color: var(--dtr-text); text-decoration: none; }
 .dtr-ms-row-meta { color: var(--dtr-text-3); font-size: 11px; }
 .dtr-digest-md { width: 100%; font-family: var(--dtr-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.5; resize: vertical; }
+.dtr-prefs { display: flex; flex-direction: column; gap: 4px; }
+.dtr-prefs-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dtr-prefs-group { width: 150px; }
+.dtr-prefs-filter { flex-wrap: wrap; }
 `

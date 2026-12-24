@@ -513,6 +513,14 @@
     'local.readonly': '本地 git 只扫描状态，不会 commit / push 或改动你的工作区。远端 Issue / PR 的写入由「可写策略」控制（当前状态见远端页签顶部）。',
     'local.scope': '扫描范围',
     'local.unknownChange': '改动',
+    'local.prefs.pin': '置顶',
+    'local.prefs.unpin': '取消置顶',
+    'local.prefs.ignore': '忽略',
+    'local.prefs.unignore': '取消忽略',
+    'local.prefs.group': '分组（可选）',
+    'local.prefs.allGroups': '全部分组',
+    'local.prefs.showIgnored': '显示已忽略',
+    'local.prefs.hideIgnored': '隐藏已忽略',
     'links.title': '当前分支关联',
     'links.hint': '按需查询当前分支对应的 PR 与 issue（只读，不会自动请求 GitHub / Gitee）',
     'links.find': '查找关联',
@@ -935,6 +943,14 @@
     'settings.ticketPreset.hint': 'DSH agent preset for the worker session; default standard.',
     'settings.ticketTimeoutSec': 'Worker timeout (seconds, ticketTimeoutSec)',
     'settings.ticketTimeoutSec.hint': 'Max run time per ticket, 30–3600 seconds, default 1200. On timeout the worker is cancelled and the ticket fails.',
+    'local.prefs.pin': 'Pin',
+    'local.prefs.unpin': 'Unpin',
+    'local.prefs.ignore': 'Ignore',
+    'local.prefs.unignore': 'Unignore',
+    'local.prefs.group': 'Group (optional)',
+    'local.prefs.allGroups': 'All groups',
+    'local.prefs.showIgnored': 'Show ignored',
+    'local.prefs.hideIgnored': 'Hide ignored',
     'links.title': 'Current branch links',
     'links.hint': 'Look up the PRs and issues for the current branch on demand (read-only; never auto-fetches)',
     'links.find': 'Find links',
@@ -1506,6 +1522,10 @@
 .dtr-ms-row-title { font-weight: 600; color: var(--dtr-text); text-decoration: none; }
 .dtr-ms-row-meta { color: var(--dtr-text-3); font-size: 11px; }
 .dtr-digest-md { width: 100%; font-family: var(--dtr-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.5; resize: vertical; }
+.dtr-prefs { display: flex; flex-direction: column; gap: 4px; }
+.dtr-prefs-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dtr-prefs-group { width: 150px; }
+.dtr-prefs-filter { flex-wrap: wrap; }
 `
 
   function EntryIcon(props) {
@@ -2587,6 +2607,25 @@
     var noticeHook = React.useState(null)
     var notice = noticeHook[0]
     var setNotice = noticeHook[1]
+    var prefsHook = React.useState({})
+    var prefs = prefsHook[0]
+    var setPrefs = prefsHook[1]
+    var showIgnoredHook = React.useState(false)
+    var showIgnored = showIgnoredHook[0]
+    var setShowIgnored = showIgnoredHook[1]
+    var groupFilterHook = React.useState('all')
+    var groupFilter = groupFilterHook[0]
+    var setGroupFilter = groupFilterHook[1]
+
+    var loadPrefs = React.useCallback(function () {
+      api('local/prefs').then(function (value) { setPrefs((value && value.repos) || {}) }).catch(function () {})
+    }, [])
+    React.useEffect(function () { loadPrefs() }, [tick, loadPrefs])
+
+    function savedPrefs(value) {
+      if (value && value.repos) setPrefs(value.repos)
+      loadPrefs()
+    }
 
     var load = React.useCallback(function (force) {
       var seq = ++loadRef.current
@@ -2613,6 +2652,9 @@
     var reasonsOf = function (r) { return r.attention && r.attention.reasons ? r.attention.reasons : [] }
     var attention = repos.filter(isAttention)
     var visible = repos.filter(function (r) {
+      var pref = prefs[r.dir] || {}
+      if (pref.ignored && !showIgnored) return false
+      if (groupFilter !== 'all' && (pref.group || '') !== groupFilter) return false
       if (filter === 'attention' && !isAttention(r)) return false
       if (filter === 'dirty' && !(r.changed.length > 0)) return false
       if (filter === 'ahead' && !(r.ahead > 0)) return false
@@ -2622,6 +2664,7 @@
       }
       return true
     })
+    visible = sortVisibleRepos(visible, prefs)
 
     // Auto-select the first repo that needs attention (or the first repo).
     React.useEffect(function () {
@@ -2680,6 +2723,11 @@
             [['attention', t('local.filter.attention') + ' ' + attention.length], ['all', t('local.filter.all') + ' ' + repos.length], ['dirty', t('local.filter.dirty') + ' ' + counts.dirty], ['ahead', t('local.filter.ahead') + ' ' + counts.ahead]].map(function (item) {
               return h('button', { key: item[0], type: 'button', role: 'tab', 'aria-selected': filter === item[0], className: 'dtr-lfilter-btn' + (filter === item[0] ? ' active' : ''), onClick: function () { setFilter(item[0]) } }, item[1])
             })),
+          h('div', { className: 'dtr-lfilter dtr-prefs-filter' },
+            ['all'].concat(groupNames(prefs)).map(function (g) {
+              return h('button', { key: g, type: 'button', className: 'dtr-lfilter-btn' + (groupFilter === g ? ' active' : ''), onClick: function () { setGroupFilter(g) } }, g === 'all' ? t('local.prefs.allGroups') : g)
+            }),
+            h('button', { type: 'button', className: 'dtr-lfilter-btn' + (showIgnored ? ' active' : ''), onClick: function () { setShowIgnored(!showIgnored) } }, showIgnored ? t('local.prefs.hideIgnored') : t('local.prefs.showIgnored'))),
           visible.length === 0 ? h(Empty, { icon: 'inbox' }, filter === 'attention' ? t('local.empty.attention') : t('local.empty.all')) :
           h('div', { className: 'dtr-lrepos' }, visible.map(function (repo) {
             var active = selected === repo.dir
@@ -2704,8 +2752,17 @@
         h('div', { className: 'dtr-card dtr-main dtr-ldetail' },
           !selected ? h(Empty, { icon: 'inbox' }, t('local.detail.none')) : detailLoading && (!detail || detail.dir !== selected) ? h(Empty, { loading: true }, t('local.loading')) :
           detailError ? h('div', null, h(ErrorBanner, { error: detailError })) :
-          detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote, notice: notice, setNotice: setNotice }) : null)),
+          detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote, notice: notice, setNotice: setNotice, pref: prefs[detail.dir], onPrefsSaved: savedPrefs }) : null)),
       h('p', { className: 'dtr-lnote' }, t('local.readonly')))
+  }
+
+  function groupNames(prefs) {
+    var names = []
+    Object.keys(prefs || {}).forEach(function (dir) {
+      var g = prefs[dir] && prefs[dir].group
+      if (g && names.indexOf(g) < 0) names.push(g)
+    })
+    return names.sort()
   }
 
   /* Local ↔ remote branch links (#29): current local branch → matching PRs → closing issues. On demand only. */
@@ -2845,6 +2902,7 @@
         repo.behind ? h('span', { className: 'dtr-lbadge dirty' }, '↓ ' + repo.behind + ' ' + t('local.behind')) : null,
         repo.slug ? h('span', { className: 'dtr-ldetail-slug' }, repo.slug) : null),
       h('div', { className: 'dtr-ldetail-actions' },
+        h(LocalPrefControls, { repo: repo, pref: props.pref, onSaved: props.onPrefsSaved }),
         h('button', { type: 'button', className: 'dtr-btn', onClick: copyPath }, t('local.action.copy')),
         h('button', { type: 'button', className: 'dtr-btn', onClick: openFolder }, t('local.action.openFolder')),
         repo.slug && props.onOpenRemote ? h('button', { type: 'button', className: 'dtr-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')) : null,
@@ -3361,6 +3419,51 @@
         h('textarea', { className: 'dtr-textarea dtr-digest-md', readOnly: true, 'aria-label': t('digest.preview'), value: markdown, rows: Math.min(24, Math.max(8, markdown.split('\n').length + 1)) }),
         notice ? h('p', { className: 'dtr-lzero', role: 'status' }, notice) : null
       ) : null)
+  }
+
+  /* ---- Local repository preferences (#35): pin / group / ignore. Local stateDir only. ---- */
+
+  function LocalPrefControls(props) {
+    var repo = props.repo
+    var pref = props.pref || { pinned: false, group: '', ignored: false }
+    var onSaved = props.onSaved
+    var busyHook = React.useState(false)
+    var busy = busyHook[0]
+    var setBusy = busyHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var groupHook = React.useState(pref.group || '')
+    var group = groupHook[0]
+    var setGroup = groupHook[1]
+
+    React.useEffect(function () { setGroup(pref.group || '') }, [repo && repo.dir])
+
+    function save(patch) {
+      setBusy(true)
+      setError(null)
+      api('local/prefs', { method: 'POST', body: Object.assign({ dir: repo.dir }, patch) })
+        .then(function (value) { setBusy(false); if (onSaved) onSaved(value) })
+        .catch(function (err) { setBusy(false); setError(err) })
+    }
+
+    return h('div', { className: 'dtr-prefs' },
+      h('div', { className: 'dtr-prefs-row' },
+        h('button', { type: 'button', className: 'dtr-btn' + (pref.pinned ? ' primary' : ''), disabled: busy, onClick: function () { save({ pinned: !pref.pinned }) }, 'aria-pressed': !!pref.pinned }, h(Glyph, { name: 'push', size: 12 }), pref.pinned ? t('local.prefs.unpin') : t('local.prefs.pin')),
+        h('button', { type: 'button', className: 'dtr-btn' + (pref.ignored ? ' primary' : ''), disabled: busy, onClick: function () { save({ ignored: !pref.ignored }) }, 'aria-pressed': !!pref.ignored }, pref.ignored ? t('local.prefs.unignore') : t('local.prefs.ignore')),
+        h('input', { className: 'dtr-input dtr-prefs-group', placeholder: t('local.prefs.group'), 'aria-label': t('local.prefs.group'), value: group, onChange: function (e) { setGroup(fieldValue(e)) }, maxLength: 40 }),
+        h('button', { type: 'button', className: 'dtr-btn', disabled: busy, onClick: function () { save({ group: group }) } }, t('save'))),
+      error ? h(ErrorBanner, { error: error }) : null)
+  }
+
+  /** Sort visible repos: pinned first, then original order (pinned only affects the list). */
+  function sortVisibleRepos(repos, prefs) {
+    var p = prefs || {}
+    return (repos || []).slice().sort(function (a, b) {
+      var pa = p[a.dir] && p[a.dir].pinned ? 1 : 0
+      var pb = p[b.dir] && p[b.dir].pinned ? 1 : 0
+      return pb - pa
+    })
   }
 
   /* ---- DSH Settings page: tokens (via credentials service) + governance policy (via configEditor) ---- */
