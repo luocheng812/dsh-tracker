@@ -149,7 +149,7 @@ export function TrackerPage() {
   const policy = status ? status.policy : { writeEnabled: false }
   const selectedWritable =
     policy.writeEnabled === true &&
-    (!policy.allowRepos || policy.allowRepos.length === 0 || policy.allowRepos.indexOf(selected ? selected.path : '') !== -1)
+    !!(policy.allowRepos && (policy.allowRepos.indexOf('*') >= 0 || policy.allowRepos.indexOf(selected ? selected.path : '') >= 0))
   const caps = selected && status && status.capabilities ? status.capabilities[selected.platform] : null
   function openRemoteForLocal(repo: any) {
     const hit = (projects || []).filter(function (p: any) {

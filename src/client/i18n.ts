@@ -217,6 +217,7 @@ export const ZH: Dict = {
   'settings.dryRun': 'dry-run：只预览、不写入（dryRun）',
   'settings.dryRun.hint': '开启后所有写操作只返回计划与审计记录，不会发往 GitHub / Gitee。',
   'settings.allowRepos': '可写仓库白名单（allowRepos）',
+  'settings.allowRepos.wildcard': '留空 = 拒绝所有写；填 * = 允许任意仓库（不推荐）；否则每行一个可写仓库。',
   'settings.allowRepos.hint':
     '每行一个 owner/repo（工蜂支持 group/subgroup/repo 多级路径）；留空表示不限制可写仓库。只影响写，不影响读取。',
   'settings.allowHosts': '额外 API 主机白名单（allowHosts）',
@@ -685,6 +686,7 @@ export const EN: Dict = {
   'settings.dryRun': 'dry-run: preview only (dryRun)',
   'settings.dryRun.hint': 'Every write returns a plan and an audit record without calling GitHub or Gitee.',
   'settings.allowRepos': 'Writable repositories allowlist (allowRepos)',
+  'settings.allowRepos.wildcard': 'Empty denies all writes; * allows any repository (not recommended); otherwise one repository per line.',
   'settings.allowRepos.hint':
     'One owner/repo per line (Gongfeng supports nested group/subgroup/repo); empty means any repository may be written. Affects writes only.',
   'settings.allowHosts': 'Extra API hosts allowlist (allowHosts)',

@@ -227,7 +227,7 @@ export async function runTrackerRead(
     }
     lines.push(
       '',
-      `写操作: ${policy.writeEnabled ? '已开启' : '关闭（只读）'}${policy.dryRun ? ' · dry-run' : ''}${policy.allowRepos.length ? ' · allowRepos: ' + policy.allowRepos.join(', ') : ' · allowRepos: 不限（全部可写）'}`,
+      `写操作: ${policy.writeEnabled ? '已开启' : '关闭（只读）'}${policy.dryRun ? ' · dry-run' : ''}${policy.allowRepos.length ? ' · allowRepos: ' + policy.allowRepos.join(', ') : ' · allowRepos: 未配置（全部拒绝写）'}`,
       `Agent 写操作（agentWrites）: ${policy.agentWrites ? '已开启' : '关闭（默认）'}${policy.agentWrites ? ' — 可用 issue_create / issue_comment / pull_review 等写 action' : ' — 在 DSH 设置 → 项目追踪 打开 agentWrites，或 profile 的 dsh-tracker config 设 agentWrites: true'}`,
       `工单引擎（ticketsEnabled）: ${ticketPolicy(config).enabled ? '已开启 — 可用 tickets/ticket_create/ticket_run/ticket_poll 等' : '关闭（默认） — 在 DSH 设置 → 项目追踪 → 工单引擎 打开，或 profile config 设 ticketsEnabled: true'}`,
       `改配置: DSH 设置 →「项目追踪」→ 可写策略（writeEnabled / allowRepos）或 profile 的 cordis.patch.yml`

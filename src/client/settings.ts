@@ -140,7 +140,7 @@ export function TrackerSettingsSection(_props: any) {
     if (!form || !data) return
     const repos = settingsList(form.allowRepos)
     for (let i = 0; i < repos.length; i++) {
-      if (!isValidProjectEntry(repos[i])) {
+      if (repos[i] !== '*' && !isValidProjectEntry(repos[i])) {
         setMessage({ kind: 'err', text: t('settings.validation.repos') })
         return
       }

@@ -101,6 +101,7 @@ test('pollTicketRepo on gongfeng: adapter is called with the gongfeng host, labe
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       ticketLabels: ['dsh-fix'],
       ticketMentions: ['@dsh'],
       ticketRepos: ['gongfeng:alice/demo']
@@ -248,6 +249,7 @@ test('runTicket end to end on gongfeng: autoPr creates MR without Closes #N and 
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       agentWrites: true,
       ticketAutoPr: true,
       ticketRepos: ['gongfeng:alice/demo'],
