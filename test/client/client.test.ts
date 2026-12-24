@@ -1652,7 +1652,7 @@ test('review tab shows the cross-repo milestone progress summary read-only with 
     return jsonResponse({ ok: true, value: {} })
   })
   try {
-    await ui.clickButton('复盘')
+    await ui.clickButton('汇总 / 报表')
     await ui.flush()
     const text = ui.text()
     assert.match(text, /里程碑进度汇总/)
@@ -1746,7 +1746,7 @@ test('review tab digest: renders the Markdown preview, switches the window and c
     return jsonResponse({ ok: true, value: {} })
   })
   try {
-    await ui.clickButton('复盘')
+    await ui.clickButton('汇总 / 报表')
     await ui.flush()
     const preview = [...ui.container.querySelectorAll('textarea.dtr-digest-md')][0]
     assert.ok(preview, 'digest preview textarea expected')
@@ -2115,6 +2115,21 @@ test('official locale service owns the dictionaries, namespace and active locale
     assert.equal(ui.registrationOptions['settings.section'].locale, 'dshTracker')
     assert.ok(ui.text().includes('Remote issues / PRs') || ui.text().includes('Refresh'), 'English dictionary resolves through locale.bind')
     assert.ok(!ui.text().includes('远端 Issue / PR'), 'Chinese copy is absent while the DSH locale is English')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('milestones is a first-class tab; Reports explains it is read-only statistics', async () => {
+  const ui = await mountClient()
+  try {
+    assert.ok(ui.button('里程碑'), 'Milestones must be a first-class tab')
+    assert.ok(ui.button('汇总 / 报表'), 'Review is renamed to Reports')
+    assert.ok(!ui.button('复盘'))
+    await ui.clickButton('汇总 / 报表')
+    await ui.flush()
+    assert.match(ui.text(), /只读统计报表/)
+    assert.match(ui.text(), /不记录回顾结论|不会修改任何远端数据/)
   } finally {
     await ui.unmount()
   }

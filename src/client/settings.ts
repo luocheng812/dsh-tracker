@@ -51,6 +51,7 @@ export function settingsFormOf(data: any) {
     ticketAutoPr: values.ticketAutoPr === true,
     ticketAutoRun: values.ticketAutoRun === true,
     ticketCleanup: values.ticketCleanup === true,
+    ticketArchiveSession: values.ticketArchiveSession !== false,
     ticketVerifyCommand: values.ticketVerifyCommand || '',
     ticketVerifyTimeoutSec: String(values.ticketVerifyTimeoutSec || 600),
     ticketLabels: (values.ticketLabels || []).join(', '),
@@ -179,6 +180,7 @@ export function TrackerSettingsSection(_props: any) {
       ticketAutoPr: form.ticketAutoPr === true,
       ticketAutoRun: form.ticketAutoRun === true,
       ticketCleanup: form.ticketCleanup === true,
+      ticketArchiveSession: form.ticketArchiveSession === true,
       ticketVerifyCommand: String(form.ticketVerifyCommand || '').trim(),
       ticketVerifyTimeoutSec: Number(form.ticketVerifyTimeoutSec || 600),
       ticketLabels: settingsList(form.ticketLabels),
@@ -374,15 +376,23 @@ export function TrackerSettingsSection(_props: any) {
       h(
         'label',
         { className: 'dtr-set-toggle' },
-        h('input', {
-          className: 'dtr-set-check',
-          type: 'checkbox',
-          checked: checked,
-          disabled: !writableConfig || saving !== '',
-          onChange: function (e: any) {
-            onChange(fieldChecked(e))
-          }
-        })
+        // Copied behavior from @deepseek-ai/dsh-client-ui-primitives@0.3.0-rc.4 Switch.tsx:
+        // a button with role=switch/aria-checked/aria-label, fully controlled, disabled during writes.
+        h(
+          'button',
+          {
+            className: 'dtr-set-toggle dtr-set-switch',
+            type: 'button',
+            role: 'switch',
+            'aria-checked': !!checked,
+            'aria-label': label,
+            disabled: !writableConfig || saving !== '',
+            onClick: function () {
+              onChange(!checked)
+            }
+          },
+          h('span', { className: 'dtr-set-switch-thumb' })
+        )
       )
     )
   }
@@ -726,6 +736,17 @@ export function TrackerSettingsSection(_props: any) {
               return { ticketCleanup: v }
             })
           }),
+          toggleRow(
+            'ticketArchiveSession',
+            t('settings.ticketArchiveSession'),
+            t('settings.ticketArchiveSession.hint'),
+            form.ticketArchiveSession,
+            function (v: any) {
+              patchForm(function () {
+                return { ticketArchiveSession: v }
+              })
+            }
+          ),
           h(
             'label',
             { className: 'dtr-set-field' },

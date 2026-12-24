@@ -19,7 +19,7 @@ Current version: **0.1.1**. Sources are TypeScript under `src/`; generated bundl
 | --- | --- | --- |
 | My projects | Local git repositories: branch, uncommitted changes, unpushed commits, ahead/behind, recent commits, branches and remote; configurable attention rules | No — local git only |
 | Remote issues / PRs | Repositories, issues, milestones, PRs/MRs, diffs, CI checks, submitted reviews, inline comments and merge readiness | Yes |
-| Tickets | Durable ticket queue; create, run, cancel, retry, scan triggers; worker summary and history | Yes (worker / result comment) |
+| Tickets | Durable ticket queue; worker session archived on settle; create, run, cancel, retry, scan triggers; worker summary and history | Yes (worker / result comment) |
 | Waiting on me | Cross-repo read-only inbox; a What changed since I last looked strip | Yes |
 | Review | Cross-repo milestone progress summary; weekly / standup Markdown digest | Yes |
 
@@ -75,7 +75,9 @@ The bundled `cordis.patch.yml` only adds the plugin row and has no `config`. Put
 - **What changed since I last looked** uses `stateDir/lastSeen.json` as a cursor. Without a baseline it returns `firstRun: true` and does not call upstream. **Mark as seen** writes only the local cursor and is not behind the write gate.
 - Only GitHub currently provides the cross-repo inbox and change feed; Gitee and Gongfeng report `unsupported`.
 
-### Review
+### Reports
+
+Read-only statistics, not a retrospective record; milestone create/edit/delete lives in the Milestones tab.
 
 - Milestone progress summary: walks visible repositories of connected platforms and returns per-row `percent` (0 when `total=0`), `overdue`, `openIssues` and `closedIssues`; a failed repository goes into `errors[]`.
 - Weekly / standup digest: last N days (1–30, default 7) of merged PRs, closed issues and newly opened PRs/issues as Markdown. GitHub is the only data source; the UI offers 7 / 14 / 30 days and Copy Markdown.
@@ -112,6 +114,7 @@ The settings page edits tokens, write policy, `localRoots`, attention rules, the
 | `ticketsEnabled` | `false` | Enable the ticket engine | yes |
 | `ticketAutoRun` | `false` | Start newly queued label/manual tickets immediately; mention tickets still need explicit approval | yes |
 | `ticketAutoPr` | `false` | After the worker commits, push the ticket branch and open a PR/MR | yes |
+| `ticketArchiveSession` | `true` | Archive the worker session after a ticket settles (no permanent sessions) | yes |
 | `ticketCleanup` | `false` | After done, remove the worktree and local ticket branch (unpushed commits without a PR are kept) | yes |
 | `ticketVerifyCommand` / `ticketVerifyTimeoutSec` | empty / `600` | Pre-commit command run in the worktree and its timeout (10–3600 s) | yes |
 | `ticketLabels` / `ticketMentions` / `ticketRepos` | `[]` | Trigger labels, mention strings and scanned repos (`owner/repo` or `platform:owner/repo`; Gongfeng may be nested) | yes |

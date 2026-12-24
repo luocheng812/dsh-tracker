@@ -202,7 +202,7 @@ export function TrackerPage() {
               type: 'button',
               className: 'dtr-btn',
               onClick: function () {
-                if (mode === 'local' || mode === 'tickets' || mode === 'inbox' || mode === 'review')
+                if (mode === 'local' || mode === 'tickets' || mode === 'inbox' || mode === 'review' || mode === 'milestones')
                   setTick(function (t: any) {
                     return t + 1
                   })
@@ -249,6 +249,19 @@ export function TrackerPage() {
           {
             type: 'button',
             role: 'tab',
+            'aria-selected': mode === 'milestones',
+            className: 'dtr-modebtn' + (mode === 'milestones' ? ' active' : ''),
+            onClick: function () {
+              setMode('milestones')
+            }
+          },
+          t('mode.milestones')
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
             'aria-selected': mode === 'tickets',
             className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''),
             onClick: function () {
@@ -285,7 +298,13 @@ export function TrackerPage() {
         )
       ),
       mode === 'review'
-        ? h(React.Fragment, null, h(WeeklyDigestView, { tick: tick }), h(MilestoneProgressView, { tick: tick }))
+        ? h(
+            React.Fragment,
+            null,
+            h('div', { className: 'dtr-note', style: { marginBottom: '10px' } }, t('report.intro')),
+            h(WeeklyDigestView, { tick: tick }),
+            h(MilestoneProgressView, { tick: tick })
+          )
         : mode === 'inbox'
           ? h(InboxView, { tick: tick })
           : mode === 'tickets'
@@ -419,35 +438,43 @@ export function TrackerPage() {
                               : !selectedWritable
                                 ? h('div', { className: 'dtr-note' }, t('write.not.allowed'))
                                 : null,
-                            h(
-                              'div',
-                              { className: 'dtr-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
-                              [
-                                ['issues', t('tabs.issues'), 'issue'],
-                                ['milestones', t('tabs.milestones'), 'milestone'],
-                                ['pulls', t('tabs.pulls'), 'pull']
-                              ].map(function (item: any) {
-                                return h(
-                                  'button',
-                                  {
-                                    key: item[0],
-                                    type: 'button',
-                                    role: 'tab',
-                                    'aria-selected': tab === item[0],
-                                    className: 'dtr-tab' + (tab === item[0] ? ' active' : ''),
-                                    onClick: function () {
-                                      setTab(item[0])
-                                    }
-                                  },
-                                  h(Glyph, { name: item[2] }),
-                                  item[1]
-                                )
-                              })
-                            ),
-                            tab === 'issues'
-                              ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })
-                              : tab === 'milestones'
-                                ? h(MilestonesView, {
+                            mode === 'milestones' ? h('div', { className: 'dtr-note' }, t('milestone.entry.hint')) : null,
+                            mode === 'milestones'
+                              ? null
+                              : h(
+                                  'div',
+                                  { className: 'dtr-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
+                                  [
+                                    ['issues', t('tabs.issues'), 'issue'],
+                                    ['milestones', t('tabs.milestones'), 'milestone'],
+                                    ['pulls', t('tabs.pulls'), 'pull']
+                                  ].map(function (item: any) {
+                                    return h(
+                                      'button',
+                                      {
+                                        key: item[0],
+                                        type: 'button',
+                                        role: 'tab',
+                                        'aria-selected': tab === item[0],
+                                        className: 'dtr-tab' + (tab === item[0] ? ' active' : ''),
+                                        onClick: function () {
+                                          setTab(item[0])
+                                        }
+                                      },
+                                      h(Glyph, { name: item[2] }),
+                                      item[1]
+                                    )
+                                  })
+                                ),
+                            mode === 'milestones' || tab === 'milestones'
+                              ? h(MilestonesView, {
+                                  key: projectKey(selected),
+                                  project: selected,
+                                  writeEnabled: selectedWritable,
+                                  caps: caps
+                                })
+                              : tab === 'issues'
+                                ? h(IssuesView, {
                                     key: projectKey(selected),
                                     project: selected,
                                     writeEnabled: selectedWritable,

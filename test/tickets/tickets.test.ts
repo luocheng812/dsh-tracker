@@ -20,7 +20,8 @@ const {
   recoverTickets,
   pumpTickets,
   pruneSeen,
-  pollTicketTriggers
+  pollTicketTriggers,
+  getTicket
 } = await import('../../src/host/services/tickets.ts')
 const { clearScanCache } = await import('../../src/host/services/localgit.ts')
 
@@ -45,9 +46,19 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** Build a fake ctx whose sessionController simulates a worker that edits the worktree and reports. */
-function fakeWorkerCtx({ onPrompt, endReason, permissionPresets }: any = {}): any {
+function fakeWorkerCtx({ onPrompt, endReason, permissionPresets, workspaceRegistry, archiveSessionError }: any = {}): any {
   const sessions = new Map()
   const presetCalls: any[] = []
+  const archiveCalls: any[] = []
+  const registry =
+    workspaceRegistry === false
+      ? null
+      : (workspaceRegistry ?? {
+          async archiveSession(sessionId: string) {
+            archiveCalls.push(sessionId)
+            if (archiveSessionError) throw new Error(archiveSessionError)
+          }
+        })
   const controller = {
     async create(request: any) {
       sessions.set(request.sessionId, { cwd: request.cwd, agentPreset: request.agentPreset, events: [] })
@@ -85,6 +96,7 @@ function fakeWorkerCtx({ onPrompt, endReason, permissionPresets }: any = {}): an
   const ctx: any = {
     get(name: string) {
       if (name === 'sessionController') return controller
+      if (name === 'workspaceRegistry') return registry
       if (name === 'permissionPresets') {
         if (permissionPresets === false) return null
         return {
@@ -99,7 +111,7 @@ function fakeWorkerCtx({ onPrompt, endReason, permissionPresets }: any = {}): an
     __stateDir: process.env.TRACKER_STATE_DIR,
     sessions
   }
-  return { ctx, sessions, presetCalls }
+  return { ctx, sessions, presetCalls, archiveCalls }
 }
 
 test('ticketPolicy defaults are all off; ticket create refuses without ticketsEnabled', async () => {
@@ -1442,6 +1454,89 @@ test('ticketVerifyCommand: a passing gate records verification, allows the commi
       git(done.worktree.path, ['ls-files', 'gate.txt']).includes('gate.txt'),
       'the gate ran in the worktree before the commit, so its file is in the commit'
     )
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('ticket worker session is archived when the ticket settles', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-archive-'))
+  const state = root + '-state'
+  try {
+    const repo = makeRepo(root, 'demo')
+    const { ctx, archiveCalls } = fakeWorkerCtx()
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, ticketCleanup: false, localRoots: [root] }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'archive me', dir: repo })
+    const done: any = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
+    assert.equal(done.state, 'done', done.error)
+    assert.equal(archiveCalls.length, 1, 'the official workspaceRegistry.archiveSession is called once')
+    const settled: any = await getTicket(ctx, config, ticket.id)
+    assert.equal(settled.sessionArchive.archived, true)
+    assert.equal(settled.sessionArchive.sessionId, done.sessionId)
+    assert.ok(settled.history.some((h: any) => String(h.note).includes('worker session archived')))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('ticketArchiveSession=false leaves the session alone; archive failure only warns', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-archive-off-'))
+  const state = root + '-state'
+  try {
+    const repo = makeRepo(root, 'demo')
+    const off = fakeWorkerCtx()
+    off.ctx.__stateDir = state
+    const configOff = { ticketsEnabled: true, writeEnabled: true, ticketArchiveSession: false, localRoots: [root] }
+    const offCreated = await createTicket(off.ctx, configOff, {
+      platform: 'github',
+      project: 'alice/demo',
+      title: 'keep session',
+      dir: repo
+    })
+    await runTicket(off.ctx, configOff, offCreated.ticket.id, {})
+    assert.equal(off.archiveCalls.length, 0)
+
+    const failing = fakeWorkerCtx({ archiveSessionError: 'workspace/session-active' })
+    failing.ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, localRoots: [root] }
+    const created = await createTicket(failing.ctx, config, {
+      platform: 'github',
+      project: 'alice/demo',
+      title: 'archive fails',
+      dir: repo
+    })
+    const done: any = await runTicket(failing.ctx, config, created.ticket.id, {})
+    assert.equal(done.state, 'done', 'archive failure must not fail the ticket')
+    const settled: any = await getTicket(failing.ctx, config, created.ticket.id)
+    assert.equal(settled.state, 'done')
+    assert.equal(settled.sessionArchive.archived, false)
+    assert.match(String(settled.warning), /session archive failed/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('archive is best-effort when the workspace registry is unavailable in the composition', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-archive-noreg-'))
+  const state = root + '-state'
+  try {
+    const repo = makeRepo(root, 'demo')
+    const { ctx } = fakeWorkerCtx({ workspaceRegistry: false })
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, localRoots: [root] }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'no registry', dir: repo })
+    const done: any = await runTicket(ctx, config, ticket.id, {})
+    assert.equal(done.state, 'done', done.error)
+    const settled: any = await getTicket(ctx, config, ticket.id)
+    assert.equal(settled.sessionArchive.archived, false)
+    assert.match(String(settled.warning), /session archive failed: workspaceRegistry unavailable/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
     fs.rmSync(state, { recursive: true, force: true })
