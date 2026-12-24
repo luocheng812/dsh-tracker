@@ -166,4 +166,4 @@ DSH Client ──▶ dist/client/index.js ──fetch──▶ /api/dsh-tracker/
 
 ## 10. 限制与验证状态
 
-详见 [VERIFICATION.md](./VERIFICATION.md)。文档索引：[README](../README.md) · [API](./API.md) · [ITERATION](./ITERATION.md) · [CHANGELOG](../CHANGELOG.md)。
+当前限制、测试数与未验证项统一见 [VERIFICATION.md](./VERIFICATION.md)。文档索引以 [README](../README.md) 的「文档导航」为准。
