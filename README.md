@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness（DSH）里集中查看本地 git 仓库与 GitHub / Gitee / 工蜂（git.woa.com）的 Issue、里程碑与 Pull Request / MR。默认先展示本机仓库状态，远端操作按需下钻；写操作默认关闭。
 
-当前版本 **0.1.1**。本地为 TypeScript 源码（`src/`），生成物在 `dist/`（不入库）。文档导航：
+当前版本 **0.1.2**。本地为 TypeScript 源码（`src/`），生成物在 `dist/`（不入库）。文档导航：
 
 - 使用与配置：[README.md](./README.md)（中文主文档，本文件）· 中文入口：[README.zh.md](./README.zh.md) · 英文：[README.en.md](./README.en.md)
 - HTTP API 参考：[docs/API.md](./docs/API.md)

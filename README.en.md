@@ -4,7 +4,7 @@
 
 One DeepSeek Harness (DSH) panel for local git state and the issues, milestones and pull/merge requests of GitHub, Gitee and Tencent Gongfeng (git.woa.com). The default view is the local repositories; remote actions are opt-in, and writes are off by default.
 
-Current version: **0.1.1**. Sources are TypeScript under `src/`; generated bundles live in `dist/` and are not committed. Documentation map:
+Current version: **0.1.2**. Sources are TypeScript under `src/`; generated bundles live in `dist/` and are not committed. Documentation map:
 
 - Usage and configuration: this file
 - HTTP API reference: [docs/API.md](./docs/API.md)

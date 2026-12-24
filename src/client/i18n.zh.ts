@@ -219,7 +219,7 @@ export const ZH: Dict = {
   'settings.allowRepos': '可写仓库白名单（allowRepos）',
   'settings.allowRepos.wildcard': '留空 = 拒绝所有写；填 * = 允许任意仓库（不推荐）；否则每行一个可写仓库。',
   'settings.allowRepos.hint':
-    '每行一个 owner/repo（工蜂支持 group/subgroup/repo 多级路径）；留空表示不限制可写仓库。只影响写，不影响读取。',
+    '每行一个 owner/repo（工蜂支持 group/subgroup/repo 多级路径）；留空表示拒绝所有写；填 * 才允许任意仓库。只影响写，不影响读取。',
   'settings.allowHosts': '额外 API 主机白名单（allowHosts）',
   'settings.allowHosts.hint': '每行一个主机名；仅当 apiBase 指向非 api.github.com / gitee.com 的主机时需要填写。',
   'settings.advanced': '高级：平台与连接',

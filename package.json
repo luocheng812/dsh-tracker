@@ -1,6 +1,6 @@
 {
   "name": "dsh-tracker",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "项目追踪（Project tracker）：本地 git 项目状态、GitHub / Gitee / 工蜂的 Issue、Milestone 与 PR；带设置页与 tracker 工具。",

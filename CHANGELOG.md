@@ -4,7 +4,11 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 
 ## Unreleased
 
-### Changed — 0.1.2 usability (ticket sessions, reports, milestones, UI reuse)
+_尚未有未发布改动。_
+
+## 0.1.2 (2026-12-25) — 安全默认、导航与验证收口
+
+### Changed
 
 - **验证缺口收口**：`docs/VERIFICATION.md` 新增真实 GitHub 只读冒烟证据与真实 DSH 窗口的 CUA 无障碍树观测记录（未做像素级视觉复核，截图受 WINDOW_CHANGED 限制），并如实缩窄未验证项。
 
