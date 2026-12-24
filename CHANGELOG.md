@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added — #34 周报 / 站会摘要导出（Markdown，只读）
+
+- 新 `lib/digest.js`：`windowStart`（N 天前的 UTC 日期，1–30）、`digestQueries`（四个 Search 限定词：`is:pr is:merged author:@me merged:>=日期`、`is:issue is:closed assignee:@me closed:>=日期`、`is:pr author:@me created:>=日期`、`is:issue author:@me created:>=日期`）、`mapDigestItem`、`buildDigest`（四节 + counts + markdown）、`renderDigestMarkdown`、`collectDigest`。
+- GitHub 适配器新增 `searchIssues(query, {limit})`；新只读路由 `GET /api/dsh-tracker/digest?days=7`（`days` 1–30，默认 7，非法 400；路由总数 45 → 46）。返回 `{ days, since, until, generatedAt, sections:{merged, closedIssues, openedPullRequests, openedIssues}, counts, errors[], markdown }`；单查询失败只记 `errors[]` 不拖垮其他节；Gitee → `unsupported`。
+- `tracker` 新读 action `digest`（可选 `days`）返回同一 Markdown；`lib/skill.js` 同步。
+- UI：`src/03f-digest.js` 的 `WeeklyDigestView` 位于「复盘」页签顶部：7 / 14 / 30 天切换、只读 Markdown 预览 textarea、「复制 Markdown」（浏览器剪贴板，无 Host 写请求）、部分失败提示；`digest.*` 中英文 i18n。
+- 测试：`test/digest.test.mjs` 8 个；`tools.test.mjs` +1；`client.test.mjs` +1；路数断言 45 → 46；总 294 tests。
+- **真实 GitHub 冒烟（`scripts/smoke-digest.mjs`，2026-12-24）**：`GET /digest?days=7` 200 → window 2026-12-17 → 2026-12-24，`counts: { merged:15, closedIssues:1, openedPullRequests:16, openedIssues:20, total:52 }`、`errors: []`、`markdown` 7972 字符；`days=0` → 400。未验证：Gitee 真实环境（仅 mock 单测）。
+
 ### Added — #33 跨仓库只读里程碑进度汇总（复盘页签）
 
 - 新 `lib/milestone-summary.js`：`milestonePercent`（total=0 → 0，不伪造 100%）、`isOverdue`（open 且 dueOn 已过）、`summaryRow`、`sortSummary`（逾期 → open → dueOn 升序）、`buildMilestoneSummary`、`collectMilestoneSummary`（遍历可见仓库逐个 `listMilestones({state:'all'})`，单仓库失败进 `errors[]`）、`renderMilestoneSummary`。

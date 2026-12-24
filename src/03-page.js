@@ -940,7 +940,7 @@
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'inbox', className: 'dtr-modebtn' + (mode === 'inbox' ? ' active' : ''), onClick: function () { setMode('inbox') } }, t('mode.inbox')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'review', className: 'dtr-modebtn' + (mode === 'review' ? ' active' : ''), onClick: function () { setMode('review') } }, t('mode.review'))),
-        mode === 'review' ? h(MilestoneProgressView, { tick: tick }) : mode === 'inbox' ? h(InboxView, { tick: tick }) : mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
+        mode === 'review' ? h(React.Fragment, null, h(WeeklyDigestView, { tick: tick }), h(MilestoneProgressView, { tick: tick })) : mode === 'inbox' ? h(InboxView, { tick: tick }) : mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
         h('div', { className: 'dtr-status' },
           status ? status.accounts.map(function (a) {
             return h('span', { key: a.platform, className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad') },

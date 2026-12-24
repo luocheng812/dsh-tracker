@@ -351,6 +351,14 @@
     'review.overdue': '逾期',
     'review.empty': '没有匹配的里程碑',
     'review.readonly': '只读：跨仓库汇总当前账号可见仓库的里程碑进度；不改里程碑、不写远端。',
+    'digest.title': '周报 / 站会摘要',
+    'digest.days': '天',
+    'digest.loading': '正在生成周报…',
+    'digest.copy': '复制 Markdown',
+    'digest.preview': '周报 Markdown 预览',
+    'digest.copied': 'Markdown 已复制到剪贴板',
+    'digest.copyFailed': '复制失败，请手动选择预览框里的文本',
+    'digest.readonly': '只读：GitHub Search 取最近 N 天的已合并 PR、已关闭 issue、我新建的 PR / issue，生成 Markdown；不写远端、不发通知。',
     'inbox.loading': '正在汇总待我处理的条目…',
     'inbox.readonly': '只读汇总：指给我的 issue、请我评审的 PR、我的 PR CI 失败。不会指派、评审或合并任何东西。',
     'inbox.bucket.assigned': '指给我',
@@ -820,6 +828,14 @@
     'review.overdue': 'Overdue',
     'review.empty': 'No matching milestones',
     'review.readonly': 'Read-only: cross-repo milestone progress across the repositories this account can see. It never edits milestones or writes remotely.',
+    'digest.title': 'Weekly / standup digest',
+    'digest.days': 'days',
+    'digest.loading': 'Building the digest…',
+    'digest.copy': 'Copy Markdown',
+    'digest.preview': 'Digest Markdown preview',
+    'digest.copied': 'Markdown copied to the clipboard',
+    'digest.copyFailed': 'Copy failed — select the text in the preview box manually',
+    'digest.readonly': 'Read-only: GitHub Search for the last N days of merged PRs, closed issues and PRs/issues I opened, rendered as Markdown. No remote writes, no notifications.',
     'inbox.loading': 'Collecting what is waiting on you…',
     'inbox.readonly': 'Read-only summary: issues assigned to me, PRs awaiting my review, and my PRs with failing CI. Nothing is assigned, reviewed or merged.',
     'inbox.bucket.assigned': 'Assigned to me',
@@ -1489,6 +1505,7 @@
 .dtr-ms-row-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dtr-ms-row-title { font-weight: 600; color: var(--dtr-text); text-decoration: none; }
 .dtr-ms-row-meta { color: var(--dtr-text-3); font-size: 11px; }
+.dtr-digest-md { width: 100%; font-family: var(--dtr-mono, ui-monospace, monospace); font-size: 12px; line-height: 1.5; resize: vertical; }
 `
 
   function EntryIcon(props) {
@@ -2433,7 +2450,7 @@
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'inbox', className: 'dtr-modebtn' + (mode === 'inbox' ? ' active' : ''), onClick: function () { setMode('inbox') } }, t('mode.inbox')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'review', className: 'dtr-modebtn' + (mode === 'review' ? ' active' : ''), onClick: function () { setMode('review') } }, t('mode.review'))),
-        mode === 'review' ? h(MilestoneProgressView, { tick: tick }) : mode === 'inbox' ? h(InboxView, { tick: tick }) : mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
+        mode === 'review' ? h(React.Fragment, null, h(WeeklyDigestView, { tick: tick }), h(MilestoneProgressView, { tick: tick })) : mode === 'inbox' ? h(InboxView, { tick: tick }) : mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
         h('div', { className: 'dtr-status' },
           status ? status.accounts.map(function (a) {
             return h('span', { key: a.platform, className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad') },
@@ -3269,6 +3286,81 @@
               h('div', { className: 'dtr-ms-row-meta' }, (ms.closedIssues === null ? '?' : ms.closedIssues) + '/' + (ms.total === null ? '?' : ms.total) + ' · ' + (ms.percent === null ? '?' : ms.percent + '%')))
           })))
     )
+  }
+
+  /* ---- Weekly / standup digest (#34): read-only Markdown preview + copy ---- */
+
+  function WeeklyDigestView(props) {
+    var tick = props.tick
+    var daysHook = React.useState(7)
+    var days = daysHook[0]
+    var setDays = daysHook[1]
+    var dataHook = React.useState(null)
+    var data = dataHook[0]
+    var setData = dataHook[1]
+    var loadingHook = React.useState(false)
+    var loading = loadingHook[0]
+    var setLoading = loadingHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var noticeHook = React.useState('')
+    var notice = noticeHook[0]
+    var setNotice = noticeHook[1]
+    var seqRef = React.useRef(0)
+
+    var load = React.useCallback(function () {
+      var seq = ++seqRef.current
+      setLoading(true)
+      setError(null)
+      api('digest?days=' + days)
+        .then(function (value) { if (seq !== seqRef.current) return; setData(value); setLoading(false) })
+        .catch(function (err) { if (seq !== seqRef.current) return; setError(err); setLoading(false) })
+    }, [days])
+
+    React.useEffect(function () { load() }, [tick, load])
+
+    function copy() {
+      if (!data) return
+      copyLocalPath(data.markdown || dataDigestMarkdown(data)).then(function (ok) {
+        setNotice(ok ? t('digest.copied') : t('digest.copyFailed'))
+      })
+    }
+
+    function dataDigestMarkdown(value) {
+      var v = value || {}
+      var lines = ['# 周报 / 站会摘要 (' + v.since + ' → ' + v.until + ', ' + v.days + ' 天)', '']
+      var labels = { merged: '已合并 PR', closedIssues: '已关闭 issue', openedPullRequests: '新建 PR', openedIssues: '新建 issue' }
+      var counts = v.counts || {}
+      ;['merged', 'closedIssues', 'openedPullRequests', 'openedIssues'].forEach(function (key) {
+        lines.push('## ' + labels[key] + ' (' + (counts[key] || 0) + ')')
+        var list = (v.sections && v.sections[key]) || []
+        if (!list.length) lines.push('- （无）')
+        list.forEach(function (item) {
+          var label = item.kind === 'pr' ? '!' + item.number : '#' + item.number
+          lines.push('- ' + (item.platform ? item.platform + ':' : '') + (item.project || '?') + ' ' + label + ' ' + item.title + (item.url ? ' · ' + item.url : ''))
+        })
+        lines.push('')
+      })
+      return lines.join('\n')
+    }
+
+    var markdown = data ? (data.markdown || dataDigestMarkdown(data)) : ''
+    return h('div', { className: 'dtr-card dtr-main dtr-digest', style: { marginBottom: '12px' } },
+      h('div', { className: 'dtr-lsec-head' }, h('h3', null, t('digest.title'))),
+      h('div', { className: 'dtr-toolbar' },
+        h(Segmented, { options: [{ value: 7, label: '7 ' + t('digest.days') }, { value: 14, label: '14 ' + t('digest.days') }, { value: 30, label: '30 ' + t('digest.days') }], onChange: function (v) { setDays(Number(v)) } }),
+        h('span', { className: 'grow' }),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: loading }, h(Glyph, { name: 'refresh' }), t('refresh')),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: copy, disabled: !data }, t('digest.copy'))),
+      h('p', { className: 'dtr-lzero' }, t('digest.readonly')),
+      error ? h(ErrorBanner, { error: error }) : null,
+      loading && !data ? h(Empty, { loading: true }, t('digest.loading')) : null,
+      data ? h('div', null,
+        data.errors && data.errors.length ? h('div', { className: 'dtr-note', role: 'status' }, data.errors.map(function (e) { return (e.platform || '') + ' ' + (e.section || '') + ': ' + (e.code || 'error') + ' — ' + (e.message || '') }).join('; ')) : null,
+        h('textarea', { className: 'dtr-textarea dtr-digest-md', readOnly: true, 'aria-label': t('digest.preview'), value: markdown, rows: Math.min(24, Math.max(8, markdown.split('\n').length + 1)) }),
+        notice ? h('p', { className: 'dtr-lzero', role: 'status' }, notice) : null
+      ) : null)
   }
 
   /* ---- DSH Settings page: tokens (via credentials service) + governance policy (via configEditor) ---- */

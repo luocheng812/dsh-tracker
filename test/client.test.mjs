@@ -1587,3 +1587,74 @@ test('review tab shows the cross-repo milestone progress summary read-only with 
     await ui.unmount()
   }
 })
+
+test('review tab digest: renders the Markdown preview, switches the window and copies via the browser clipboard', async () => {
+  const ui = await mountClient()
+  const calls = []
+  const writeText = []
+  ui.window.navigator.clipboard = {
+    writeText: async (text) => {
+      writeText.push(text)
+    }
+  }
+  Object.defineProperty(ui.window.navigator, 'clipboard', {
+    value: {
+      writeText: async (text) => {
+        writeText.push(text)
+      }
+    },
+    configurable: true
+  })
+  ui.setHandler(async (url, init = {}) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+    calls.push({ name, method: init.method ?? 'GET' })
+    if (name === 'digest') {
+      const days = Number(u.searchParams.get('days') || 7)
+      return jsonResponse({
+        ok: true,
+        value: {
+          days,
+          since: '2026-12-17',
+          until: '2026-12-24',
+          counts: { merged: 1, closedIssues: 0, openedPullRequests: 0, openedIssues: 1, total: 2 },
+          sections: {
+            merged: [{ kind: 'pr', platform: 'github', project: 'alice/demo', number: 7, title: 'merged PR', url: 'https://github.com/alice/demo/pull/7' }],
+            closedIssues: [],
+            openedPullRequests: [],
+            openedIssues: [{ kind: 'issue', platform: 'github', project: 'alice/demo', number: 8, title: 'new issue', url: 'https://github.com/alice/demo/issues/8' }]
+          },
+          errors: [{ platform: 'gitee', section: 'all', code: 'unsupported', message: 'gitee does not provide a cross-repo activity digest' }],
+          markdown: '# 周报 / 站会摘要（2026-12-17 → 2026-12-24，' + days + ' 天）\n\n## 已合并 PR (1)\n- github:alice/demo !7 merged PR'
+        }
+      })
+    }
+    if (name === 'milestones/summary') return jsonResponse({ ok: true, value: { counts: { open: 0, closed: 0, overdue: 0, total: 0 }, items: [], errors: [] } })
+    return jsonResponse({ ok: true, value: {} })
+  })
+  try {
+    await ui.clickButton('复盘')
+    await ui.flush()
+    const preview = [...ui.container.querySelectorAll('textarea.dtr-digest-md')][0]
+    assert.ok(preview, 'digest preview textarea expected')
+    assert.equal(preview.value.includes('周报 / 站会摘要'), true)
+    assert.equal(preview.value.includes('merged PR'), true)
+    assert.equal(preview.readOnly, true)
+    assert.match(ui.text(), /gitee does not provide a cross-repo activity digest/)
+    await ui.clickButton('复制 Markdown')
+    await ui.flush()
+    assert.equal(writeText.length, 1)
+    assert.equal(writeText[0], preview.value)
+    assert.match(ui.text(), /已复制/)
+    await ui.clickButton('14 天')
+    await ui.flush()
+    assert.ok(calls.some((c) => c.name === 'digest' && c.method === 'GET'))
+    assert.equal([...ui.container.querySelectorAll('textarea.dtr-digest-md')][0].value.includes('14 天'), true)
+    assert.ok(
+      calls.every((c) => c.method === 'GET'),
+      'digest is read-only; copy is browser-clipboard only'
+    )
+  } finally {
+    await ui.unmount()
+  }
+})
