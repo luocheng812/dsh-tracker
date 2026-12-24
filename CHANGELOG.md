@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added — #26 跨仓库只读「待我处理」收件箱（inbox）
+
+- 新增只读 `tracker` action `inbox`：返回三类跨仓库待办——指给我的 open issue（`is:issue is:open assignee:@me`）、请我评审的 open PR（`is:pr is:open review-requested:@me`）、我的 CI 失败的 open PR（`is:pr is:open author:@me status:failure`），以及 `buckets` / `counts`。可带 `limit`（1–100，默认 20），不需要 `platform`/`project`，在写门控之前处理，永远只读。
+- 新增只读路由 `GET /api/dsh-tracker/inbox`（路由总数 40 → 41）。三个 GitHub Search 查询互相独立：单个失败只记进 `errors[]`，其余分组照常返回；Gitee 没有等价跨仓库搜索能力，不发请求、只标 `code: 'unsupported'`，不捏造条目。
+- 新增 `lib/inbox.js`（`INBOX_QUERIES` / `mapInboxItem` / `groupInbox` / `buildInbox` / `renderInbox`）与 GitHub 适配器 `listInbox()`（`CAPABILITIES.inbox.list` 仅 GitHub 声明）。每条含 `bucket / kind / platform / project / number / title / state / isDraft / author / url / updatedAt / labels`，`project` 取自 Search 的 `repository_url`。
+- 客户端顶部新增「待我处理」页签（`src/03c-inbox.js`，`InboxView`）：三个分组只读列表、空态、部分失败提示与「刷新」；行是外链（新标签打开），没有指派 / 评审 / 合并等写按钮。中英文 i18n 齐备。
+- 测试：`test/inbox.test.mjs` 6 个；`test/api.test.mjs` +2（路由聚合 / Gitee unsupported / 非法 limit）；`test/tools.test.mjs` +2；`test/client.test.mjs` +2；总 251 tests（`pnpm run check` 通过，唯一一次失败是已知的 Windows `tickets.test.mjs` EPERM rename flake，单独重跑 33/33 通过）。
+- 文档：README / README.en 新增「待我处理」章节与 `/inbox` 路由；ARCHITECTURE / ITERATION 更新；`lib/skill.js` 的 action 表与使用场景加入 `inbox`。
+- **真实 GitHub 冒烟（2026-12-24，`scripts/smoke-inbox.mjs`）**：用本机 `gh auth token` 直连真实 GitHub，`GET /inbox?limit=10` 返回 200；建临时 issue #27 并 `--assignee luocheng812` 后，`assigned` 桶命中 1 条（`issue github:luocheng812/dsh-tracker #27 open …`）且 `reviewRequested` / `ciFailing` 各 0、`errors: []`；`limit=0` 返回 400 `invalid`。验证后 #27 已关闭（未删除）。当时账号 `luocheng812` 没有待评审 PR 与 CI 失败的 open PR（两类为 0 条，属真实空态）。Gitee 仅单测，真实环境未验证。
+
 ### Tested — #4 `ticketAutoPr` 真机闭环（push + draft PR）与真实 cancel/timeout
 
 - 在真实 GitHub 远端（`luocheng812/dsh-tracker`，临时 issue #23，不动 main）跑通 `ticketAutoPr: true`：真机工单 `tkt-my0uxlzv-c2771374`（真实 DSH worker 会话，worktree 改 `docs/ARCHITECTURE.md` +4 行）→ 引擎 commit `82af8c0` → `git push -u origin ticket/tkt-my0uxlzv-c2771374` → 自动创建 **draft PR #24**（`isDraft: true`、`mergedAt: null`、正文末尾 `Closes #23`）→ issue #23 回帖；审计记 `ticket.push` / `pull.create` / `issue.comment`。验证后 PR 人工关闭（未合并）、远端分支删除。
