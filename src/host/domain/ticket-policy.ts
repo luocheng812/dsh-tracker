@@ -1,16 +1,14 @@
 /** Ticket-engine config normalization: policy switches, repo list and trigger semantics. */
 import { PLATFORM_IDS, PLATFORM_META } from '../../shared/platforms-meta.ts'
 import type { PlatformId } from '../../shared/contracts.ts'
+import { isValidProjectPath } from '../../shared/project-path.ts'
 
 export const TICKET_STATES = ['queued', 'running', 'done', 'failed', 'cancelled', 'skipped']
 export const TICKET_TRIGGERS = ['manual', 'mention', 'label']
 
-/** Same plain owner/repo rule the HTTP routes use. */
-const PROJECT_RE = /^[\p{L}\p{N}_.-]{1,100}\/[\p{L}\p{N}_.-]{1,100}$/u
-export function validTicketProject(project: unknown): boolean {
-  if (!PROJECT_RE.test(String(project ?? ''))) return false
-  const [owner, repo] = String(project).split('/')
-  return owner !== '.' && owner !== '..' && repo !== '.' && repo !== '..'
+/** Same platform-aware rule the HTTP routes use: owner/repo, or nested groups where supported. */
+export function validTicketProject(project: unknown, platform = 'github'): boolean {
+  return isValidProjectPath(platform, project)
 }
 
 export interface TicketPolicyConfig {

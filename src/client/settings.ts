@@ -4,9 +4,9 @@ import { api } from './api.ts'
 import { CSS } from './styles.ts'
 import { t } from './i18n.ts'
 import { PLATFORM_IDS, PLATFORM_META } from '../shared/platforms-meta.ts'
+import { isValidProjectEntry } from '../shared/project-path.ts'
 import { platformName, fieldValue, fieldChecked } from './components/common.ts'
 
-const REPO_PART_RE = /^[\p{L}\p{N}_.-]{1,100}$/u
 const HOST_RE = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i
 
 export function settingsList(text: any) {
@@ -139,13 +139,7 @@ export function TrackerSettingsSection(_props: any) {
     if (!form || !data) return
     const repos = settingsList(form.allowRepos)
     for (let i = 0; i < repos.length; i++) {
-      const parts = repos[i].split('/')
-      if (
-        parts.length !== 2 ||
-        !parts.every(function (s: any) {
-          return REPO_PART_RE.test(s) && s !== '.' && s !== '..'
-        })
-      ) {
+      if (!isValidProjectEntry(repos[i])) {
         setMessage({ kind: 'err', text: t('settings.validation.repos') })
         return
       }

@@ -2,6 +2,20 @@
 
 All notable changes to dsh-tracker, following [Semantic Versioning](https://semver.org/). The TypeScript rewrite starts a fresh version line at **0.1.0**; the earlier JavaScript project's history and tags are intentionally not part of this repository's history (they remain in a local backup bundle outside the repo).
 
+## 0.1.1 (2026-12-24) — Gongfeng nested groups and live-read fixes
+
+### Fixed
+
+- **Gongfeng nested group projects.** Real Gongfeng repositories usually live under multi-level groups (for example `gTenpayLctTeam/customer-service/fullm-biz/fullm-data-access`), but every route, tool action, ticket and settings field validated only `owner/repo`. Project paths are now validated by the shared `src/shared/project-path.ts` with `PLATFORM_META[*].nestedGroups` (Gongfeng: up to 20 segments, total length ≤ 500; GitHub/Gitee stay exactly two segments). Fixed at: HTTP routes (`splitProject`), tracker tool, ticket creation/flow/poll, `allowRepos`, `ticketRepos`, and the settings UI. Unsafe segments (`.`, `..`, backslash, `?`, `#`, whitespace, `%`) are still rejected at every depth.
+- **Human-facing Gongfeng links.** API requests need the percent-encoded project path (`group%2Frepo`), but fallback web links reused it and showed `%2F` in the UI/tool output. `mapIssue` / `mapPull` / `mapMilestone` now build links from the readable path.
+- **Gongfeng MR head SHA.** Gongfeng's MR payload exposes `source_commit` (no `sha`); `resolveHeadSha` now reads it, so CI checks and readiness use the real head SHA without an extra lookup.
+- **No-CI 404 handling.** Gongfeng returns 404 `commit check data not found` for commits without statuses (e.g. merged MRs). `getPullChecks` now treats that as zero checks (`state: 'none'`), so readiness reports `checks-none` instead of misleading `checks-missing`.
+
+### Verification
+
+- Local: typecheck, build, lint, Prettier, 353 tests (352 pass, 1 skipped) and package verify pass.
+- Live Gongfeng read-only smoke with the configured credential: `/status`, project list/search, nested-group issue/MR lists, issue/MR detail, MR diff, comments, review list, CI status, readiness, and documented `unsupported` paths (inbox, digest, changes, inline review comments). Write-gate and dry-run validation were also exercised without any upstream write.
+- Not verified: any real Gongfeng write (comments, reviews, merges, issue/milestone edits) and the GitHub/Gitee live endpoints (mock tests only); the DSH settings UI was not walked visually.
 ## 0.1.0 (2026-12-24) — TypeScript dsh-tracker with GitHub, Gitee and Gongfeng（工蜂）
 
 First release of the rewritten TypeScript codebase. There is no prior 0.x line to upgrade from in this history.

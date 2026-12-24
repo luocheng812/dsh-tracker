@@ -2,6 +2,7 @@
 import { PlatformError } from '../platforms/errors.ts'
 import { PLATFORM_META } from '../../shared/platforms-meta.ts'
 import type { ProjectRef } from '../../shared/contracts.ts'
+import { isValidProjectPath } from '../../shared/project-path.ts'
 
 /** Issue / PR / milestone numbers are interpolated into upstream URL paths: bounded plain ids only. */
 export function pathId(value: unknown, name = 'number'): string {
@@ -11,17 +12,23 @@ export function pathId(value: unknown, name = 'number'): string {
   return text
 }
 
-/** Project refs use owner/repo on every platform; host comes from platform metadata. */
+/**
+ * Parse a project path for a platform. GitHub/Gitee are exactly owner/repo; platforms with
+ * nestedGroups (Gongfeng) accept group/subgroup/.../repo. Paths are interpolated into upstream
+ * URL paths, so backslashes, queries, hashes, whitespace, percent signs and dot segments are
+ * rejected before any adapter call. Unicode letters are allowed (Gitee Chinese repo names).
+ */
 export function splitProject(platform: string, project: string): ProjectRef {
-  const segments = String(project).split('/')
-  if (segments.length !== 2) throw new PlatformError('invalid', 'project must be a plain owner/repo', { platform })
-  // owner/repo are interpolated into upstream URL paths. Backslashes are treated as
-  // slashes by WHATWG URL parsing, and ?/# change the path — so reject them explicitly.
-  // Unicode letters are allowed for Gitee repositories that use Chinese names.
-  if (!segments.every((s) => /^[\p{L}\p{N}_.-]{1,100}$/u.test(s) && s !== '.' && s !== '..')) {
-    throw new PlatformError('invalid', 'project must be a plain owner/repo', { platform })
+  if (!isValidProjectPath(platform, project)) {
+    throw new PlatformError(
+      'invalid',
+      platform === 'gongfeng' ? 'project must be a plain group/.../repo path' : 'project must be a plain owner/repo',
+      { platform }
+    )
   }
-  const [owner, repo] = segments as [string, string]
+  const segments = String(project).split('/')
+  const [owner, ...rest] = segments
+  const repo = rest.join('/')
   const host = PLATFORM_META[platform as keyof typeof PLATFORM_META]?.host ?? ''
-  return { platform, host, path: `${owner}/${repo}`, id: `${owner}/${repo}`, owner, repo }
+  return { platform, host, path: segments.join('/'), id: segments.join('/'), owner, repo }
 }

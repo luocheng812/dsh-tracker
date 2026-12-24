@@ -16,6 +16,8 @@ export interface PlatformMeta {
   allowedApiHosts: string[]
   /** Environment/config key holding an API base override. */
   configKey: string
+  /** Nested groups allowed in project paths (e.g. Gongfeng group/subgroup/repo). */
+  nestedGroups?: boolean
 }
 
 export const PLATFORM_META: Record<PlatformId, PlatformMeta> = {
@@ -47,7 +49,8 @@ export const PLATFORM_META: Record<PlatformId, PlatformMeta> = {
     tokenRef: 'TRACKER_GONGFENG_TOKEN',
     envName: 'GONGFENG_TOKEN',
     allowedApiHosts: ['git.woa.com', 'git.code.tencent.com'],
-    configKey: 'gongfeng'
+    configKey: 'gongfeng',
+    nestedGroups: true
   }
 }
 

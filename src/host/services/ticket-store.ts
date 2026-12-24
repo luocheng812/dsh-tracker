@@ -167,7 +167,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
   if (input.dryRun === true) return createTicketPlan(ctx, config, input)
   const platform = String(input.platform ?? '')
   const project = String(input.project ?? '')
-  if (!(PLATFORM_IDS as string[]).includes(platform) || !validTicketProject(project)) {
+  if (!(PLATFORM_IDS as string[]).includes(platform) || !validTicketProject(project, platform)) {
     throw new PlatformError('invalid', invalidPlatformMessage())
   }
   const title = String(input.title ?? '')
@@ -234,7 +234,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
 async function createTicketPlan(ctx: any, config: any, input: any = {}): Promise<any> {
   const platform = String(input.platform ?? '')
   const project = String(input.project ?? '')
-  if (!(PLATFORM_IDS as string[]).includes(platform) || !validTicketProject(project)) {
+  if (!(PLATFORM_IDS as string[]).includes(platform) || !validTicketProject(project, platform)) {
     throw new PlatformError('invalid', invalidPlatformMessage())
   }
   const title = String(input.title ?? '')

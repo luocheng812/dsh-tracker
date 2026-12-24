@@ -4,7 +4,7 @@
 
 在 DeepSeek Harness（DSH）里**先看本地 git 状态，再下钻 GitHub / Gitee / 工蜂（git.woa.com）的 Issue、Milestone 与 Pull Request**：一屏回答「哪些项目有没提交/没推送的东西，哪个最后改过」，不用先看别人的 issue 面板。
 
-当前版本 **0.1.0**（TypeScript 重写 + 工蜂适配）。源码在 `src/`，构建产物在 `dist/`（不入库）；架构与契约见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。安装后从 DSH 侧栏点击「项目追踪」（英文界面为 Project tracker）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub / Gitee / 工蜂的 issue/milestone/PR。
+当前版本 **0.1.1**（TypeScript 重写 + 工蜂适配；修复工蜂多级 group 路径与实读映射）。源码在 `src/`，构建产物在 `dist/`（不入库）；架构与契约见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。安装后从 DSH 侧栏点击「项目追踪」（英文界面为 Project tracker）打开主页面：默认是 **「我的项目」**（本地 git 仓库），右上页签「远端 Issue / PR」才是 GitHub / Gitee / 工蜂的 issue/milestone/PR。
 
 > 写操作默认关闭。默认只读；要写入，必须在 profile 的 `cordis.patch.yml` 里显式设置 `writeEnabled: true`，并遵守 `allowRepos`。只读模式下界面隐藏所有写控件，Host 端写路由也一律返回 `forbidden`。
 
@@ -134,7 +134,7 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 - **可写策略**：
   - `writeEnabled`：允许写操作（默认关闭）
   - `dryRun`：dry-run，只预览不写入
-  - `allowRepos`：可写仓库白名单，每行 `owner/repo`；留空 = 不限制
+  - `allowRepos`：可写仓库白名单，每行 `owner/repo`（工蜂支持 `group/subgroup/repo`）；留空 = 不限制
   - `allowHosts`：额外 API 主机白名单，每行一个主机名
 - **本地扫描目录（localRoots）**：每行一个绝对目录；留空 = 自动用 DSH 工作区列表。
 - **高级**（折叠区）：`github.enabled` / `gitee.enabled`、`github.tokenRef` / `gitee.tokenRef`、`github.apiBase` / `gitee.apiBase`、`github.ghCommand`。
@@ -299,7 +299,7 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 
 - 这是按 `id` 覆盖该插件行的 `config`；为免遗漏，请把要用的字段都写进这个 `config` 块。也可以直接用 DSH 设置 →「项目追踪」页面来改（推荐，保存后热重载本插件）。手改 YAML 后请重启 DSH（或经 plugin_manager 重载）让新配置生效。
 - `writeEnabled`（默认 `false`）：只有值为 `true` 才允许写。为 `false` 时，面板隐藏新建/编辑/删除/评论/评审/合并/关闭/重新打开等写控件，Host 写路由返回 `forbidden`。可在 DSH 设置 →「项目追踪」里打开。
-- `allowRepos`（默认 `[]`）：写操作的仓库白名单，元素为 `owner/repo`。为空数组表示不限制可写仓库；非空时只有列出的仓库可写。它**只限制写**，不限制读取可见仓库。面板对不在白名单里的仓库仍可浏览，但会隐藏写控件并显示「只读此仓库」提示。
+- `allowRepos`（默认 `[]`）：写操作的仓库白名单，元素为 `owner/repo`（工蜂支持多级 `group/subgroup/repo`）。为空数组表示不限制可写仓库；非空时只有列出的仓库可写。它**只限制写**，不限制读取可见仓库。面板对不在白名单里的仓库仍可浏览，但会隐藏写控件并显示「只读此仓库」提示。
 - `dryRun`（默认 `false`）：为 `true` 时所有写操作只做校验并返回 `{dryRun:true, executed:false, plan}`，不发起任何上游写请求；单个 POST 请求也可以带 `dryRun:true` 做预览。
 - `allowHosts`（默认 `[]`）：额外允许的 apiBase 主机名白名单。内置 API 主机（`api.github.com`、`gitee.com`）始终允许；若在 `github.apiBase` / `gitee.apiBase` 配了其它主机，必须把它加进 `allowHosts`，否则该平台不会加载并在 `/status` 的 `problems` / `/projects` 的 `failures` 里报 `forbidden`。
 - **写操作治理**：写路由会记入本地审计日志（`%LOCALAPPDATA%\\dsh-tracker\\audit.jsonl`，可用 `TRACKER_STATE_DIR` 覆盖目录），字段 `{at,action,platform,project,number,outcome,code?,summary?,ms?,idempotencyKey?}`；读取接口 `GET /api/dsh-tracker/audit?limit=200`。POST 写请求可带 `idempotencyKey`：同一 key 在 24 小时内已成功执行过则直接返回上次结果并带 `replayed:true`，不会重复建单/评论。`dryRun` 的预览也会记审计（`outcome:dry_run`）；失败写不缓存 key（可重试）。
@@ -400,7 +400,7 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 ## 安全边界
 
 - 所有路由只接受 DSH owner 登录态（注册在 `connection.fetch` 的受认证通道上）。
-- 参数校验：`state` 仅接受 `open` / `closed` / `all`，其它值 400 `invalid`；`page`/`limit` 必须是整数（`page` ≥ 1，`limit` 1–100），否则在任何上游调用之前返回 400 `invalid`；路径校验：`project` 只接受 `owner/repo` 两段且每段仅限字母、数字、`_ . -`（拒绝 `\`、`?`、`#`、空白、`%` 等会改变 URL 路径的字符——WHATWG URL 会把 `\` 当斜杠，`a\..\..\victim/repo` 曾可逃出仓库路径）；`number` 只允许字母、数字、`_`、`-`（1–64 字符，Gitee 的 `IL00OX` 等字符串编号可用）；含 `/`、`.`、空白或其它字符的 `number` 返回 400 `invalid`，在调用上游前拒绝——避免数字被直接拼进上游 URL 后穿越到其它仓库/路径（冒烟复现过 `number=1/../../../../repos/...`）。
+- 参数校验：`state` 仅接受 `open` / `closed` / `all`，其它值 400 `invalid`；`page`/`limit` 必须是整数（`page` ≥ 1，`limit` 1–100），否则在任何上游调用之前返回 400 `invalid`；路径校验：`project` 通常为 `owner/repo` 两段；工蜂允许 `group/subgroup/repo` 多级路径（最多 20 段、总长 ≤ 500）。每段仅限字母、数字、`_ . -`（拒绝 `\`、`?`、`#`、空白、`%` 等会改变 URL 路径的字符——WHATWG URL 会把 `\` 当斜杠，`a\..\..\victim/repo` 曾可逃出仓库路径）；`number` 只允许字母、数字、`_`、`-`（1–64 字符，Gitee 的 `IL00OX` 等字符串编号可用）；含 `/`、`.`、空白或其它字符的 `number` 返回 400 `invalid`，在调用上游前拒绝——避免数字被直接拼进上游 URL 后穿越到其它仓库/路径（冒烟复现过 `number=1/../../../../repos/...`）。
 - 令牌只来自 DSH 凭据库（`tokenRef`）、进程环境变量，或 GitHub 专用的 `gh auth token` 回退；不写入日志或界面文本，错误信息经脱敏。
 - 写操作不重试（避免重复评论/重复建单）；GET 在可重试的网络/限流错误上最多重试 2 次，单次请求超时 20 秒。GitHub 用 403 表达的限流（`x-ratelimit-remaining: 0`、有 `Retry-After` 或消息含 rate limit）归类为 `rate_limited`（HTTP 429）并按 GET 重试；普通 403 权限错误仍是 `forbidden` 且不重试。
 - 客户端只请求本插件自己的 `/api/dsh-tracker/*` 路由；不读取其他插件 DOM，不注入外部脚本，不写 `localStorage`。

@@ -406,3 +406,40 @@ test('a combined token+policy save with no config editor writes no token (no par
   assert.equal(body.error.code, 'unsupported')
   assert.equal(tokenWrites, 0, 'tokens must not be written when the policy half cannot be saved')
 })
+
+test('settings accept nested Gongfeng project paths in allowRepos and ticketRepos, reject unsafe ones', async () => {
+  const edits: any[] = []
+  const editor = {
+    async edit(_entry: any, change: any) {
+      edits.push(change({ allowRepos: [], ticketRepos: [] }, {}))
+    }
+  }
+  const route = setup({ config: {}, editor })
+  const nested = 'gTenpayLctTeam/customer-service/fullm-biz/fullm-data-access'
+  const res = await route.fetch(
+    new Request(BASE, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        allowRepos: [nested, 'alice/demo'],
+        ticketRepos: ['gongfeng:' + nested, 'github:alice/demo']
+      })
+    })
+  )
+  assert.equal(res.status, 200)
+  assert.deepEqual(edits[0].allowRepos, [nested, 'alice/demo'])
+  assert.deepEqual(edits[0].ticketRepos, ['gongfeng:' + nested, 'github:alice/demo'])
+  for (const body of [
+    { allowRepos: ['a/../b'] },
+    { allowRepos: ['a/b?x=1'] },
+    { allowRepos: ['a\\b/c'] },
+    { ticketRepos: ['github:alice/demo/extra'] },
+    { ticketRepos: ['gongfeng:a/../b'] },
+    { ticketRepos: ['not-a-repo'] }
+  ]) {
+    const bad = await route.fetch(
+      new Request(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    )
+    assert.equal(bad.status, 400, JSON.stringify(body))
+  }
+})

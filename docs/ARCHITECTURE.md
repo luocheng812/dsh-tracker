@@ -1,6 +1,6 @@
 # 架构（dsh-tracker）
 
-本版本（0.1.0）是 TypeScript 重写后的首个版本：源码按 **shared → domain → services → platforms → routes/tools** 分层，数据驱动的平台元信息，接入工蜂（git.woa.com）。路由面（47 条）、tracker 工具 action 集合、配置键与本地状态文件路径保持与重写前一致。
+本版本（0.1.1）属于 TypeScript 重写线（首个版本 0.1.0，0.1.1 修复工蜂多级 group 路径与实读映射）：源码按 **shared → domain → services → platforms → routes/tools** 分层，数据驱动的平台元信息，接入工蜂（git.woa.com）。路由面（47 条）、tracker 工具 action 集合、配置键与本地状态文件路径保持与重写前一致。
 
 ## 1. 技术栈与产物
 
@@ -132,7 +132,7 @@ tracker 工具的 action 集合：读 17 个 + 写 13 个 + 工单/flow 9 个 + 
 ## 7. 安全边界
 
 - 所有路由接受 DSH owner 登录态；写路由拒绝 `Sec-Fetch-Site: cross-site`。
-- `project` 只接受 `owner/repo`（Unicode 字母数字 `_.-`，拒 `.`/`..`）；`number` 只接受字母数字 `_-`，长度受限；`state` 仅 open/closed/all；`page`/`limit` 整数且限范围。
+- `project` 接受 `owner/repo`；工蜂允许 `group/subgroup/repo` 多级路径（`PLATFORM_META[*].nestedGroups`，最多 20 段、总长 ≤ 500，规则在 `src/shared/project-path.ts`，Host 与 Client 共用）；每段仅限 Unicode 字母数字与 `_ . -`，拒 `.`/`..`、反斜杠、`?`、`#`、空白、`%` 等。`number` 只接受字母数字 `_-`，长度受限；`state` 仅 open/closed/all；`page`/`limit` 整数且限范围。`allowRepos` 与 `ticketRepos` 使用同一套路径规则（不带 platform 前缀的条目默认按 GitHub 校验；`ticketRepos` 的 `gongfeng:` 前缀按工蜂规则）。
 - 令牌只来自 DSH 凭据库、环境变量（或 GitHub 的 `gh auth token`）；不写日志/界面；错误文本经 `redact()` 清洗 `access_token`/`private_token`/token/Bearer/长十六进制串。
 - 写操作不重试；GET 最多重试 2 次（429/5xx/网络）。20s 超时。
 - 工单 worker 会话钉在 `workspace-write` 沙箱；mention 工单默认 `requiresApproval`，显式 `ticket_run` 才运行；worker prompt 把 issue/评论原文当不可信数据。
@@ -147,6 +147,6 @@ tracker 工具的 action 集合：读 17 个 + 写 13 个 + 工单/flow 9 个 + 
 
 ## 9. 已知限制 / 未验证
 
-- 工蜂真实环境：未用真实 token 冒烟（需要用户提供 token 或先配置凭据）；所有写操作只有 mock 单测。
+- 工蜂真实环境：已用已配置的凭据做过只读冒烟（`/status`、项目列表/搜索、多级 group 的 issue/MR 列表与详情、MR diff、comments、review、CI status、review comments 的 unsupported 路径）；写操作仍未做真实调用，只有 mock 单测。真机发现并修复了两处映射问题：链接里出现 URL-encoded `%2F` 路径；无 CI 状态的 commit 返回 404 `commit check data not found` 被误报为 `checks-missing`。
 - GitHub/Gitee 真实环境：本次重写只做了 mock 单测；Gitee 之前也仅 mock 单测。
 - `docs/screenshots` 来自重写前的界面，未含工蜂设置行，未重新生成。

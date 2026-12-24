@@ -55,6 +55,8 @@ export const CAPABILITIES: PlatformCapabilities = {
 interface Target {
   projectPath: string
   host: string
+  /** Human-readable group/.../repo path for links (projectPath may be percent-encoded for API use). */
+  webPath?: string
 }
 
 function hostFromApiBase(apiBase: string): string {
@@ -65,7 +67,22 @@ function hostFromApiBase(apiBase: string): string {
   }
 }
 
-export function mapMilestone(raw: any, { projectPath, host }: Target): Milestone {
+function webBase({ projectPath, host, webPath }: Target): string {
+  // projectPath is URL-encoded when used as an API path segment (group%2Frepo); links must be readable.
+  const readable = webPath ?? decodePath(projectPath)
+  return `${host}/${readable}`
+}
+
+function decodePath(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+export function mapMilestone(raw: any, target: Target): Milestone {
+  const { projectPath, host } = target
   const iid = Number(raw.iid ?? raw.id)
   return {
     platform: 'gongfeng',
@@ -82,11 +99,12 @@ export function mapMilestone(raw: any, { projectPath, host }: Target): Milestone
     closedAt: toIso(raw.closed_at),
     openIssues: Number.isFinite(raw.open_issues) ? raw.open_issues : null,
     closedIssues: Number.isFinite(raw.closed_issues) ? raw.closed_issues : null,
-    webUrl: String(raw.web_url ?? `${host}/${projectPath}/milestones/${iid}`)
+    webUrl: String(raw.web_url ?? `${webBase(target)}/milestones/${iid}`)
   }
 }
 
-export function mapIssue(raw: any, { projectPath, host }: Target): Issue {
+export function mapIssue(raw: any, target: Target): Issue {
+  const { projectPath, host } = target
   const iid = Number(raw.iid ?? raw.id)
   return {
     platform: 'gongfeng',
@@ -117,12 +135,13 @@ export function mapIssue(raw: any, { projectPath, host }: Target): Issue {
     updatedAt: toIso(raw.updated_at),
     closedAt: toIso(raw.closed_at),
     commentCount: Number.isInteger(raw.comments) ? raw.comments : null,
-    webUrl: String(raw.web_url ?? `${host}/${projectPath}/issues/${iid}`),
+    webUrl: String(raw.web_url ?? `${webBase(target)}/issues/${iid}`),
     isPull: false
   }
 }
 
-export function mapPull(raw: any, { projectPath, host }: Target): Pull {
+export function mapPull(raw: any, target: Target): Pull {
+  const { projectPath, host } = target
   const iid = Number(raw.iid ?? raw.id)
   const state: Pull['state'] = raw.state === 'merged' ? 'merged' : raw.state === 'closed' ? 'closed' : 'open'
   return {
@@ -155,7 +174,7 @@ export function mapPull(raw: any, { projectPath, host }: Target): Pull {
     mergedAt: toIso(raw.merged_at),
     createdAt: toIso(raw.created_at),
     updatedAt: toIso(raw.updated_at),
-    webUrl: String(raw.web_url ?? `${host}/${projectPath}/merge_requests/${iid}`)
+    webUrl: String(raw.web_url ?? `${webBase(target)}/merge_requests/${iid}`)
   }
 }
 
@@ -362,7 +381,7 @@ export function createGongfengAdapter(
   }
 
   async function resolveHeadSha(pid: string, raw: any): Promise<string> {
-    const direct = raw?.sha ?? raw?.head_sha ?? raw?.source_branch_sha ?? raw?.head?.sha
+    const direct = raw?.sha ?? raw?.head_sha ?? raw?.source_branch_sha ?? raw?.source_commit ?? raw?.head?.sha
     if (direct) return String(direct)
     const branch = String(raw?.source_branch ?? '')
     if (!branch) return ''
@@ -627,7 +646,26 @@ export function createGongfengAdapter(
       const sha = bundle.pull.head.sha
       if (!sha)
         return { sha: '', state: 'none', checks: [], requiredKnown: false, required: [], missing: [], satisfied: false, stale: false }
-      const raw = await request('GET', `/projects/${bundle.pid}/commits/${encodeURIComponent(sha)}/status`, { query: { per_page: 100 } })
+      let raw: any
+      try {
+        raw = await request('GET', `/projects/${bundle.pid}/commits/${encodeURIComponent(sha)}/status`, { query: { per_page: 100 } })
+      } catch (error) {
+        // Gongfeng answers 404 "commit check data not found" for commits without CI statuses
+        // (including merged MRs). That means "no checks", not a missing MR.
+        if (error instanceof PlatformError && error.httpStatus === 404)
+          return {
+            sha,
+            state: 'none',
+            checks: [],
+            requiredKnown: false,
+            required: [],
+            missing: [],
+            satisfied: false,
+            stale: false,
+            fetchedAt: new Date().toISOString()
+          }
+        throw error
+      }
       const statuses: any[] = Array.isArray(raw?.statuses) ? raw.statuses : Array.isArray(raw) ? raw : []
       const checks = statuses.map(mapCommitStatus)
       const state = rollupChecks(checks)

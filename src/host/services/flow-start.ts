@@ -46,7 +46,7 @@ export async function startFlow(deps: FlowStartDeps, body: FlowStartBody): Promi
   const { ctx, config } = deps
   const tickets = ticketPolicy(config)
   if (!tickets.enabled) throw new PlatformError('forbidden', 'ticket engine is disabled: set ticketsEnabled=true in the dsh-tracker config')
-  if (!body?.platform || !PLATFORM_IDS.includes(body.platform as any) || !validTicketProject(body.project)) {
+  if (!body?.platform || !PLATFORM_IDS.includes(body.platform as any) || !validTicketProject(body.project, body.platform)) {
     throw new PlatformError('invalid', 'flow_start needs platform (' + PLATFORM_IDS.join('|') + ') and project (owner/repo)')
   }
   const platform = String(body.platform)

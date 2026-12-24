@@ -523,6 +523,24 @@ test('splitProject rejects extra segments, dot segments and URL-escaping charact
   assert.equal(splitProject('gitee', '张三/仓库').path, '张三/仓库')
 })
 
+test('splitProject accepts nested groups only on platforms that support them', () => {
+  const nested = 'gTenpayLctTeam/customer-service/fullm-biz/fullm-data-access'
+  const ref = splitProject('gongfeng', nested)
+  assert.equal(ref.path, nested)
+  assert.equal(ref.id, nested)
+  assert.equal(ref.host, 'git.woa.com')
+  assert.equal(ref.owner, 'gTenpayLctTeam')
+  assert.equal(ref.repo, 'customer-service/fullm-biz/fullm-data-access')
+  // GitHub/Gitee keep the strict two-segment rule.
+  assert.throws(() => splitProject('github', 'a/b/c'))
+  assert.throws(() => splitProject('gitee', 'a/b/c'))
+  // Unsafe segments are rejected on Gongfeng too, at any depth.
+  for (const bad of ['a/../b', 'a//b', 'a/b/', '/a/b', 'a\\b/c', 'a/b?x=1', 'a/b#c', 'a/b c', 'a/%2Fb', 'a']) {
+    assert.throws(() => splitProject('gongfeng', bad), 'must reject ' + bad)
+  }
+  // Bounded depth.
+  assert.throws(() => splitProject('gongfeng', 'a/' + Array(25).fill('b').join('/')))
+})
 test('rate-limited upstream failures surface as HTTP 429', async () => {
   const route = routesWith(async () => new Response(JSON.stringify({ message: 'slow down' }), { status: 429 }), {})
   const res = await route('issues').fetch(new Request('http://x/api/dsh-tracker/issues?platform=github&project=alice/demo'))

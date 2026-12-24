@@ -963,7 +963,7 @@ export async function pollTicketRepo(
   // Same owner/repo boundary as ticket creation: project is interpolated into upstream
   // API paths, so a query string, extra segment or unsafe character must be refused before
   // any adapter call. Tools/routes pass strings; reject anything that is not a plain platform slug.
-  if (!(PLATFORM_IDS as string[]).includes(platform) || !validTicketProject(String(project ?? ''))) {
+  if (!(PLATFORM_IDS as string[]).includes(platform) || !validTicketProject(String(project ?? ''), platform)) {
     throw new PlatformError('invalid', 'poll needs platform (' + PLATFORM_IDS.join('|') + ') and project (owner/repo)')
   }
   // Polling enqueues new tickets, which is a ticket write: the same writeEnabled + allowRepos

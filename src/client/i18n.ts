@@ -215,7 +215,8 @@ export const ZH: Dict = {
   'settings.dryRun': 'dry-run：只预览、不写入（dryRun）',
   'settings.dryRun.hint': '开启后所有写操作只返回计划与审计记录，不会发往 GitHub / Gitee。',
   'settings.allowRepos': '可写仓库白名单（allowRepos）',
-  'settings.allowRepos.hint': '每行一个 owner/repo；留空表示不限制可写仓库。只影响写，不影响读取。',
+  'settings.allowRepos.hint':
+    '每行一个 owner/repo（工蜂支持 group/subgroup/repo 多级路径）；留空表示不限制可写仓库。只影响写，不影响读取。',
   'settings.allowHosts': '额外 API 主机白名单（allowHosts）',
   'settings.allowHosts.hint': '每行一个主机名；仅当 apiBase 指向非 api.github.com / gitee.com 的主机时需要填写。',
   'settings.advanced': '高级：平台与连接',
@@ -232,7 +233,7 @@ export const ZH: Dict = {
   'settings.save.failed': '保存失败',
   'settings.readonly.config': '当前无法在此页面保存配置（该 profile 没有可用的 configEditor 或插件配置项）。仍可编辑令牌与查看当前值。',
   'settings.readonly.tokens': '当前无法在此页面写入令牌（DSH 凭据服务不可用）。',
-  'settings.validation.repos': 'allowRepos 必须是 owner/repo 形式，每行一个。',
+  'settings.validation.repos': 'allowRepos 必须是合法的 owner/repo（工蜂可多级 group/.../repo）形式，每行一个。',
   'settings.validation.hosts': 'allowHosts 必须是主机名，例如 api.github.com。',
   'settings.changed': '已修改：',
   'settings.save.tokens.first': '请先保存或清除令牌。',
@@ -310,7 +311,7 @@ export const ZH: Dict = {
   'tickets.new.title': '标题',
   'tickets.new.body': '说明（可选，Markdown）',
   'tickets.new.platform': '平台',
-  'tickets.new.project': '仓库（owner/repo）',
+  'tickets.new.project': '仓库（owner/repo；工蜂可为 group/.../repo）',
   'tickets.new.number': 'Issue 编号（可选）',
   'tickets.new.create': '创建工单',
   'tickets.new.createRun': '创建并运行',
@@ -379,7 +380,8 @@ export const ZH: Dict = {
   'settings.ticketMentions.hint':
     '逗号分隔，如 @你的机器人账号；issue 评论里出现这些文本会入队工单（跳过自己发的评论）。评论内容是不可信数据：工单只排队、不自动运行，需人工点「运行」确认；worker 被限制在 workspace-write 沙箱。',
   'settings.ticketRepos': '工单仓库（ticketRepos）',
-  'settings.ticketRepos.hint': '逗号或换行分隔，owner/repo 或 github:owner/repo；留空则 ticket_poll 不扫描任何仓库。',
+  'settings.ticketRepos.hint':
+    '逗号或换行分隔，owner/repo 或 github:owner/repo（工蜂支持 gongfeng:group/subgroup/repo）；留空则 ticket_poll 不扫描任何仓库。',
   'settings.ticketPreset': 'Worker 预设（ticketPreset）',
   'settings.ticketPreset.hint': 'worker 会话使用的 DSH agent preset，默认 standard。',
   'settings.ticketTimeoutSec': 'Worker 超时（秒，ticketTimeoutSec）',
@@ -671,7 +673,8 @@ export const EN: Dict = {
   'settings.dryRun': 'dry-run: preview only (dryRun)',
   'settings.dryRun.hint': 'Every write returns a plan and an audit record without calling GitHub or Gitee.',
   'settings.allowRepos': 'Writable repositories allowlist (allowRepos)',
-  'settings.allowRepos.hint': 'One owner/repo per line; empty means any repository may be written. Affects writes only.',
+  'settings.allowRepos.hint':
+    'One owner/repo per line (Gongfeng supports nested group/subgroup/repo); empty means any repository may be written. Affects writes only.',
   'settings.allowHosts': 'Extra API hosts allowlist (allowHosts)',
   'settings.allowHosts.hint': 'One hostname per line; only needed when apiBase points to a host other than api.github.com / gitee.com.',
   'settings.advanced': 'Advanced: platforms and connections',
@@ -689,7 +692,7 @@ export const EN: Dict = {
   'settings.readonly.config':
     'Configuration cannot be saved on this page (this profile has no usable configEditor or plugin entry). Tokens can still be edited and values viewed.',
   'settings.readonly.tokens': 'Tokens cannot be written here (the DSH credentials service is unavailable).',
-  'settings.validation.repos': 'allowRepos entries must be owner/repo, one per line.',
+  'settings.validation.repos': 'allowRepos entries must be valid owner/repo paths (Gongfeng may use nested group/.../repo), one per line.',
   'settings.validation.hosts': 'allowHosts entries must be hostnames such as api.github.com.',
   'settings.changed': 'Changed: ',
   'settings.save.tokens.first': 'Save or clear the token fields first.',
@@ -813,7 +816,7 @@ export const EN: Dict = {
   'tickets.new.title': 'Title',
   'tickets.new.body': 'Instruction (optional, Markdown)',
   'tickets.new.platform': 'Platform',
-  'tickets.new.project': 'Repo (owner/repo)',
+  'tickets.new.project': 'Repo (owner/repo; Gongfeng may use group/.../repo)',
   'tickets.new.number': 'Issue number (optional)',
   'tickets.new.create': 'Create ticket',
   'tickets.new.createRun': 'Create and run',
@@ -883,7 +886,8 @@ export const EN: Dict = {
   'settings.ticketMentions.hint':
     'Comma separated, e.g. @your-bot; issue comments containing it become tickets (own comments are skipped). Comment text is untrusted: the ticket only queues and never auto-runs; a person confirms it with Run. The worker is pinned to the workspace-write sandbox.',
   'settings.ticketRepos': 'Ticket repos (ticketRepos)',
-  'settings.ticketRepos.hint': 'Comma or newline separated, owner/repo or github:owner/repo; empty means ticket_poll scans nothing.',
+  'settings.ticketRepos.hint':
+    'Comma or newline separated, owner/repo or github:owner/repo (Gongfeng supports gongfeng:group/subgroup/repo); empty means ticket_poll scans nothing.',
   'settings.ticketPreset': 'Worker preset (ticketPreset)',
   'settings.ticketPreset.hint': 'DSH agent preset for the worker session; default standard.',
   'settings.ticketTimeoutSec': 'Worker timeout (seconds, ticketTimeoutSec)',

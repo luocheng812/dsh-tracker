@@ -536,3 +536,60 @@ test('custom apiBase is honoured and default host derived from it', async () => 
   assert.equal(user.host, 'git.code.tencent.com')
   assert.equal(calls[0]!.url, 'https://git.code.tencent.com/api/v3/user')
 })
+
+test('nested group paths: API uses encoded path, links stay readable, head comes from source_commit', async () => {
+  const nested = 'gTenpayLctTeam/customer-service/fullm-biz/fullm-data-access'
+  const nestedRef = { platform: 'gongfeng', host: 'git.woa.com', path: nested, id: nested }
+  const encoded = encodeURIComponent(nested)
+  const { sha: _sha, ...mrWithoutSha } = mr12
+  const rawMr = {
+    ...mrWithoutSha,
+    iid: 4,
+    web_url: undefined,
+    source_commit: 'nestedhead',
+    source_branch: 'feature/x',
+    target_branch: 'master'
+  }
+  const { fetchImpl, calls } = mockFetch((url) => {
+    if (url.startsWith('https://git.woa.com/api/v3/projects/' + encoded + '/merge_requests?')) return { body: [rawMr] }
+    if (url === 'https://git.woa.com/api/v3/projects/' + encoded + '/merge_request/9015') return { body: rawMr }
+    if (url.startsWith('https://git.woa.com/api/v3/projects/' + encoded + '/commits/nestedhead/status'))
+      return { body: { state: 'pending', statuses: [{ id: 1, state: 'success', context: 'build' }] } }
+    if (url.startsWith('https://git.woa.com/api/v3/projects/' + encoded + '/issues?')) return { body: [{ ...issue3, web_url: undefined }] }
+    return undefined
+  })
+  const adapter = createGongfengAdapter({ token: 't', fetchImpl })
+  const page = await adapter.listPulls(nestedRef)
+  assert.equal(page.items.length, 1)
+  // API request path is encoded, but a human-facing link must not show %2F.
+  assert.ok(calls[0]!.url.includes('/projects/' + encoded + '/merge_requests?'))
+  assert.equal(page.items[0]!.webUrl, 'git.woa.com/' + nested + '/merge_requests/4')
+  const pull = await adapter.getPull(nestedRef, 4)
+  assert.equal(pull.head.sha, 'nestedhead')
+  assert.equal(pull.webUrl, 'git.woa.com/' + nested + '/merge_requests/4')
+  const checks = await adapter.getPullChecks(nestedRef, 4)
+  assert.equal(checks.sha, 'nestedhead')
+  assert.ok(calls.some((c) => c.url.includes('/projects/' + encoded + '/commits/nestedhead/status')))
+  const issues = await adapter.listIssues(nestedRef)
+  assert.equal(issues.items[0]!.webUrl, 'git.woa.com/' + nested + '/issues/3')
+})
+
+test('getPullChecks reports no checks when Gongfeng answers 404 commit check data not found', async () => {
+  const { fetchImpl } = mockFetch((url) => {
+    if (url.startsWith('https://git.woa.com/api/v3/projects/' + PID + '/merge_requests?')) return { body: [mr12] }
+    if (url === 'https://git.woa.com/api/v3/projects/' + PID + '/merge_request/9015') return { body: mr12 }
+    if (url.startsWith('https://git.woa.com/api/v3/projects/' + PID + '/commits/headsha/status'))
+      return { status: 404, body: { message: '404 commit check data not found' } }
+    return undefined
+  })
+  const adapter = createGongfengAdapter({ token: 't', fetchImpl })
+  const checks = await adapter.getPullChecks(ref, 12)
+  assert.equal(checks.sha, 'headsha')
+  assert.equal(checks.state, 'none')
+  assert.deepEqual(checks.checks, [])
+  assert.equal(checks.satisfied, false)
+  // Readiness then reports an advisory checks-none blocker instead of checks-missing.
+  const readiness = await adapter.getPullReadiness(ref, 12)
+  assert.ok(readiness.blockers.includes('checks-none'))
+  assert.ok(!readiness.blockers.includes('checks-missing'))
+})

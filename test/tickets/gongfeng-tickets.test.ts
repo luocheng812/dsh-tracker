@@ -50,6 +50,18 @@ test('createTicket accepts gongfeng: project validation still applies and mentio
     })
     assert.equal(mention.ticket.requiresApproval, true)
     assert.equal(mention.ticket.approved, false)
+
+    // Nested Gongfeng groups are valid for tickets (GitHub stays owner/repo only).
+    const nested = 'gTenpayLctTeam/customer-service/fullm-biz/fullm-data-access'
+    const nestedTicket = await createTicket(ctx, config, {
+      platform: 'gongfeng',
+      project: nested,
+      title: 'Nested group ticket',
+      triggerKey: 'flow:gongfeng:' + nested + '#9'
+    })
+    assert.equal(nestedTicket.ticket.project, nested)
+    assert.equal(nestedTicket.ticket.state, 'queued')
+    await assert.rejects(() => createTicket(ctx, config, { platform: 'github', project: nested, title: 't' }), /owner\/repo/)
   } finally {
     fs.rmSync(state, { recursive: true, force: true })
   }

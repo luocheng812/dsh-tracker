@@ -81,7 +81,7 @@ export function registerTicketRoutes(r: RouteContext): void {
       assertTicketsEnabled()
       const body = await readJson(request)
       // Validate the target first so a malformed request is a 400, not a misleading 403.
-      if (!PLATFORM_IDS.includes(body.platform) || !validTicketProject(body.project)) {
+      if (!PLATFORM_IDS.includes(body.platform) || !validTicketProject(body.project, body.platform)) {
         throw new PlatformError('invalid', 'ticket needs platform (' + PLATFORM_IDS.join('|') + ') and project (owner/repo)')
       }
       gate(body.platform, body.project)

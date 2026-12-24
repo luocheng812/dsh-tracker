@@ -3,6 +3,7 @@ import path from 'node:path'
 import { ENV_NAMES, TOKEN_REFS, resolveToken } from './config.ts'
 import { PLATFORM_IDS, PLATFORM_META } from '../../shared/platforms-meta.ts'
 import { PlatformError } from '../platforms/errors.ts'
+import { isValidProjectEntry, isValidTicketRepoEntry } from '../../shared/project-path.ts'
 
 const { isAbsolute, resolve: resolvePath } = path
 
@@ -199,12 +200,12 @@ export function parseSettingsUpdate(body: any): { patch: Record<string, any>; to
       const item = String(raw ?? '').trim()
       if (!item) continue
       if (key === 'ticketRepos') {
-        const value = item.replace(new RegExp('^(' + PLATFORM_IDS.join('|') + '):'), '')
-        const segments = value.split('/')
-        if (segments.length !== 2 || !segments.every((seg) => /^[\p{L}\p{N}_.-]{1,100}$/u.test(seg) && seg !== '.' && seg !== '..'))
-          invalid('ticketRepos entry is not owner/repo: ' + item)
+        if (!isValidTicketRepoEntry(item, PLATFORM_IDS)) invalid('ticketRepos entry is not a valid project path: ' + item)
       }
-      if (!list.includes(item)) list.push(item.slice(0, 120))
+      // Project paths may legitimately exceed 120 chars for nested Gongfeng groups; keep the
+      // already-validated path intact (project-path.ts bounds it at 500). Labels/mentions stay short.
+      const stored = key === 'ticketRepos' ? item : item.slice(0, 120)
+      if (!list.includes(stored)) list.push(stored)
     }
     patch[key] = list
   }
@@ -214,9 +215,7 @@ export function parseSettingsUpdate(body: any): { patch: Record<string, any>; to
     for (const raw of body.allowRepos) {
       const repo = String(raw ?? '').trim()
       if (!repo) continue
-      const segments = repo.split('/')
-      if (segments.length !== 2 || !segments.every((s) => /^[\p{L}\p{N}_.-]{1,100}$/u.test(s) && s !== '.' && s !== '..'))
-        invalid(`allowRepos entry is not owner/repo: ${repo}`)
+      if (!isValidProjectEntry(repo)) invalid(`allowRepos entry is not a valid project path: ${repo}`)
       if (!repos.includes(repo)) repos.push(repo)
     }
     patch.allowRepos = repos
