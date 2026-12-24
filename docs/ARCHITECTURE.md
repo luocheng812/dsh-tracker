@@ -94,7 +94,7 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **重启恢复 + 排队泵**：`apply` 在 `ticketsEnabled` 时注册 15s `ctx.effect` ticker；启动即 `recoverTickets`（把不属于本进程 `activeWorkers` / `scheduledIds` 的 `running` 标 failed，`history` 记 `interrupted by DSH restart/reload`，可 `ticket_retry`）；`pumpTickets` 只在 `ticketAutoRun:true` 时把最老的 queued 交给 `queueTicketRun`（串行、`scheduledIds` 去重）；`seen` 用 `pruneSeen` 裁剪到 2000。
 - **UI**：`src/03b-tickets.js` 的 `TicketsView`（modebar「工单」），zh/en i18n（`tickets.*` / `mode.tickets` / `ticket.settings.*`）。
 - **测试**：`test/tickets.test.mjs`（13：策略默认关 / 创建校验去重列表 / 真 git worktree worker 成功链路含本地 bare remote push + draft PR + 评论 / 缺 checkout failed / cancel+retry / lastAssistantText / poll 标签+提及+seen+跳过自己 / 路由 + 禁用）、`tools.test.mjs`（+2）、`client.test.mjs`（+2）、`settings-ui.test.mjs` 及 route count 29→36 更新；全量 **168 tests pass**。
-- **已验证（2026-12-24）**：真实 `sessionController` worker 闭环跑通一张真机工单（`tkt-my0dda21-cc713521`：真实会话 → worktree 修改 → 引擎自动 commit `52f8b41` → 真实 issue #1 回帖，`queued→done` 约 103 秒）。**仍未实测**：真实草稿 PR/push（`ticketAutoPr` 真机）、真实 cancel/超时、Gitee 工单；单测仍用假 controller + 本地 bare remote 覆盖这些分支。
+- **已验证（2026-12-24 真机）**：① 真实 `sessionController` worker 闭环（`tkt-my0dda21-cc713521`：真实会话 → worktree 修改 → 引擎自动 commit `52f8b41` → 真实 issue #1 回帖，`queued→done` 约 103 秒）；② **`ticketAutoPr: true` 全链**（`tkt-my0uxlzv-c2771374` → commit `82af8c0` → push `ticket/tkt-my0uxlzv-c2771374` → 自动开 **draft PR #24**，正文 `Closes #23`，`isDraft: true`、未合并 → issue #23 回帖；验证后 PR 人工关闭未合并、远端分支已删）；③ **真实 cancel**（`tkt-my0uzmvi-99a52e62` running 时取消 → `cancelled`，无远端分支/PR/回帖/审计，worktree+本地分支已删）；④ **真实 timeout**（临时 `ticketTimeoutSec: 30` + worker 睡 180s → `tkt-my0v0l7t-05d281ed` 30s 后 `failed` `worker session timed out after 30s`，无 commit/远端分支/PR/回帖/审计；failed 按原样保留 worktree+本地分支供排查）。**仍未实测**：Gitee 工单；单测仍用假 controller + 本地 bare remote 覆盖这些分支。
 
 ## M2 工单引擎模块拆分（`lib/ticket-*.js`）
 
@@ -180,4 +180,4 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **调度返回值**：`queueTicketRun` 返回 `{ id, scheduled, alreadyScheduled }`；`POST /ticket/run` 返回 202 且 `scheduled` 表示“已接受后台执行”，worker 失败记录在工单上。`runTicket` 的早期抛错（配置关闭/工单丢失/竞态失败）会把仍为 queued 的工单标 failed，不会卡住队列。
 - **设置持久化**：`ticketAutoRun` 已进入 `EDITABLE_KEYS` 与 `saveSettings` 的保存白名单，设置页改动不会丢失。
 - **分页校验**：列表/评论/评审/行内评论路由的 `page`/`limit` 必须是整数（`page` ≥ 1、`limit` 1–100），非法值在调用上游前返回 400 `invalid`。
-- **文档口径**：真实 DSH worker + draft PR、Gitee 认证读/写、其余未在真实环境跑过的写操作，都统一标注为未验证；已真实验证过的只有 GitHub 只读冒烟与 `issue.create`（含幂等重放）。
+- **文档口径**：已验证的用具体票据/PR/commit 写清楚（GitHub 只读冒烟、`issue.create` 含幂等重放、真实 DSH worker 闭环、`ticketAutoPr` 的 push+draft PR、`ticket_cancel`、worker 超时）；未在真实环境跑过的（Gitee 认证读/写、Gitee 工单等）仍统一标注为未验证。

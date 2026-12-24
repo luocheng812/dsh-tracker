@@ -207,7 +207,7 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 - **界面**：顶部新增「工单」页签（队列 + 状态筛选、新建/创建并运行、详情：总结/历史/会话/分支/PR、运行/取消/重试/扫描触发）；设置页新增「工单引擎」分组。
 - **路由**：`GET /tickets`、`GET /ticket`、`POST /ticket/create`、`POST /ticket/run`、`POST /ticket/cancel`、`POST /ticket/retry`、`POST /ticket/poll`（全部要求 `ticketsEnabled`；`create`/`run`/`retry`/`poll` 还要 `writeEnabled` + `allowRepos`，`poll` 会逐个检查 `ticketRepos`；`cancel` 不需写门）。
 - **`dir` 限域**：`ticket_create` 的 `dir` 必须是 `localRoots`（`localRoots` 为空时取 DSH workspace 根及其父目录）内部的绝对路径，越界或相对路径直接 `forbidden`；`dryRun` 计划同样校验，历史工单在 `resolveTicketRepo` 还会再查一次。
-- **验证状态**：真实 DSH worker 闭环已真机跑通一张工单（2026-12-24，`tkt-my0dda21-cc713521`）：真实 `sessionController.create → resolveAgent → prompt → turn/end` 启动独立 worker 会话，在专属 git worktree 中修改 `docs/ARCHITECTURE.md`（+11 行），引擎自动 `git add -A && commit`（提交 `52f8b41`）并把结果回帖到真实 issue #1；工单从 `queued` 走到 `done`、耗时约 103 秒。**仍未验证**：`ticketAutoPr: true` 的真机 push/draft PR（本次该项关闭）、真实平台 `cancel`/超时路径、Gitee 工单。单测仍用假 controller + 本地 bare remote 覆盖这些分支。
+- **验证状态（2026-12-24 真机，`ticketAutoPr: true`）**：真实 DSH worker 闭环先跑通一张（`tkt-my0dda21-cc713521`，真实 `sessionController.create → resolveAgent → prompt → turn/end`，worktree 修改 `docs/ARCHITECTURE.md` +11 行，引擎自动 commit `52f8b41`，回帖 issue #1，`queued→done` 约 103 秒）。随后在真实 GitHub 远端（本仓库，一次性 issue #23，不改 main）跑通 **autoPr 全链**：`tkt-my0uxlzv-c2771374` → worker 在 worktree 改 `docs/ARCHITECTURE.md`（+4 行）→ 引擎 commit `82af8c0` → `git push -u origin ticket/tkt-my0uxlzv-c2771374` → 自动开 **draft PR #24**（`isDraft: true`、`state: OPEN`、`mergedAt: null`，正文末尾 `Closes #23`）→ issue #23 回帖 → 审计记 `ticket.push` / `pull.create` / `issue.comment`；验证后 PR 被人工**关闭未合并**、远端分支已删。**`ticket_cancel` 真机**：`tkt-my0uzmvi-99a52e62` 在 running 时取消 → `cancelled`，远端无分支、无 PR、无回帖、无审计记录、worktree/本地分支已删、无 commit。**超时真机**：临时 `ticketTimeoutSec: 30`，worker 睡 180 秒 → `tkt-my0v0l7t-05d281ed` 30 秒后 `failed`（`worker session timed out after 30s`），无 commit/远端分支/PR/回帖/审计；failed 工单按原样保留 worktree+本地 `ticket/<id>` 分支供排查（`ticket_retry` 会先清掉）。**仍未验证**：Gitee 工单。单测仍用假 controller + 本地 bare remote 覆盖这些分支。
 
 ## 配置怎么写、写在哪
 
@@ -342,7 +342,7 @@ DSH 的「插件 → 项目追踪」详情页由 DSH 官方规则约束：`docs/
 - **Gitee Milestone**：新建和编辑都要求截止日期（表单会做必填校验）。
 - **验证范围**：GitHub 只读路径做过真实环境冒烟（`scripts/smoke-github.mjs`、`scripts/smoke-routes.mjs`），覆盖仓库、Issue/Milestone/PR 列表、Issue 搜索、Issue/PR 评论列表、PR diff 与 `/status` 能力矩阵。写操作方面，`CHANGELOG.md`（0.2.2）记录过一次真实 GitHub 建单：对 `luocheng812/dsh-panorama` 建了 13 个 Issue，并用同一 idempotencyKey 重放验证不重复（开发机 `audit.jsonl` 里 `issue.create ok` 记录可佐证）。其余写操作（编辑、评论、评审、合并、关闭/重开、新建 PR、行内评论、Milestone 写操作）**未在真实环境验证**，只有 mock fetch 单测 + jsdom UI 测试。界面截图由 `scripts/preview-ui.mjs` 生成，未在重启后的真实 DSH 面板里逐步走查。
 - **Gitee 真实环境**：没有可用 Gitee 令牌，因此 Gitee 的认证读与全部写操作**未在真实环境验证**，只有 mock 单测；`scripts/smoke-gitee-public.mjs` 只是面向公共仓库的访客只读脚本。Gitee 令牌需用户自备。
-- **M2 自动化范围**：工单引擎已实现（`ticketsEnabled` 默认关闭）：可手动或按标签/@提及触发扫描入队、独立 worker 会话 + git worktree、结束后由引擎 commit 并可选开草稿 PR / 回帖。**不自动合并**，`ticketAutoPr` 只 push `ticket/<id>` 分支并开 draft PR。真实 DSH `sessionController` worker 闭环已真机验证一张（见「工单引擎」的验证状态）；真实 push/draft PR 仍未验证。
+- **M2 自动化范围**：工单引擎已实现（`ticketsEnabled` 默认关闭）：可手动或按标签/@提及触发扫描入队、独立 worker 会话 + git worktree、结束后由引擎 commit 并可选开草稿 PR / 回帖。**不自动合并**，`ticketAutoPr` 只 push `ticket/<id>` 分支并开 draft PR。真实 DSH `sessionController` worker 闭环、`ticketAutoPr` 的 push + draft PR、`ticket_cancel` 与超时路径均已在真机验证（见「工单引擎」的验证状态；Gitee 工单未验证）。
 - **配置生效**：改 Host 配置（profile 的 `cordis.patch.yml`）后需重启 DSH；live 进程不热更新。
 
 ## 安全边界

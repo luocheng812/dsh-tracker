@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Tested — #4 `ticketAutoPr` 真机闭环（push + draft PR）与真实 cancel/timeout
+
+- 在真实 GitHub 远端（`luocheng812/dsh-tracker`，临时 issue #23，不动 main）跑通 `ticketAutoPr: true`：真机工单 `tkt-my0uxlzv-c2771374`（真实 DSH worker 会话，worktree 改 `docs/ARCHITECTURE.md` +4 行）→ 引擎 commit `82af8c0` → `git push -u origin ticket/tkt-my0uxlzv-c2771374` → 自动创建 **draft PR #24**（`isDraft: true`、`mergedAt: null`、正文末尾 `Closes #23`）→ issue #23 回帖；审计记 `ticket.push` / `pull.create` / `issue.comment`。验证后 PR 人工关闭（未合并）、远端分支删除。
+- 真实 `ticket_cancel`：`tkt-my0uzmvi-99a52e62` running 中取消 → `cancelled`，无远端分支、无 PR、无回帖、无审计记录，worktree 与本地 `ticket/<id>` 分支已删。
+- 真实超时：临时 `ticketTimeoutSec: 30`，worker 睡 180s → `tkt-my0v0l7t-05d281ed` 30s 后 `failed`（`worker session timed out after 30s`），无 commit、远端分支、PR、回帖、审计；失败工单按设计保留 worktree+本地分支供排查（`ticket_retry` 会先清）。验证后已恢复 profile（`ticketAutoPr: false`、移除临时 `ticketTimeoutSec`），配置与备份逐字节一致。
+- 文档：README / README.en 的验证状态、`docs/ARCHITECTURE.md`、`docs/ITERATION.md` 更新为已验证。仍未验证：Gitee 工单。
+
 ### Added — #2 本地仓库快捷动作（复制路径 / 在文件管理器中打开）
 
 - 本地仓库详情头部新增 **复制路径**：优先 `navigator.clipboard.writeText`，失败时 textarea+`execCommand('copy')` 兜底，均失败给出「复制失败，请手动选择路径」；纯浏览器剪贴板，不发 Host 请求。
