@@ -258,6 +258,7 @@ export const ZH: Dict = {
     '按最后提交日期算整天数；0 = 关闭，例如填 30 表示 30 天及以上没提交就进入「需要注意」。上限 3650。',
   'settings.localRoots.example':
     '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
+  'nav.groups': '主导航：工作区 / 协作 / 洞察',
   'mode.tickets': '工单',
   'mode.inbox': '待我处理',
   'mode.review': '汇总 / 报表',
@@ -777,6 +778,7 @@ export const EN: Dict = {
   'settings.localAttentionStaleDays': 'Flag repos with no commit for N days (0 = off)',
   'settings.localAttentionStaleDays.hint':
     'Whole days since the last commit date; 0 disables it. Example: 30 means 30+ days without a commit needs attention. Max 3650.',
+  'nav.groups': 'Main navigation: workspace / collaboration / insights',
   'mode.tickets': 'Tickets',
   'mode.inbox': 'Waiting on me',
   'mode.review': 'Reports',
