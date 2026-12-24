@@ -12,6 +12,8 @@ import { createTrackerTool } from './tools/index.ts'
 import { registerTrackerSkill } from './services/skill.ts'
 import { ticketPolicy, pollTicketTriggers, queueTicketRun, recoverTickets, pumpTickets } from './services/tickets.ts'
 
+export { Config } from './config.ts'
+
 export const name = 'dsh-tracker'
 export const inject = ['connection']
 

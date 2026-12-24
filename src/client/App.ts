@@ -2,7 +2,7 @@ import { PLATFORM_IDS } from '../shared/platforms-meta.ts'
 /** Main hub page: local status + remote repository list + one detail column. */
 import { h, React } from './h.ts'
 import { api } from './api.ts'
-import { t } from './i18n.ts'
+import { t, NS, ZH, EN, setTranslate, locale } from './i18n.ts'
 import { CSS } from './styles.ts'
 import { LocalView, setLocalDesktopOpener } from './views/LocalView.ts'
 import { IssuesView } from './views/IssuesView.ts'
@@ -28,7 +28,7 @@ import {
 
 const PACKAGE = 'dsh-tracker'
 const PANEL_ID = 'dsh-tracker'
-const NS = 'dshTracker'
+const DICT_NS = NS
 
 /** The main page: account status + repository list + one detail column. */
 export function TrackerPage() {
@@ -466,9 +466,22 @@ export function TrackerPage() {
 export function factory(_require: any) {
   return {
     name: PACKAGE + '-client',
-    inject: ['slots', 'layout'],
+    inject: ['slots', 'layout', 'locale'],
     apply: function (ctx: any) {
       const disposers: any[] = []
+      // Official DSH locale service: own one namespace, baseline zh/en dictionaries required.
+      disposers.push(ctx.effect(() => ctx.locale.register(DICT_NS, { zh: ZH, en: EN }), 'dsh-tracker: dictionaries'))
+      setTranslate(ctx.locale.bind(DICT_NS))
+      locale.tag = ctx.locale.getLocale().active
+      disposers.push(
+        ctx.effect(
+          () =>
+            ctx.on('locale/change', (snap: any) => {
+              locale.tag = snap.active
+            }),
+          'dsh-tracker: locale listener'
+        )
+      )
       disposers.push(
         ctx.slots.inject('sidebar.panellist', function () {
           return ctx.slots.register(
@@ -479,7 +492,7 @@ export function factory(_require: any) {
               label: function () {
                 return t('entry.label')
               },
-              locale: NS
+              locale: DICT_NS
             },
             EntryIcon
           )
@@ -487,7 +500,7 @@ export function factory(_require: any) {
       )
       disposers.push(
         ctx.slots.inject('main', function () {
-          return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, TrackerPage)
+          return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: DICT_NS }, TrackerPage)
         })
       )
       // One page in the official DSH Settings shell: tokens and governance policy.
@@ -501,7 +514,7 @@ export function factory(_require: any) {
               label: function () {
                 return t('settings.nav')
               },
-              locale: NS,
+              locale: DICT_NS,
               module: PACKAGE
             },
             TrackerSettingsSection
@@ -518,7 +531,7 @@ export function factory(_require: any) {
               label: function () {
                 return t('settings.nav')
               },
-              locale: NS,
+              locale: DICT_NS,
               module: PACKAGE
             },
             EntryIcon

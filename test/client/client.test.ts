@@ -2105,3 +2105,17 @@ test('inline review comment locator follows capabilities: gitee sends position',
     await ui.unmount()
   }
 })
+
+test('official locale service owns the dictionaries, namespace and active locale', async () => {
+  const ui = await mountClient({ localeTag: 'en' })
+  try {
+    const main = ui.registrationOptions.main
+    assert.equal(main.locale, 'dshTracker', 'main page declares the official locale namespace')
+    assert.equal(ui.registrationOptions['sidebar.panellist'].locale, 'dshTracker')
+    assert.equal(ui.registrationOptions['settings.section'].locale, 'dshTracker')
+    assert.ok(ui.text().includes('Remote issues / PRs') || ui.text().includes('Refresh'), 'English dictionary resolves through locale.bind')
+    assert.ok(!ui.text().includes('远端 Issue / PR'), 'Chinese copy is absent while the DSH locale is English')
+  } finally {
+    await ui.unmount()
+  }
+})

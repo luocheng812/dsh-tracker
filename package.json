@@ -19,6 +19,7 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "README.zh.md",
     "README.en.md",
     "CHANGELOG.md",
     "LICENSE",
@@ -30,7 +31,14 @@
     },
     "client": {
       "platform": "web",
-      "immediately": true
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   },
   "engines": {
@@ -76,7 +84,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.6.3",
-    "typescript-eslint": "^8.77.0"
+    "typescript-eslint": "^8.77.0",
+    "@deepseek-ai/schemastery": "^3.20.1"
   },
   "packageManager": "pnpm@10.12.4",
   "repository": {
@@ -86,5 +95,8 @@
   "homepage": "https://github.com/luocheng812/dsh-tracker#readme",
   "bugs": {
     "url": "https://github.com/luocheng812/dsh-tracker/issues"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": ">=3.20.0 <4"
   }
 }

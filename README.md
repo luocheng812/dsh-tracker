@@ -210,7 +210,7 @@
 
 完整记录与证据见 [docs/VERIFICATION.md](./docs/VERIFICATION.md)。摘要：
 
-- 已验证（本地）：typecheck、构建、lint、格式、353 个测试（352 通过、1 跳过、0 失败）、包元数据检查。
+- 已验证（本地）：typecheck、构建、lint、格式、355 个测试（355 通过、0 失败）、包元数据检查。
 - 已验证（真实工蜂只读）：账号连接、项目列表 / 搜索、多级 group 的 Issue / MR 列表、Issue / MR 详情、MR diff、评论、评审列表、CI 状态、合并就绪度，以及 `unsupported` 返回路径。
 - 未验证：工蜂写操作与 GitHub / Gitee 当前版本的真实网络调用；TS 重写后的真实 DSH worker 工单闭环；设置页图形化走查。
 
