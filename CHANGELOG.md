@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added — #31 `lastSeen` 增量摘要（上次查看以来的变化）
+
+- 新 `lib/lastseen.js`：`normalizeLastSeen` / `advanceCursor`（只前进）/ `changedSince`（严格大于游标，最新在前）/ `digestCounts` / `buildChangesDigest`（无基线 → `firstRun:true` 空摘要）/ `collectChanges` / `renderChanges`；游标存 `stateDir/lastSeen.json`（temp+rename 原子写；缺失=空、损坏忽略不覆盖）。
+- 新路由 `GET /api/dsh-tracker/changes`（`limit` 1–100 默认 20，可选 `platform`）与 `POST /api/dsh-tracker/changes/mark`（路由总数 42 → 44）。无游标时不请求上游：`firstRun: true` 只建立基线；有游标后复用 GitHub 收件箱 `listInbox` 的三查询并按 `updatedAt > 游标` 过滤；某平台失败不推进游标并进 `errors[]`；Gitee → `unsupported`。`POST /changes/mark` 是**本地状态写**（stateDir JSON + 审计 `changes.mark`），不写远端、不受 `writeEnabled`/`agentWrites` 限制。
+- `tracker` 新读 action `changes`（Markdown 摘要）与 `changes_mark`（只写本地游标，不在 `WRITE_ACTIONS`）；`lib/skill.js` 同步。
+- UI：`src/03d-changes.js` 的 `ChangesStrip` 在「待我处理」页签顶部：首次提示、变化条目外链、「标记已查看」、只读说明；i18n 中英文。
+- 测试：`test/lastseen.test.mjs` 9 个；`tools.test.mjs` +2（changes/changes_mark 本地游标 + Gitee unsupported）；`client.test.mjs` +1（ChangesStrip 首次 / 标记 / 摘要）；路数断言 42 → 44；总 274 tests，`pnpm run check` 通过。
+- 真实 GitHub 冒烟（`scripts/smoke-changes.mjs`，2026-12-24）：`GET /changes` 200 → `firstRun=true, items=0, errors=[]`（无上游）；`POST /changes/mark` 200 → `lastSeenAt=2026-12-24T02:28:20.228Z`；再 `GET /changes` → `firstRun=false, since=…, items=0, errors=[]`，`lastSeen.json` 存在（用临时 stateDir，不碰真实 profile）。
+- 未验证：Gitee 真实环境（仅单测）；`changes` 的真实「有新增条目」路径只在 mock 单测覆盖（当前账号这三类 inbox 为 0 条）。
+
 ### Added — #29 本地 ↔ 远端分支互链（当前分支 → PR / issue）
 
 - 新 `lib/links.js` 纯函数：`issueNumbersFromBranch`、`closingIssueNumbers`、`matchPulls`、`linkCandidateIssueNumbers`、`linkPull`、`buildBranchLinks`。

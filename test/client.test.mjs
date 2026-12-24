@@ -1429,3 +1429,74 @@ test('local detail links: a missing remote or account shows the error hint witho
     await ui.unmount()
   }
 })
+
+test('changes strip: first-run hint, digest after baseline, and mark only posts a local cursor', async () => {
+  const ui = await mountClient()
+  const calls = []
+  let digest = {
+    firstRun: true,
+    since: null,
+    baselineAt: '2026-12-24T00:00:00Z',
+    items: [],
+    counts: { issue: 0, pr: 0, total: 0 },
+    errors: [],
+    platforms: [{ platform: 'github', since: null }]
+  }
+  ui.setHandler(async (url, init) => {
+    const u = new URL(url, 'http://localhost/')
+    const name = u.pathname.replace(/^.*\/api\/dsh-tracker\//, '')
+    calls.push({ name, method: init.method || 'GET', body: init.body })
+    if (name === 'changes/mark') {
+      digest = {
+        firstRun: false,
+        since: '2026-12-24T01:00:00Z',
+        items: [
+          {
+            platform: 'github',
+            kind: 'pr',
+            project: 'alice/demo',
+            number: 30,
+            title: 'fresh link PR',
+            state: 'open',
+            url: 'https://github.com/alice/demo/pull/30',
+            updatedAt: '2026-12-24T01:30:00Z'
+          }
+        ],
+        counts: { issue: 0, pr: 1, total: 1 },
+        errors: [],
+        platforms: [{ platform: 'github', since: '2026-12-24T01:00:00Z' }]
+      }
+      return jsonResponse({ ok: true, value: { platform: 'github', lastSeenAt: '2026-12-24T01:00:00Z' } })
+    }
+    if (name === 'changes') return jsonResponse({ ok: true, value: digest })
+    if (name === 'inbox')
+      return jsonResponse({
+        ok: true,
+        value: { counts: { assigned: 0, reviewRequested: 0, ciFailing: 0, total: 0 }, buckets: { assigned: [], reviewRequested: [], ciFailing: [] }, errors: [] }
+      })
+    return jsonResponse({ ok: true, value: {} })
+  })
+  try {
+    await ui.clickButton('待我处理')
+    await ui.flush()
+    assert.match(ui.text(), /上次查看以来的变化/)
+    assert.match(ui.text(), /还没有基线/)
+    await ui.clickButton('标记已查看')
+    await ui.flush()
+    const post = calls.find((c) => c.name === 'changes/mark')
+    assert.ok(post && post.method === 'POST')
+    assert.deepEqual(post.body, { platform: 'github' })
+    assert.match(ui.text(), /fresh link PR/)
+    assert.match(ui.text(), /自 2026-12-24 01:00 以来|自 2026-12-24 01:00/)
+    const anchors = [...ui.container.querySelectorAll('a.dtr-link-row')]
+    assert.equal(anchors.length, 1)
+    assert.equal(anchors[0].getAttribute('href'), 'https://github.com/alice/demo/pull/30')
+    assert.equal(anchors[0].getAttribute('target'), '_blank')
+    assert.ok(
+      calls.filter((c) => c.method === 'POST').every((c) => c.name === 'changes/mark'),
+      'only the local cursor may be written'
+    )
+  } finally {
+    await ui.unmount()
+  }
+})
