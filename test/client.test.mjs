@@ -1329,3 +1329,103 @@ test('inbox mode shows partial-platform errors and an empty state without invent
     await ui.unmount()
   }
 })
+
+test('local detail links: current branch → PRs and issues are fetched only on demand and rendered as external links', async () => {
+  const ui = await mountClient()
+  const calls = []
+  const links = {
+    dir: 'D:/Projects/dirty-one',
+    name: 'dirty-one',
+    platform: 'gitee',
+    slug: 'alice/dirty-one',
+    branch: 'main',
+    supported: true,
+    pulls: [
+      {
+        number: 28,
+        title: 'inbox PR',
+        state: 'merged',
+        isDraft: false,
+        url: 'https://gitee.com/alice/dirty-one/pulls/28',
+        head: 'feat/26-inbox',
+        base: 'main',
+        updatedAt: '2026-12-24T02:08:45Z'
+      }
+    ],
+    issues: [{ number: 26, title: 'inbox issue', state: 'closed', url: 'https://gitee.com/alice/dirty-one/issues/26', updatedAt: '2026-12-24T00:00:00Z' }],
+    candidateIssueNumbers: [26],
+    errors: []
+  }
+  const table = routeTable({
+    ...baseRoutes(false),
+    local: LOCAL_SNAP,
+    'local/repo': LOCAL_DETAIL,
+    'local/links': links
+  })
+  ui.setHandler(async (url, init = {}) => {
+    const u = new URL(url, 'http://localhost/')
+    calls.push({ name: u.pathname.replace(/^.*\/api\/dsh-tracker\//, ''), method: init.method ?? 'GET' })
+    return table(url, init)
+  })
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    // The detail is shown, the link section is collapsed, and no local/links request has been made.
+    assert.match(ui.text(), /当前分支关联/)
+    assert.equal(calls.filter((c) => c.name === 'local/links').length, 0)
+    await ui.clickButton('查找关联')
+    await ui.flush()
+    assert.equal(calls.filter((c) => c.name === 'local/links').length, 1)
+    const text = ui.text()
+    assert.match(text, /关联 PR/)
+    assert.match(text, /inbox PR/)
+    assert.match(text, /关联 Issue/)
+    assert.match(text, /关联 PR\s*1/)
+    assert.match(text, /inbox issue/)
+    assert.match(text, /feat\/26-inbox → main/)
+    const anchors = [...ui.container.querySelectorAll('a.dtr-link-row')]
+    assert.equal(anchors.length, 2)
+    assert.ok(anchors.every((a) => a.getAttribute('target') === '_blank'))
+    assert.ok(anchors.some((a) => a.getAttribute('href') === links.pulls[0].url))
+    assert.ok(anchors.some((a) => a.getAttribute('href') === links.issues[0].url))
+    assert.ok(
+      calls.every((c) => c.method === 'GET'),
+      'links must be read-only'
+    )
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('local detail links: a missing remote or account shows the error hint without fabricating rows', async () => {
+  const ui = await mountClient()
+  ui.setHandler(
+    routeTable({
+      ...baseRoutes(false),
+      local: LOCAL_SNAP,
+      'local/repo': LOCAL_DETAIL,
+      'local/links': {
+        dir: 'D:/Projects/dirty-one',
+        name: 'dirty-one',
+        platform: '',
+        slug: '',
+        branch: 'main',
+        supported: false,
+        pulls: [],
+        issues: [],
+        candidateIssueNumbers: [],
+        errors: [{ code: 'no-remote', message: 'this repository has no GitHub/Gitee origin remote' }]
+      }
+    })
+  )
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    await ui.clickButton('查找关联')
+    await ui.flush()
+    assert.match(ui.text(), /no-remote/)
+    assert.equal(ui.container.querySelectorAll('a.dtr-link-row').length, 0)
+  } finally {
+    await ui.unmount()
+  }
+})

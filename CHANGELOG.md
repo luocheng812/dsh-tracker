@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added — #29 本地 ↔ 远端分支互链（当前分支 → PR / issue）
+
+- 新 `lib/links.js` 纯函数：`issueNumbersFromBranch`、`closingIssueNumbers`、`matchPulls`、`linkCandidateIssueNumbers`、`linkPull`、`buildBranchLinks`。
+- 适配器 `listPulls` 新增可选 `head`：GitHub 用 REST `pulls?state=all&head=owner:branch` 精确过滤；Gitee 无该参数，取回后按 `head.ref` 本地过滤。
+- 新只读路由 `GET /api/dsh-tracker/local/links?dir=...`（路由总数 41 → 42）：`dir` 必须来自本地扫描（未知 404）；按本地当前分支匹配 PR，分支名里的 issue 号（`feat/26-inbox` → #26）与 PR 正文 closing 引用（`Closes` / `Fixes` / `Resolves #N`）作候选，逐个 `getIssue` 只读回填；返回 `pulls` / `issues` / `candidateIssueNumbers` / `errors[]` / `supported`。无 remote、未连接平台或 detached HEAD 给出明确错误码而非捏造条目。
+- UI：`src/03a-local.js` 新增 `LocalLinks`（在 `LocalDetail` 底部），点「查找关联」才请求 —— 保持「默认不触网」；结果显示为 PR / issue 外链、空态与错误提示；i18n 中英文齐备；无写按钮。
+- 测试：`test/links.test.mjs` 7 个；`github.test.mjs` / `gitee.test.mjs` 各 +1（head 过滤）；`client.test.mjs` +2；路由数断言 41 → 42；总 262 tests，`pnpm run check` 通过。
+- 真实 GitHub 冒烟（`scripts/smoke-links.mjs`，2026-12-24，当前分支 `feat/29-branch-links`）：`GET /local/links` 200，`pulls: []`（该分支尚无 PR），`issues: #29 open …`，`candidates: [29]`，`errors: []`。
+- 未验证：Gitee 真实环境（head 过滤与 `getIssue` 仅 mock 单测）；另有待办 `lastSeen` 增量摘要未做（在 ITERATION 标出）。
+
 ### Added — #26 跨仓库只读「待我处理」收件箱（inbox）
 
 - 新增只读 `tracker` action `inbox`：返回三类跨仓库待办——指给我的 open issue（`is:issue is:open assignee:@me`）、请我评审的 open PR（`is:pr is:open review-requested:@me`）、我的 CI 失败的 open PR（`is:pr is:open author:@me status:failure`），以及 `buckets` / `counts`。可带 `limit`（1–100，默认 20），不需要 `platform`/`project`，在写门控之前处理，永远只读。
