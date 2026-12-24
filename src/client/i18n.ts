@@ -263,6 +263,7 @@ export const ZH: Dict = {
   'mode.milestones': '里程碑',
   'report.intro':
     '本页只有只读统计报表：周报 / 站会摘要与跨仓库里程碑进度汇总，不会修改任何远端数据，也不记录回顾结论。里程碑的新建 / 编辑 / 删除在「里程碑」页签里。',
+  'remote.milestone.hint': 'Milestone 的查看 / 新建 / 编辑 / 删除请到一级页签「里程碑」；本页签只看 Issue 与 Pull Request。',
   'milestone.entry.hint': ' Milestone 的管理（新建 / 编辑 / 删除）在此页签；跨仓库进度汇总在「汇总 / 报表」页签。',
   'review.title': '里程碑进度汇总',
   'review.loading': '正在汇总里程碑…',
@@ -780,6 +781,8 @@ export const EN: Dict = {
   'mode.milestones': 'Milestones',
   'report.intro':
     'Read-only statistics only: weekly/standup digest and cross-repo milestone progress. Nothing here writes to upstream or records retrospective decisions. Create/edit/delete milestones in the Milestones tab.',
+  'remote.milestone.hint':
+    'Use the Milestones tab for viewing, creating, editing and deleting milestones; this tab shows issues and pull requests.',
   'milestone.entry.hint': ' Milestone management (create/edit/delete) lives here; cross-repo progress summaries are in the Reports tab.',
   'review.title': 'Milestone progress',
   'review.loading': 'Collecting milestones…',
