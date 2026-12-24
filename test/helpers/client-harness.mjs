@@ -12,7 +12,7 @@ export function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
-export async function mountClient({ lang = 'zh' } = {}) {
+export async function mountClient({ lang = 'zh', remoteDesktop = null } = {}) {
   const dom = new JSDOM('<!doctype html><html lang="' + lang + '"><body><div id="root"></div></body></html>', {
     url: 'http://localhost/',
     pretendToBeVisual: true,
@@ -63,6 +63,11 @@ export async function mountClient({ lang = 'zh' } = {}) {
     },
     effect(fn) {
       return fn()
+    },
+    // Optional: stand-in for DSH's client ctx.inject(['remote.desktopFiles']).
+    inject(deps, fn) {
+      if (!remoteDesktop) return
+      fn({ ...this, effect: this.effect, remote: { desktopFiles: remoteDesktop } })
     }
   }
   const plugin = definition.factory((id) => {

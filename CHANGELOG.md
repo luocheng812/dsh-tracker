@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added — #2 本地仓库快捷动作（复制路径 / 在文件管理器中打开）
+
+- 本地仓库详情头部新增 **复制路径**：优先 `navigator.clipboard.writeText`，失败时 textarea+`execCommand('copy')` 兜底，均失败给出「复制失败，请手动选择路径」；纯浏览器剪贴板，不发 Host 请求。
+- 新增 **在文件管理器中打开**：只走 DSH 官方客户端服务 `ctx.remote.desktopFiles.open({ path: repo.dir })`（`apply` 里可选 `ctx.inject(['remote.desktopFiles'])` 取得）。无此服务时按钮显示「当前环境没有提供…」，复制仍可用；未提供「打开终端」按钮（无可靠的跨平台宿主能力）。
+- 两者都是视图动作：不写文件、不触网、不改扫描/只读语义。测试 harness 增加 `remoteDesktop` 注入与 `ctx.inject` 模拟。
+- 测试：`test/client.test.mjs` +2（复制路径 fallback + desktopFiles 打开 + 无 Host 写；无 opener 降级），总 239 tests。文档：README/README.en。
+
 ### Added — #3 本地仓库 attention 规则（可配置）
 
 - 新 `lib/attention.js` 纯函数：`attentionPolicy`、`attentionReasons`、`daysSinceCommit`、`withAttention`、`applyAttention`。**默认只保留原来的 dirty + ahead**，不打扰；三条可选规则：`localAttentionBehind`（behind>0）、`localAttentionNoUpstream`（无 upstream）、`localAttentionStaleDays`（>0 时按最后提交日期算整天数 ≥ N 天，0 关，上限 3650）。

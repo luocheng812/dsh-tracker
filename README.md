@@ -52,6 +52,7 @@
 规则由 Host 在 `GET /local` 里计算并返回 `repos[].attention = { needs, reasons[], staleDays }`、`counts.attention` 与 `attentionPolicy`；`tracker` 的 `local` / `local_repo` 输出同样带规则、原因与计数。UI 只按 `attention.needs` 过滤「需要注意」并显示原因徽章（`落后上游` / `未设上游` / `久未提交 N 天`）；旧 Host 无 `attention` 字段时回退到原来的 dirty||ahead。阈值与开关全部在设置页可调、在 `describeSettings`/`parseSettingsUpdate` 中校验并持久化到 profile 配置。
 
 - 右列详情：**未提交改动**（逐文件 `M/A/D/R/NEW` 标记 + 增删行数）、**未推送提交**、**最近提交**、**分支列表**、**远端地址**。
+- **快捷动作（#2）**：详情头部有「复制路径」（浏览器剪贴板，失败时提示手动选择）与「在文件管理器中打开」。后者只调用 DSH 官方客户端能力 `ctx.remote.desktopFiles.open({ path: repo.dir })`（需要 `remote.desktopFiles`；没有该服务时显示不可用，复制仍可用）。均为纯视图动作：**不发 Host 写请求、不触网、不改变只读扫描**；没有「打开终端」按钮（没有可靠的跨平台宿主能力）。
 - `查看远端 Issue / PR` 会切到「远端 Issue / PR」页签并定位到同名 owner/repo（如已连接）。
 - **只读**：只用 `git status` / `git log` / `git for-each-ref` / `git diff --numstat` / `git stash list`；不会 commit、push、切换分支或改文件。
 - **默认不触网**：只有切到「远端 Issue / PR」页签后才会调用 GitHub / Gitee API（`/status`、`/projects`）；「我的项目」页只读本机 git。因此网络慢或令牌失效不会拖住本地视图。

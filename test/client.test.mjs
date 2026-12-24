@@ -1158,3 +1158,56 @@ test('a repo flagged only by a Host attention rule (not dirty/ahead) is listed u
     await ui.unmount()
   }
 })
+
+test('local repo quick actions: copy path (clipboard, no Host write) and open folder via remote.desktopFiles', async () => {
+  const opened = []
+  const desktop = {
+    async open(request) {
+      opened.push(request)
+      return { ok: true, value: { opened: true } }
+    }
+  }
+  const ui = await mountClient({ remoteDesktop: desktop })
+  const writes = () => ui.fetchCalls.filter((c) => c.method !== 'GET' || !/api\/dsh-tracker\/local/.test(c.url))
+  ui.setHandler(routeTable({ ...baseRoutes(false), local: LOCAL_SNAP, 'local/repo': (q) => ({ ...LOCAL_DETAIL, dir: q.dir }) }))
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    await ui.flush()
+    const writesBefore = writes().length
+    // jsdom has no navigator.clipboard: the fallback puts the path in a textarea and execCommands copy
+    const copied = []
+    ui.window.document.execCommand = (cmd) => {
+      copied.push(cmd)
+      return true
+    }
+    await ui.clickButton('复制路径')
+    await ui.flush()
+    assert.equal(copied.length, 1)
+    assert.ok(ui.container.textContent.includes('路径已复制到剪贴板'))
+    await ui.clickButton('在文件管理器中打开')
+    await ui.flush()
+    assert.equal(opened.length, 1)
+    assert.equal(opened[0].path, LOCAL_SNAP.repos[0].dir)
+    assert.ok(ui.container.textContent.includes('已在文件管理器中打开'))
+    assert.equal(writes().length, writesBefore, 'quick actions make no Host writes')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('open folder reports unsupported when the composition has no desktop opener; page still works', async () => {
+  const ui = await mountClient()
+  ui.setHandler(routeTable({ ...baseRoutes(false), local: LOCAL_SNAP, 'local/repo': (q) => ({ ...LOCAL_DETAIL, dir: q.dir }) }))
+  try {
+    await ui.clickButton('刷新')
+    await ui.flush()
+    await ui.flush()
+    await ui.clickButton('在文件管理器中打开')
+    await ui.flush()
+    assert.match(ui.text(), /desktopFiles|没有提供/)
+    assert.ok(ui.button('复制路径'), 'copy path remains available without a desktop opener')
+  } finally {
+    await ui.unmount()
+  }
+})
