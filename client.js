@@ -344,6 +344,13 @@
     'settings.localRoots.example': '每行一个绝对目录，例如 D:\\Projects 或 D:\\Projects\\work。只读扫描：只会读取仓库的 git 状态，不会执行提交、推送或切分支。',
     'mode.tickets': '工单',
     'mode.inbox': '待我处理',
+    'mode.review': '复盘',
+    'review.title': '里程碑进度汇总',
+    'review.loading': '正在汇总里程碑…',
+    'review.counts': '里程碑',
+    'review.overdue': '逾期',
+    'review.empty': '没有匹配的里程碑',
+    'review.readonly': '只读：跨仓库汇总当前账号可见仓库的里程碑进度；不改里程碑、不写远端。',
     'inbox.loading': '正在汇总待我处理的条目…',
     'inbox.readonly': '只读汇总：指给我的 issue、请我评审的 PR、我的 PR CI 失败。不会指派、评审或合并任何东西。',
     'inbox.bucket.assigned': '指给我',
@@ -806,6 +813,13 @@
     'settings.localAttentionStaleDays.hint': 'Whole days since the last commit date; 0 disables it. Example: 30 means 30+ days without a commit needs attention. Max 3650.',
     'mode.tickets': 'Tickets',
     'mode.inbox': 'Waiting on me',
+    'mode.review': 'Review',
+    'review.title': 'Milestone progress',
+    'review.loading': 'Collecting milestones…',
+    'review.counts': 'Milestones',
+    'review.overdue': 'Overdue',
+    'review.empty': 'No matching milestones',
+    'review.readonly': 'Read-only: cross-repo milestone progress across the repositories this account can see. It never edits milestones or writes remotely.',
     'inbox.loading': 'Collecting what is waiting on you…',
     'inbox.readonly': 'Read-only summary: issues assigned to me, PRs awaiting my review, and my PRs with failing CI. Nothing is assigned, reviewed or merged.',
     'inbox.bucket.assigned': 'Assigned to me',
@@ -1471,6 +1485,10 @@
 .dtr-link-title { flex: 1; min-width: 140px; font-weight: 550; }
 .dtr-link-branch { color: var(--dtr-text-3); font-size: 11px; }
 .dtr-local-links .dtr-lsec-head { justify-content: space-between; }
+.dtr-ms-row { border: 1px solid var(--dtr-line-soft); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.dtr-ms-row-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dtr-ms-row-title { font-weight: 600; color: var(--dtr-text); text-decoration: none; }
+.dtr-ms-row-meta { color: var(--dtr-text-3); font-size: 11px; }
 `
 
   function EntryIcon(props) {
@@ -2408,13 +2426,14 @@
               h('h2', { className: 'dtr-title' }, t('page.title')),
               h('div', { className: 'dtr-subtitle' }, t('page.subtitle')))),
           h('div', { className: 'dtr-header-actions' },
-            h('button', { type: 'button', className: 'dtr-btn', onClick: function () { if (mode === 'local' || mode === 'tickets' || mode === 'inbox') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
+            h('button', { type: 'button', className: 'dtr-btn', onClick: function () { if (mode === 'local' || mode === 'tickets' || mode === 'inbox' || mode === 'review') setTick(function (t) { return t + 1 }); else load() }, disabled: mode === 'remote' && busy }, h(Glyph, { name: 'refresh' }), t('refresh')))),
         h('div', { className: 'dtr-modebar', role: 'tablist' },
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'local', className: 'dtr-modebtn' + (mode === 'local' ? ' active' : ''), onClick: function () { setMode('local') } }, t('mode.local')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'remote', className: 'dtr-modebtn' + (mode === 'remote' ? ' active' : ''), onClick: function () { setMode('remote') } }, t('mode.remote')),
           h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'tickets', className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''), onClick: function () { setMode('tickets') } }, t('mode.tickets')),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'inbox', className: 'dtr-modebtn' + (mode === 'inbox' ? ' active' : ''), onClick: function () { setMode('inbox') } }, t('mode.inbox'))),
-        mode === 'inbox' ? h(InboxView, { tick: tick }) : mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'inbox', className: 'dtr-modebtn' + (mode === 'inbox' ? ' active' : ''), onClick: function () { setMode('inbox') } }, t('mode.inbox')),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'review', className: 'dtr-modebtn' + (mode === 'review' ? ' active' : ''), onClick: function () { setMode('review') } }, t('mode.review'))),
+        mode === 'review' ? h(MilestoneProgressView, { tick: tick }) : mode === 'inbox' ? h(InboxView, { tick: tick }) : mode === 'tickets' ? h(TicketsView, { tick: tick, onChanged: function () {} }) : mode === 'local' ? h(LocalView, { tick: tick, onOpenRemote: openRemoteForLocal }) : h(React.Fragment, null,
         h('div', { className: 'dtr-status' },
           status ? status.accounts.map(function (a) {
             return h('span', { key: a.platform, className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad') },
@@ -3185,6 +3204,71 @@
       error ? h(ErrorBanner, { error: error }) : null,
       notice ? h('p', { className: 'dtr-lzero', role: 'status' }, notice) : null,
       h('p', { className: 'dtr-lzero' }, t('changes.readonly')))
+  }
+
+  /* ---- Review tab: read-only cross-repo milestone progress (#33) ---- */
+
+  function MilestoneProgressView(props) {
+    var tick = props.tick
+    var stateHook = React.useState('all')
+    var state = stateHook[0]
+    var setState = stateHook[1]
+    var dataHook = React.useState(null)
+    var data = dataHook[0]
+    var setData = dataHook[1]
+    var loadingHook = React.useState(true)
+    var loading = loadingHook[0]
+    var setLoading = loadingHook[1]
+    var errorHook = React.useState(null)
+    var error = errorHook[0]
+    var setError = errorHook[1]
+    var seqRef = React.useRef(0)
+
+    var load = React.useCallback(function () {
+      var seq = ++seqRef.current
+      setLoading(true)
+      setError(null)
+      api('milestones/summary?state=' + state)
+        .then(function (value) { if (seq !== seqRef.current) return; setData(value); setLoading(false) })
+        .catch(function (err) { if (seq !== seqRef.current) return; setError(err); setLoading(false) })
+    }, [state])
+
+    React.useEffect(function () { load() }, [tick, load])
+
+    if (loading && !data) return h('div', { className: 'dtr-card dtr-main' }, h(Empty, { loading: true }, t('review.loading')))
+    if (error && !data) {
+      return h('div', { className: 'dtr-card dtr-main' }, h(ErrorBanner, { error: error }),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: load }, t('refresh')))
+    }
+    if (!data) return null
+    var counts = data.counts || { open: 0, closed: 0, overdue: 0, total: 0 }
+    var items = data.items || []
+    var errors = data.errors || []
+    return h('div', { className: 'dtr-review' },
+      h('div', { className: 'dtr-card dtr-main', style: { marginBottom: '12px' } },
+        h('div', { className: 'dtr-lsec-head' },
+          h('h3', null, t('review.title')),
+          h('span', { className: 'dtr-lcount' }, t('review.counts') + ' ' + counts.total + ' · ' + t('milestones.open') + ' ' + counts.open + ' · ' + t('issues.closed') + ' ' + counts.closed + ' · ' + t('review.overdue') + ' ' + counts.overdue)),
+        h('div', { className: 'dtr-toolbar' },
+          h(Segmented, { options: [{ value: 'all', label: t('milestones.all'), active: state === 'all' }, { value: 'open', label: t('milestones.open'), active: state === 'open' }, { value: 'closed', label: t('issues.closed'), active: state === 'closed' }], onChange: setState }),
+          h('span', { className: 'grow' }),
+          h('button', { type: 'button', className: 'dtr-btn', onClick: load, disabled: loading }, h(Glyph, { name: 'refresh' }), t('refresh'))),
+        errors.length ? h('div', { className: 'dtr-note', role: 'status' }, errors.map(function (e) { return (e.platform || '') + (e.project ? ' ' + e.project : '') + ': ' + (e.code || 'error') + ' — ' + (e.message || '') }).join('; ')) : null,
+        h('p', { className: 'dtr-lzero' }, t('review.readonly')),
+        items.length === 0 ? h(Empty, { icon: 'milestone' }, t('review.empty')) :
+          h('div', { className: 'dtr-links' }, items.map(function (ms) {
+            var pct = ms.percent === null ? 0 : ms.percent
+            return h('div', { key: ms.platform + '|' + ms.project + '|' + ms.number, className: 'dtr-ms-row' },
+              h('div', { className: 'dtr-ms-row-head' },
+                h('a', { className: 'dtr-ms-row-title', href: ms.webUrl || '#', target: '_blank', rel: 'noreferrer' }, ms.project + ' #' + ms.number + ' ' + ms.title),
+                h(PlatformBadge, { platform: ms.platform }),
+                h('span', { className: 'dtr-lbadge muted' }, ms.state === 'open' ? t('milestones.open') : t('issues.closed')),
+                ms.overdue ? h('span', { className: 'dtr-lbadge dirty' }, t('review.overdue')) : null,
+                ms.dueOn ? h('span', { className: 'dtr-link-branch' }, t('milestones.due.short') + ' ' + String(ms.dueOn).slice(0, 10)) : null),
+              h('div', { className: 'dtr-bar', role: 'progressbar', 'aria-valuenow': pct }, h('span', { style: { width: pct + '%' } })),
+              h('div', { className: 'dtr-ms-row-meta' }, (ms.closedIssues === null ? '?' : ms.closedIssues) + '/' + (ms.total === null ? '?' : ms.total) + ' · ' + (ms.percent === null ? '?' : ms.percent + '%')))
+          })))
+    )
   }
 
   /* ---- DSH Settings page: tokens (via credentials service) + governance policy (via configEditor) ---- */

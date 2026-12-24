@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added — #33 跨仓库只读里程碑进度汇总（复盘页签）
+
+- 新 `lib/milestone-summary.js`：`milestonePercent`（total=0 → 0，不伪造 100%）、`isOverdue`（open 且 dueOn 已过）、`summaryRow`、`sortSummary`（逾期 → open → dueOn 升序）、`buildMilestoneSummary`、`collectMilestoneSummary`（遍历可见仓库逐个 `listMilestones({state:'all'})`，单仓库失败进 `errors[]`）、`renderMilestoneSummary`。
+- 新只读路由 `GET /api/dsh-tracker/milestones/summary`（`state=open|closed|all` 默认 all，非法 400；路由总数 44 → 45）；返回 `{ generatedAt, state, items:[{platform, project, number, title, state, dueOn, openIssues, closedIssues, total, percent, overdue, webUrl}], counts:{open,closed,overdue,total}, errors[] }`。
+- `tracker` 新读 action `milestone_progress`（可选 `state`），输出 Markdown 摘要；`lib/skill.js` 同步。
+- UI：新增「复盘」页签（`src/03e-review.js` 的 `MilestoneProgressView` + `src/03-page.js`）：state 筛选、进度条、逾期标记、外链、刷新、错误提示、只读说明；`review.*` 中英文 i18n。
+- 测试：`test/milestone-summary.test.mjs` 7 个；`tools.test.mjs` +2；`client.test.mjs` +1；`api.test.mjs`/`tools.test.mjs` 路数断言 44 → 45；总 284 tests。
+- **真实 GitHub 冒烟（`scripts/smoke-milestone-summary.mjs`，2026-12-24）**：`GET /milestones/summary?state=all` 200 → 6 个里程碑（5 open / 1 closed / 3 overdue，`errors: []`），含 `quantra` #1 22/27 81% overdue、`dsh-tracker` #1 11/11 100% closed；`state=open` → 5 个；`state=bogus` → 400。未验证：Gitee 真实环境（仅 mock 单测）。
+
 ### Added — #31 `lastSeen` 增量摘要（上次查看以来的变化）
 
 - 新 `lib/lastseen.js`：`normalizeLastSeen` / `advanceCursor`（只前进）/ `changedSince`（严格大于游标，最新在前）/ `digestCounts` / `buildChangesDigest`（无基线 → `firstRun:true` 空摘要）/ `collectChanges` / `renderChanges`；游标存 `stateDir/lastSeen.json`（temp+rename 原子写；缺失=空、损坏忽略不覆盖）。

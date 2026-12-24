@@ -542,4 +542,8 @@
 .dtr-link-title { flex: 1; min-width: 140px; font-weight: 550; }
 .dtr-link-branch { color: var(--dtr-text-3); font-size: 11px; }
 .dtr-local-links .dtr-lsec-head { justify-content: space-between; }
+.dtr-ms-row { border: 1px solid var(--dtr-line-soft); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.dtr-ms-row-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dtr-ms-row-title { font-weight: 600; color: var(--dtr-text); text-decoration: none; }
+.dtr-ms-row-meta { color: var(--dtr-text-3); font-size: 11px; }
 `
