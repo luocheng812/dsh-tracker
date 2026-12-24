@@ -27,4 +27,5 @@ jobs:
       # dist/ is git-ignored, so build it before the drift check in `pnpm run check`.
       - run: pnpm run build
       - run: pnpm run check
-      - run: pnpm pack --dry-run
+      # pnpm 10 (the repo's packageManager) has no `pack --dry-run`; npm's dry-run lists the tarball.
+      - run: npm pack --dry-run

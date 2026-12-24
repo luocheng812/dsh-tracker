@@ -7,6 +7,7 @@ All notable changes to dsh-tracker, following [Semantic Versioning](https://semv
 ### Fixed
 
 - **CI 的 `build:check` 在干净 checkout 上必然失败**：`dist/` 被 `.gitignore` 忽略，CI 里 `pnpm run check` 第一步 `build:check` 找不到 bundle。CI 现在先跑 `pnpm run build` 再跑 `check`（4 个矩阵 job 同样修复）。
+- **CI 的 `pnpm pack --dry-run` 在 pnpm 10 上不存在**：仓库的 `packageManager` 是 pnpm@10.12.4（`pack` 不接受 `--dry-run`），改成 `npm pack --dry-run`。
 - **工蜂自动 PR 测试假设初始分支为 `main`**：`git init` 受本机 `init.defaultBranch` 影响（本机是 `master`），测试现固定 `git init -q -b main`。
 
 ## 0.1.1 (2026-12-24) — Gongfeng nested groups and live-read fixes
