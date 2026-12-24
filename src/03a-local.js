@@ -46,6 +46,9 @@
     var setDetailError = detailErrorHook[1]
     var reqRef = React.useRef(0)
     var loadRef = React.useRef(0)
+    var noticeHook = React.useState(null)
+    var notice = noticeHook[0]
+    var setNotice = noticeHook[1]
 
     var load = React.useCallback(function (force) {
       var seq = ++loadRef.current
@@ -163,7 +166,7 @@
         h('div', { className: 'dtr-card dtr-main dtr-ldetail' },
           !selected ? h(Empty, { icon: 'inbox' }, t('local.detail.none')) : detailLoading && (!detail || detail.dir !== selected) ? h(Empty, { loading: true }, t('local.loading')) :
           detailError ? h('div', null, h(ErrorBanner, { error: detailError })) :
-          detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote }) : null)),
+          detail ? h(LocalDetail, { repo: detail, onOpenRemote: onOpenRemote, notice: notice, setNotice: setNotice }) : null)),
       h('p', { className: 'dtr-lnote' }, t('local.readonly')))
   }
 
@@ -171,8 +174,49 @@
     return !snap || !snap.repos || snap.repos.length === 0
   }
 
+  // Optional DSH desktop opener (ctx.remote.desktopFiles), injected by apply() when present.
+  // Everything else (copy path) is pure browser clipboard — no Host write, no network.
+  var localDesktopOpener = null
+
+  function copyLocalPath(dir) {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(dir).then(function () { return true }, function () { return false })
+      }
+    } catch (err) {}
+    try {
+      var ta = document.createElement('textarea')
+      ta.value = dir
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      var ok = document.execCommand('copy')
+      document.body.removeChild(ta)
+      return Promise.resolve(!!ok)
+    } catch (err) { return Promise.resolve(false) }
+  }
+
   function LocalDetail(props) {
     var repo = props.repo
+    var notice = props.notice
+    var setNotice = props.setNotice
+    function notify(kind, text) { if (setNotice) setNotice({ kind: kind, text: text }) }
+    function copyPath() {
+      copyLocalPath(repo.dir).then(function (ok) {
+        notify(ok ? 'ok' : 'err', ok ? t('local.action.copied') : t('local.action.copyFailed') + repo.dir)
+      })
+    }
+    function openFolder() {
+      if (!localDesktopOpener) { notify('err', t('local.action.unsupported')); return }
+      try {
+        localDesktopOpener.open({ path: repo.dir }).then(function (res) {
+          if (res && res.ok === true) notify('ok', t('local.action.opened'))
+          else notify('err', t('local.action.openFailed'))
+        }, function () { notify('err', t('local.action.openFailed')) })
+      } catch (err) { notify('err', t('local.action.openFailed')) }
+    }
     var totalAdd = 0
     var totalDel = 0
     var stats = {}
@@ -191,9 +235,12 @@
         repo.ahead ? h('span', { className: 'dtr-lbadge ahead' }, '↑ ' + repo.ahead + ' ' + t('local.ahead')) : null,
         repo.behind ? h('span', { className: 'dtr-lbadge dirty' }, '↓ ' + repo.behind + ' ' + t('local.behind')) : null,
         repo.slug ? h('span', { className: 'dtr-ldetail-slug' }, repo.slug) : null),
-      repo.slug && props.onOpenRemote ? h('div', { className: 'dtr-ldetail-actions' },
-        h('button', { type: 'button', className: 'dtr-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')),
-        h('span', { className: 'dtr-ldetail-remote-hint' }, t('local.remote.hint'))) : null,
+      h('div', { className: 'dtr-ldetail-actions' },
+        h('button', { type: 'button', className: 'dtr-btn', onClick: copyPath }, t('local.action.copy')),
+        h('button', { type: 'button', className: 'dtr-btn', onClick: openFolder }, t('local.action.openFolder')),
+        repo.slug && props.onOpenRemote ? h('button', { type: 'button', className: 'dtr-btn', onClick: function () { props.onOpenRemote(repo) } }, h(Glyph, { name: 'external', size: 14 }), t('local.remote.open')) : null,
+        notice ? h('span', { className: 'dtr-ldetail-remote-hint', role: notice.kind === 'err' ? 'alert' : 'status' }, notice.text) : null,
+        repo.slug && props.onOpenRemote ? h('span', { className: 'dtr-ldetail-remote-hint' }, t('local.remote.hint')) : null),
       h('div', { className: 'dtr-lsec' },
         h('div', { className: 'dtr-lsec-head' },
           h('h4', null, t('local.changed')),

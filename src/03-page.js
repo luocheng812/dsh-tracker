@@ -999,6 +999,22 @@
         disposers.push(ctx.slots.inject('settings.section.icon', function () {
           return ctx.slots.register({ name: 'settings.section.icon', id: PANEL_ID, order: 60, label: function () { return t('settings.nav') }, locale: NS, module: PACKAGE }, EntryIcon)
         }))
+        // Optional: DSH's official desktop opener for "open in file manager". When the
+        // composition has no desktopFiles service, the button reports unsupported — the
+        // page still works (copy path is pure browser clipboard).
+        try {
+          if (typeof ctx.inject === 'function') {
+            ctx.inject(['remote.desktopFiles'], function (child) {
+              try {
+                var svc = child && child.remote && child.remote.desktopFiles
+                if (svc && typeof svc.open === 'function') {
+                  localDesktopOpener = svc
+                  if (typeof child.effect === 'function') child.effect(function () { return function () { if (localDesktopOpener === svc) localDesktopOpener = null } }, 'dsh-tracker: desktop opener')
+                }
+              } catch (err) {}
+            })
+          }
+        } catch (err) {}
         ctx.effect(function () {
           return function () {
             for (var i = 0; i < disposers.length; i++) { try { disposers[i]() } catch (err) {} }

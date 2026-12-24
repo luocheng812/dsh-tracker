@@ -115,6 +115,13 @@ client.js (React) --fetch /api/dsh-tracker/...--> lib/routes.js
 - **`dir` 限域**：`lib/localgit.js` 新增 `dirWithinScanRoots(ctx, config, dir)`（`path.relative` 判断，必须是 `localRoots` 或 DSH workspace 根内的绝对路径）。`createTicket`、`createTicketPlan` 与 `resolveTicketRepo` 三处都校验，越界/相对路径 `forbidden`；历史工单在解析时还会再拒绝一次。
 - **测试**：`test/tickets.test.mjs` +4（路由写门与 dryRun 计划、dryRun+autoPr 不 push、`ticket.push` 审计、dir 限域含历史工单），`test/tools.test.mjs` +2（agentWrites 工单写门 + cancel 可用 + dryRun 预览、tool dir 越界）并更新既有测试配置以开启 `writeEnabled`/`agentWrites`。
 
+## #2：本地仓库快捷动作（复制路径 / 文件管理器打开）
+
+- `src/03a-local.js`：模块级 `localDesktopOpener`（apply 时由 `ctx.inject(['remote.desktopFiles'])` 注入的 `child.remote.desktopFiles`，提供 `open({path})`）；`copyLocalPath(dir)` 优先 `navigator.clipboard.writeText`，失败回退 textarea + `document.execCommand('copy')`。`LocalDetail` 头部动作行新增「复制路径」「在文件管理器中打开」按钮与 `notice` 提示；没有 opener 时显示 `local.action.unsupported`。
+- `src/03-page.js` 的 `apply` 在 `ctx.inject` 存在时注册 `['remote.desktopFiles']`，并在 `child.effect` 清理时把 `localDesktopOpener` 复位。没有该服务（旧 DSH/无桌面）不报错，页面照常工作。
+- 两者都不发 Host 写请求、不触网；没有「打开终端」（无稳定跨平台宿主能力）。
+- 测试：`test/helpers/client-harness.mjs` 的 `mountClient({remoteDesktop})` 模拟 `ctx.inject` + `remote.desktopFiles`；`test/client.test.mjs` +2（复制 fallback、desktopFiles 打开、无 Host 写；无 opener 降级）。
+
 ## #3：本地仓库 attention 规则（可配置阈值）
 
 - `lib/attention.js`：`ATTENTION_DEFAULTS={behind:false,noUpstream:false,staleDays:0}`，`attentionPolicy(config)` 读 `localAttentionBehind` / `localAttentionNoUpstream` / `localAttentionStaleDays`；`attentionReasons(repo,policy,now)` 返回原因 code（dirty/ahead 始终，behind/no-upstream/stale 可选）；`daysSinceCommit(date,now)` 用 `YYYY-MM-DD` UTC 整天数；`withAttention` 加 `attention:{needs,reasons,staleDays}`；`applyAttention(snapshot,config)` 加 `counts.attention` 与 `attentionPolicy`。默认不改变原有 dirty||ahead 行为。
