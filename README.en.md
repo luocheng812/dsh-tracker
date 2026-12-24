@@ -129,6 +129,12 @@ A **ticket** is a durable work order. With `ticketsEnabled: true`, `tracker` can
 - Routes: `GET /tickets`, `GET /ticket`, `POST /ticket/create|run|cancel|retry|poll` (all need `ticketsEnabled`; `create`/`run`/`retry`/`poll` additionally go through `writeEnabled` + `allowRepos`, `poll` checks each configured `ticketRepos` entry; `cancel` does not need the write gate). `ticket.push` is recorded in the local audit log.
 - **Verification status**: the real DSH worker loop has been exercised end to end on a real install (2026-12-24, `tkt-my0dda21-cc713521`): a real `sessionController.create → resolveAgent → prompt → turn/end` session edited `docs/ARCHITECTURE.md` (+11 lines) inside its dedicated git worktree, the engine auto-committed it (`52f8b41`) and posted the result comment back to real issue #1; the ticket went `queued` → `done` in ~103 s. **Still unverified**: `ticketAutoPr: true` push/draft PR on a real remote (it was off for this run), real cancel/timeout paths, Gitee tickets. Unit tests still cover those branches with a fake controller + a local bare remote.
 
+## What appears on the DSH plugin detail page
+
+The DSH plugin detail document is constrained by the official format: `docs/DETAIL.md` and `docs/DETAIL.zh.md` must be **exactly one image line** (`![alt](preview.svg)`), checked by `scripts/verify-package.mjs`. **Usage, configuration, capabilities and limits therefore live in the locale `meta.description`** (`locale/en.json`, `locale/zh.json`), not under the image.
+
+The descriptions now cover: opening from the sidebar, the default "My projects" local git state and repositories needing attention, remote issue/milestone/PR + CI/review, the Settings entry (tokens, `writeEnabled`/`agentWrites`/`allowRepos`/`dryRun`, `localRoots`), tracker read/write actions, the ticket engine and minimal flow, and limits (local scan is read-only; some Gitee fields may be empty). `test/package.test.mjs` asserts both descriptions cover these points and that DETAIL stays a single image line accepted by `pnpm run verify`.
+
 ## Configuration
 
 Override the row in the `desktop` profile's `cordis.patch.yml` (its top level is an array of patch entries):
