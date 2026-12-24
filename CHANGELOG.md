@@ -41,10 +41,16 @@ First release of the rewritten TypeScript codebase. There is no prior 0.x line t
 
 - Verified locally: typecheck, build, lint, Prettier, 349 tests, package verify, and a dry-run package inspection.
 - Not verified: live GitHub/Gitee/Gongfeng requests in this rewrite (mock-fetch unit tests only; the Gongfeng adapter has not been smoke-tested against a real token), and a real DSH panel walkthrough after restart.
-- Screenshots under `docs/screenshots/` are from the pre-rewrite UI and were not regenerated (they do not show the Gongfeng settings row).
+- The stale pre-rewrite screenshots formerly under `docs/screenshots/` were removed in the docs cleanup; current docs contain only the DSH detail illustration `docs/preview.svg`.
 
 ## Release process
 
 1. Features and fixes land on `main` with conventional commit messages; feature commits do not change `package.json#version`.
 2. A release commit only bumps `package.json`, adds the dated CHANGELOG section and updates the README version line; then create an annotated tag `vX.Y.Z`.
 3. Run `pnpm run check && pnpm run verify` before tagging and push `main` and the tag together.
+## 0.1.1 (2026-12-24) — Documentation cleanup
+
+- Rewrote README.md and README.en.md around the current feature set (local git, remote issues/PRs, inbox, review, tickets, tracker tool, settings, security, verification). Removed stale issue-number narrative and old release notes.
+- Added docs/API.md (47 routes) and docs/VERIFICATION.md (local checks, live Gongfeng read-only evidence, unverified items); rewrote docs/ARCHITECTURE.md and docs/ITERATION.md for the current layers, adapters and workflow.
+- Removed docs/screenshots/ (pre-rewrite UI captures that no longer matched the plugin). docs/DETAIL*.md still point at docs/preview.svg.
+- Updated locale meta descriptions and tool/skill wording for current Gongfeng read support and ticket read gating.

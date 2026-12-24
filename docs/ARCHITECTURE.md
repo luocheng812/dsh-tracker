@@ -1,152 +1,168 @@
 # 架构（dsh-tracker）
 
-本版本（0.1.1）属于 TypeScript 重写线（首个版本 0.1.0，0.1.1 修复工蜂多级 group 路径与实读映射）：源码按 **shared → domain → services → platforms → routes/tools** 分层，数据驱动的平台元信息，接入工蜂（git.woa.com）。路由面（47 条）、tracker 工具 action 集合、配置键与本地状态文件路径保持与重写前一致。
+当前版本 0.1.1，属于 TypeScript 重写线（0.1.0 是首个版本；0.1.1 修复工蜂多级 group 路径与实读映射）。设计目标：用单向分层把平台适配、领域逻辑、应用服务和对外入口（HTTP 路由、`tracker` 工具、工单引擎）分开；路由面、工具 action、配置键和本地状态文件位置与重写前保持一致。
 
 ## 1. 技术栈与产物
 
-- 源码：TypeScript（`strict`），ESM，NodeNext，`allowImportingTsExtensions`（源码 import 使用 `.ts` 后缀）。
-- 构建：`scripts/build.mjs` 用 esbuild 产出两个自包含 bundle：
+- 源码：TypeScript（`strict`），ESM，NodeNext，`allowImportingTsExtensions`（源码 import 带 `.ts` 后缀）。
+- 构建：`scripts/build.mjs` 用 esbuild 生成两个 bundle：
   - `dist/host/index.js`：ESM，Node ≥ 22，`node:*` 保持外部；
   - `dist/client/index.js`：IIFE，浏览器，`react` 由 DSH 客户端模块表按 `require('react')` 注入。
-- `dist/` 与 `node_modules/` 不入库；`index.js` 只是稳定导出壳：`export { name, inject, apply } from './dist/host/index.js'`。
-- `package.json` 的 `exports`：`.` → `index.js`，`./client` → `dist/client/index.js`，locale/icon 走静态资源。`dsh.bundle.patch` 指向 `cordis.patch.yml`，`dsh.client` 声明 web 平台立即加载。
-
-构建 / 校验命令：
+- `dist/` 与 `node_modules/` 不入库。`index.js` 是稳定导出壳：`export { name, inject, apply } from './dist/host/index.js'`。
+- `package.json`：`exports` 暴露 `.`、`./client`、locale 与 icon；`dsh.bundle.patch` 指向 `cordis.patch.yml`；`dsh.client` 声明 web 平台立即加载。
 
 ```sh
 pnpm install
-pnpm run build         # tsc 不产出源码，仅 typecheck；esbuild 生成 dist/
+pnpm run build         # esbuild 生成 dist/
+pnpm run build:check   # 校验 dist/ 与源码一致
 pnpm run typecheck     # tsc --noEmit
-pnpm test              # node --test "test/**/*.test.ts"（Node 24 直接运行 TS）
+pnpm test              # node --test "test/**/*.test.ts"
 pnpm run lint / format:check
 pnpm run check         # build:check → typecheck → format:check → lint → test
-pnpm run verify        # scripts/verify-package.mjs 静态检查
+pnpm run verify        # scripts/verify-package.mjs
 ```
 
 ## 2. 目录结构
 
 ```
-index.js                      DSH bundle 入口壳（导出 dist/host）
-cordis.patch.yml              bundle 的插件行：id/name = dsh-tracker
+index.js                      稳定导出壳（导出 dist/host/index.js）
+cordis.patch.yml              bundle 的插件行（id/name = dsh-tracker）
 src/
-  shared/                     零 Node/DSH 依赖，Host 与 Client 共用
-    contracts.ts              领域契约（类型）：PlatformAdapter、Issue/Pull/Milestone/...、Policy、ErrorCode
-    platforms-meta.ts         平台元信息（id/label/host/defaultApiBase/tokenRef/envName/allowedApiHosts）
+  shared/                     Host 与 Client 共用、无 Node/DSH 依赖
+    contracts.ts              PlatformAdapter、Issue/Pull/Milestone 等类型、Policy、ErrorCode
+    platforms-meta.ts         平台 id/label/host/defaultApiBase/tokenRef/envName/allowedApiHosts/nestedGroups
+    project-path.ts           项目路径校验（按平台是否支持多级 group）
   host/
-    index.ts                  Host 入口：installRoutes、tracker 工具、runtime skill、工单定时器
-    domain/                   纯领域逻辑（无 I/O、无 DSH、仅类型级依赖）
-      attention.ts  digest.ts  flows.ts  inbox.ts  links.ts  milestone-summary.ts  readiness.ts  ticket-policy.ts
-    services/                 应用服务（I/O、配置、状态、编排）
+    index.ts                  Host 入口：路由、tracker 工具、runtime skill、工单轮询与泵
+    domain/                   纯领域逻辑，不做 I/O
+      attention.ts  digest.ts  flows.ts  inbox.ts  links.ts
+      milestone-summary.ts  readiness.ts  ticket-policy.ts
+    services/                 应用服务（I/O、状态、编排）
       config.ts  policy.ts  governance.ts  writegateway.ts  platform-actions.ts  project.ts
-      settings.ts  skill.ts  governance.ts  policy.ts  config.ts  localgit.ts  localprefs.ts  lastseen.ts
-      ticket-store.ts  tickets.ts  flow-start.ts  writegateway.ts
-    platforms/                平台适配层
+      settings.ts  skill.ts  localgit.ts  localprefs.ts  lastseen.ts
+      ticket-store.ts  tickets.ts  flow-start.ts
+    platforms/                平台适配器
       errors.ts  shared.ts  http.ts  registry.ts
       github.ts  gitee.ts  gongfeng.ts
-    routes/                   HTTP 路由（薄层：解析参数 → services/适配器 → JSON）
+    routes/                   HTTP 路由（参数解析 → services/适配器 → JSON）
       context.ts  remote.ts  local.ts  settings.ts  tickets.ts  flow.ts  index.ts
-    tools/                    模型工具 tracker（薄层：参数映射 → services）
+    tools/                    tracker 工具（参数映射 → services）
       index.ts  read.ts  write.ts  toolwrite.ts  tickets.ts
   client/                     浏览器端（React + TypeScript）
-    index.ts                  DSH client 模块注册（__ModuleLoader__.load）
-    App.ts  settings.ts  api.ts  i18n.ts  styles.ts  h.ts  types.ts
-    components/common.ts     通用组件（Icon/Glyph/Empty/Badge/Segmented/Pager/Comments…）
-    views/                   LocalView  TicketsView  IssuesView  MilestonesView  PullsView  InboxView  ChangesStrip  MilestoneProgressView  WeeklyDigestView  LocalPrefControls
+    index.ts  App.ts  settings.ts  api.ts  i18n.ts  styles.ts  h.ts  types.ts
+    components/common.ts
+    views/                   LocalView  TicketsView  IssuesView  MilestonesView  PullsView  InboxView
+                             ChangesStrip  MilestoneProgressView  WeeklyDigestView  LocalPrefControls
 test/
   platforms/                 github / gitee / gongfeng 适配器 mock 测试
-  domains/                   纯领域与相关路由测试
+  domains/                   纯领域测试
   server/                    api / routes / tools / settings / package 测试
   tickets/  flows/           工单引擎与 flow
-  client/                    jsdom + 真实 React 挂载 dist/client/index.js（harness.ts、jsdom.d.ts）
+  client/                    jsdom + 真实 React 挂载客户端 bundle
 scripts/
   build.mjs                  esbuild 构建与 --check
   verify-package.mjs         包与元数据静态检查
-docs/
-  ARCHITECTURE.md  ITERATION.md  DETAIL*.md  preview.svg  screenshots/
+docs/                        API.md  ARCHITECTURE.md  ITERATION.md  VERIFICATION.md  DETAIL*.md  preview.svg
 ```
 
-## 3. 依赖方向（单向）
+## 3. 依赖方向
 
 ```
 DSH Host ──▶ src/host/index.ts
-               ├─▶ routes/*  ──▶ services/* 或 domain/*（读写） ──▶ platforms/* ──▶ http/fetch
-               ├─▶ tools/*   ──▶ services/*（读写共用 platform-actions / flow-start） ──▶ platforms/*
-               └─▶ services/tickets.ts（后台定时器 / worker；写操作走 platform-actions）
-DSH Client ──▶ dist/client/index.js ──fetch──▶ /api/dsh-tracker/* (routes)
+               ├─▶ routes/* ──▶ services/* / domain/* ──▶ platforms/* ──▶ fetch
+               ├─▶ tools/*  ──▶ services/* ──▶ platforms/*
+               └─▶ services/tickets.ts（后台轮询 / worker 泵；写操作走 platform-actions）
+DSH Client ──▶ dist/client/index.js ──fetch──▶ /api/dsh-tracker/*
 ```
 
-- `src/shared/*` 不依赖 Node/DSH，Host 与 Client 都只读它们。
-- `host/domain/*` 不 import services、routes、tools、platforms；只依赖 `shared/*` 类型与平台元信息（flows 对 ticket 仅做结构类型，不 import services）。
-- `host/services/*` 不 import routes/tools；写操作统一在 `services/platform-actions.ts`，HTTP 路由、tracker 工具与工单引擎调用同一批函数，校验 / 写门控 / dryRun / 幂等 / 审计只有一份实现。
-- `host/routes/*` 只解析参数并调用 services/适配器，再包装 JSON；不实现业务。
-- `host/tools/*` 只做工具参数映射并调用 services；不再伪造 HTTP Request。
-- `host/platforms/*` 只依赖 `shared/*`、自身 helpers 与 `domain/readiness`（纯函数）；不反向依赖 services/routes/tools。
+- `shared/*` 不依赖 Node/DSH，也不 import host/client。
+- `domain/*` 不 import services、routes、tools、platforms；只依赖 `shared/*` 类型与平台元信息。`flows.ts` 对工单使用本地结构类型 `TicketLike`，不 import services。
+- `services/*` 不 import routes/tools。远程写统一在 `services/platform-actions.ts`，由 HTTP 路由、`tracker` 工具和工单引擎共用；校验、写门控、`dryRun`、幂等与审计只有一份实现。
+- `routes/*` 只解析参数、调用 services 或适配器并包装 JSON；`tools/*` 只映射参数并调用 services。
+- `platforms/*` 依赖 `shared/*`、自身 helpers 与 `domain/readiness`（纯函数）；不反向依赖 services、routes、tools。映射辅助函数处理展示用 URL 与 API 用编码路径的差异。
 
 ## 4. 平台契约
 
-`src/shared/contracts.ts` 的 `PlatformAdapter` 是唯一平台接口；`registry.ts` 从各适配器的 `CAPABILITIES` 派生 `CAPABILITY_MATRIX`，`/status` 返回它，客户端按能力而不是平台名决定 UI。
+`src/shared/contracts.ts` 的 `PlatformAdapter` 是唯一平台接口；`registry.ts` 的 `CAPABILITY_MATRIX` 从各适配器的 `CAPABILITIES` 派生，`/status` 返回它，客户端与服务层按能力而不是平台名决定行为。
 
-必选方法：
-
-- 账号/项目：`verifyAuth`、`listProjects`、`getProject`
+- 账号 / 项目：`verifyAuth`、`listProjects`、`getProject`
 - Issue：`listIssues`、`getIssue`、`createIssue`、`updateIssue`、`commentOnIssue`、`listIssueComments`
 - Milestone：`listMilestones`、`createMilestone`、`updateMilestone`、`deleteMilestone`
-- Pull/MR：`listPulls`、`getPull`、`createPull`、`getPullDiff`、`getPullChecks`、`getPullReadiness`、`listReviewComments`、`createReviewComment`、`commentOnPull`、`listPullComments`、`submitReview`、`mergePull`、`closePull`、`reopenPull`
+- PR / MR：`listPulls`、`getPull`、`createPull`、`getPullDiff`、`getPullChecks`、`getPullReadiness`、`listReviewComments`、`createReviewComment`、`commentOnPull`、`listPullComments`、`submitReview`、`mergePull`、`closePull`、`reopenPull`
 
-可选能力（按 `CAPABILITIES` 与可选方法是否存在声明）：`searchIssues`、`listInbox`、`listReviews`、`markPullReady`、`markTestPassed`。`CAPABILITIES.reviewVerdicts` 声明平台支持的评审结论；`CAPABILITIES.milestones.dueRequired` 声明里程碑截止日期是否必填。
+可选能力（由 `CAPABILITIES` 与可选方法声明）：`searchIssues`、`listInbox`、`listReviews`、`markPullReady`、`markTestPassed`。`reviewVerdicts` 声明支持的评审结论；`milestones.dueRequired` 声明截止日期是否必填。
 
-统一数据模型：Issue/Pull 有 `number`（项目内展示编号 #N / !N）与 `id`（平台全局标识，默认等于 number）。工蜂适配器返回 `number = iid`、`id = 全局 id`；需要全局 id 的端点由适配器内部解析。
+统一编号约定：`number` 是项目内展示编号（Issue `#N`、PR `!N`）；`id` 是平台全局标识（默认同 number）。工蜂返回 `number = iid`、`id = 全局 id`，需要全局 id 的接口由适配器按项目解析并缓存。新增平台：在 `platforms-meta.ts` 加元信息 → 实现适配器并导出 `CAPABILITIES` → 在 `registry.ts` 注册 → 其余校验与 UI 自动生效。
 
-新增平台清单：`src/shared/platforms-meta.ts` 加元信息 → `src/host/platforms/<id>.ts` 实现适配器并导出 `CAPABILITIES` → `registry.ts` 的 `FACTORIES` 与 `CAPABILITY_MATRIX` 注册 → 客户端与工单/flow 校验自动生效。
-
-## 5. 分层与路由分组
+## 5. 分层与模块职责
 
 | 领域 | domain | services | routes | tools |
-|---|---|---|---|---|
-| 平台远端 | readiness、inbox、digest、milestone-summary | platform-actions、policy、config、project | routes/remote.ts | tools/read.ts（读）、tools/write.ts（写） |
-| 本地 git | attention、links | localgit、localprefs | routes/local.ts | tools/read.ts（local/local_repo） |
-| 设置/治理 | — | settings、governance、writegateway、skill | routes/settings.ts | — |
-| 工单引擎 | ticket-policy、flows | tickets、ticket-store、flow-start | routes/tickets.ts、routes/flow.ts | tools/tickets.ts |
-| 跨仓库只读视图 | inbox、digest、milestone-summary | lastseen | routes/remote.ts | tools/read.ts |
+| --- | --- | --- | --- | --- |
+| 远端平台 | readiness、inbox、digest、milestone-summary | platform-actions、project、policy、config | remote.ts | read.ts（读）、write.ts（写） |
+| 本地 git | attention、links | localgit、localprefs | local.ts | read.ts（local / local_repo） |
+| 设置与治理 | — | settings、governance、writegateway、skill | settings.ts | — |
+| 工单与 flow | ticket-policy、flows | tickets、ticket-store、flow-start | tickets.ts、flow.ts | tickets.ts |
+| 跨仓库只读 | inbox、digest、milestone-summary | lastseen | remote.ts | read.ts |
 
-路由共 47 条（remote 38 + ticket 7 + flow 2），前缀 `/api/dsh-tracker`，全部注册在 DSH `connection.fetch` 的 owner 认证通道上。写操作统一经 `services/writegateway`：`writeEnabled` + `allowRepos` 门控、`dryRun`、幂等键（含 target 作用域）、审计 `audit.jsonl`。工单路由还要求 `ticketsEnabled`；`ticket/cancel` 不受写门控。本地状态写（`changes/mark`、`local/prefs`）不触网、不占远程写门控。
+路由共 47 条：remote 33 + local 4 + tickets 7 + flow 2 + settings 1；完整列表见 [API.md](./API.md)。写操作统一经 `services/writegateway`：`writeEnabled` + `allowRepos` 门控、`dryRun`、幂等键（包含 target 作用域）、审计。工单写路由额外要求 `ticketsEnabled`；`ticket/cancel` 不受写门控；本地状态写（`changes/mark`、`local/prefs` POST）不触网，也不占远端写门控。
 
-tracker 工具的 action 集合：读 17 个 + 写 13 个 + 工单/flow 9 个 + `changes_mark`。工具 schema 的 platform enum 与校验从 `PLATFORM_IDS` 生成。工具写 action 调用 `services/platform-actions`，`flow_start` 调用 `services/flow-start`，票务/工单读走对应 service；不再经过 HTTP 层。
+`tracker` 工具共有 40 个 action：读 17 个、写 13 个、工单 / flow 9 个，另加本地游标 `changes_mark`。工具的 `platform` enum 与校验从 `PLATFORM_IDS` 生成；写 action 调用 `services/platform-actions`，`flow_start` 调用 `services/flow-start`，不经过 HTTP 层。
 
-## 6. 工蜂（Gongfeng / git.woa.com）适配器
+## 6. 平台适配器差异
 
-- API base 默认 `https://git.woa.com/api/v3`（可在设置页配 `gongfeng.apiBase`；内置 host 白名单含 `git.woa.com`、`git.code.tencent.com`）。
-- 鉴权：header `PRIVATE-TOKEN: <token>`；token 默认引用 `TRACKER_GONGFENG_TOKEN`，环境变量回退 `GONGFENG_TOKEN`；`redact()` 同时清洗 `private_token` 与 `PRIVATE-TOKEN`。
-- 能力：项目列表/详情；Issue 列表/详情/创建/更新/评论/评论列表；里程碑列表/创建/更新/删除；MR 列表/详情/创建/diff/评论/评论列表/评审/合并/关闭/重开/CI checks/readiness/已提交评审列表。**不支持**：跨仓库搜索/收件箱（`inbox`、`digest`、`changes` 标记 unsupported）、行内 diff 评论、draft→ready、合并后删源分支。
-- 编号：`number` 用项目内 `iid`（与网页 URL 一致）；调用要求全局 id 的端点时，适配器按项目 path 缓存 id 并解析（issue/MR）。
-- 关键端点（第三方整理的官方 v3 文档镜像，未在真实账号验证）：
-  - 用户：`GET /user`；项目：`GET /projects?page&per_page&search`，`GET /projects/:id`（`:id` 接受 URL 编码的 `namespace/path`）。
-  - Issue：`GET/POST /projects/:id/issues`，`GET/PUT /projects/:id/issues/:issue_id`（全局 id）；`POST/GET /projects/:id/issues/:issue_id/notes`。
-  - MR：`GET/POST /projects/:id/merge_requests`，`GET/PUT /projects/:id/merge_request/:mr_id`（复数列表 vs 单数详情），`/changes`、`/commits`、`/comments`、`PUT .../merge`、`GET .../review`、`PUT .../reviewer/summary`。
-  - 里程碑：`GET/POST /projects/:id/milestones`，`PUT/DELETE /projects/:id/milestones/:milestone_id`。
-  - CI：`GET /projects/:id/commits/:ref/status`（`{state, statuses[]}`）。
-  - 评审：`reviewer_event` 取值 `approve|require_change|deny|comment`，由 `CAPABILITIES.reviewVerdicts` 声明。
-- 本地 git：`services/localgit` 的 remote 识别从 `PLATFORM_META` 派生，支持 `git@git.woa.com:owner/repo.git`、`https://git.woa.com/owner/repo.git` 等；`splitProject` 的 host 也来自元信息。
-- 未验证：真实 git.woa.com token 的认证读与全部写操作只做了 mock fetch 单测；内部实例若与第三方文档有差异，以真实冒烟结果修正。
+| 能力 | GitHub | Gitee | 工蜂 |
+| --- | --- | --- | --- |
+| API 基地址 / 鉴权 | `https://api.github.com`；`Authorization: Bearer` | `https://gitee.com/api/v5`；token 参数 | `https://git.woa.com/api/v3`；`PRIVATE-TOKEN` |
+| 项目路径 | `owner/repo` | `owner/repo` | `group/.../repo`（最多 20 段、≤ 500 字符） |
+| Issue 列表查询 | Search API（`searchIssues`） | issues 接口 `q` | issues 接口 `search` |
+| 评审结论 | approve / request_changes / comment | force | approve / request_changes / deny / comment |
+| 已提交评审列表 | ✅ | — | ✅ |
+| 行内评审评论 | ✅（`line` + `side`） | ✅（`position`） | — |
+| draft → ready | ✅（GraphQL） | — | — |
+| 新建 PR/MR 的 draft 标志 | ✅ | ✅ | —（创建请求不传） |
+| 跨仓库 inbox / digest / changes | `listInbox` + Search | — | — |
+| CI checks 来源 | check-runs + commit statuses | commit checks（需已上报） | commit status |
+| 合并方法 | merge / squash / rebase | merge / squash / rebase | 仅 merge |
+| 合并后删源分支 | 成功后单独 DELETE，失败给 warning | 随合并请求传 `prune_source_branch`，`branchDeleted: null` | 当前 API 不删，返回 warning |
+| diff 限制 | 平台返回内容 | files 接口一次取回，满 100 条标 `truncated` | changes 的 files 重建 |
 
-## 7. 安全边界
+### 工蜂要点
 
-- 所有路由接受 DSH owner 登录态；写路由拒绝 `Sec-Fetch-Site: cross-site`。
-- `project` 接受 `owner/repo`；工蜂允许 `group/subgroup/repo` 多级路径（`PLATFORM_META[*].nestedGroups`，最多 20 段、总长 ≤ 500，规则在 `src/shared/project-path.ts`，Host 与 Client 共用）；每段仅限 Unicode 字母数字与 `_ . -`，拒 `.`/`..`、反斜杠、`?`、`#`、空白、`%` 等。`number` 只接受字母数字 `_-`，长度受限；`state` 仅 open/closed/all；`page`/`limit` 整数且限范围。`allowRepos` 与 `ticketRepos` 使用同一套路径规则（不带 platform 前缀的条目默认按 GitHub 校验；`ticketRepos` 的 `gongfeng:` 前缀按工蜂规则）。
-- 令牌只来自 DSH 凭据库、环境变量（或 GitHub 的 `gh auth token`）；不写日志/界面；错误文本经 `redact()` 清洗 `access_token`/`private_token`/token/Bearer/长十六进制串。
-- 写操作不重试；GET 最多重试 2 次（429/5xx/网络）。20s 超时。
-- 工单 worker 会话钉在 `workspace-write` 沙箱；mention 工单默认 `requiresApproval`，显式 `ticket_run` 才运行；worker prompt 把 issue/评论原文当不可信数据。
-- 客户端只请求自己 `/api/dsh-tracker/*` 路由，不读其他插件 DOM，不注入外部脚本，不写 localStorage。
+- 鉴权默认 tokenRef `TRACKER_GONGFENG_TOKEN`、环境变量回退 `GONGFENG_TOKEN`；内置允许 API 主机为 `git.woa.com`、`git.code.tencent.com`。
+- 项目路径在 API 中使用 URL 编码（`group%2Frepo`）；实体 `projectId` 也保留该编码形式，展示链接用可读路径。
+- MR head SHA 从 `source_commit` 读取；commit 没有 CI 数据时上游返回 404，适配器映射为 `state: 'none'`、0 项检查，readiness 给出 `checks-none` 而不是 `checks-missing`。
+- 合并要求 `expectedHeadSha`，缺失或变化返回 `conflict`；不支持 `squash` / `rebase`；不删源分支。
 
-## 8. 与重写前版本的行为兼容
+## 7. 本地状态与写入治理
 
-- 配置键不变（`writeEnabled`、`agentWrites`、`allowRepos`、`dryRun`、`allowHosts`、`localRoots`、`ticket*`、`github`、`gitee`），另有 `gongfeng`。
-- stateDir 文件不变：`audit.jsonl`、`idempotency.json`、`lastSeen.json`、`localPrefs.json`、`tickets.json`；ticket 平台校验覆盖 `PLATFORM_IDS`。
-- `/api/dsh-tracker/*` 路径、方法与响应结构不变；`/status` 带 `platforms` 与 `capabilities.gongfeng`；`/settings` 的 `values`/`tokens`/`defaults` 带 `gongfeng` 与 `platforms` 数组。
-- 工具 action 与响应文本保持兼容；名称仍为 `tracker`，skill 仍为 `tracker`。
+`stateDir` 优先级：`ctx.__stateDir`（测试）→ 配置 `stateDir` → `TRACKER_STATE_DIR` → `$LOCALAPPDATA/dsh-tracker`（Windows）或 `~/.dsh-tracker`。目录内文件：
 
-## 9. 已知限制 / 未验证
+| 文件 | 用途 |
+| --- | --- |
+| `audit.jsonl` | 追加式审计日志 |
+| `idempotency.json` | 写操作幂等缓存（24 小时 TTL，含 target 作用域） |
+| `lastSeen.json` | 「上次查看以来」的每平台游标 |
+| `localPrefs.json` | 本地仓库置顶 / 分组 / 忽略偏好 |
+| `tickets.json` | 工单队列、状态与历史 |
+| `worktrees/<ticketId>` | 工单的 git worktree（其中分支 `ticket/<ticketId>`） |
 
-- 工蜂真实环境：已用已配置的凭据做过只读冒烟（`/status`、项目列表/搜索、多级 group 的 issue/MR 列表与详情、MR diff、comments、review、CI status、review comments 的 unsupported 路径）；写操作仍未做真实调用，只有 mock 单测。真机发现并修复了两处映射问题：链接里出现 URL-encoded `%2F` 路径；无 CI 状态的 commit 返回 404 `commit check data not found` 被误报为 `checks-missing`。
-- GitHub/Gitee 真实环境：本次重写只做了 mock 单测；Gitee 之前也仅 mock 单测。
-- `docs/screenshots` 来自重写前的界面，未含工蜂设置行，未重新生成。
+写网关 `services/writegateway` 的流程：检查 `writeEnabled`、`allowRepos` → 若 `dryRun` 则记 `dry_run` 审计并返回计划 → 执行上游写 → 记 `ok` 或 `error` 审计；失败不写幂等缓存。工单引擎、HTTP 路由、`tracker` 工具都调用同一批 platform action 函数。
+
+## 8. DSH 集成方式
+
+- Host `apply(ctx, config)`：`installRoutes` 注册全部路由到 `connection.fetch`；通过 `ctx.inject(['tools'])` 注册 `tracker`；通过 `ctx.inject(['skills'])` 注册运行时 skill。
+- 配置启用工单时安装两个定时器：60 秒轮询触发（`ticketsEnabled && ticketRepos`），15 秒队列泵（`ticketsEnabled`）；`unref()` 且随 effect 清理。
+- 客户端以 `__ModuleLoader__.load` 注册模块，只调用本插件的 `/api/dsh-tracker/*`。
+- `docs/DETAIL.md` / `docs/DETAIL.zh.md` 必须恰好一行图片并引用 `docs/preview.svg`；`scripts/verify-package.mjs` 校验；使用说明放在 README 与 locale `meta.description`。
+
+## 9. 安全边界
+
+- 路由使用 DSH owner 认证通道；写路由拒绝 `Sec-Fetch-Site: cross-site`。
+- 项目与编号校验见 [API.md](./API.md) 及 `src/shared/project-path.ts`、`src/host/services/project.ts`。多级路径只在 `PLATFORM_META[*].nestedGroups` 为 true 的平台开放。
+- 令牌只从 DSH 凭据库、环境变量、GitHub `gh auth token` 解析；不写日志 / 界面；错误通过 `redact()` 脱敏。
+- GET 最多重试 2 次，单次 20 秒超时；写操作不重试。GitHub 403 限流按 `rate_limited` 分类。
+- 工单 worker 会话固定 `workspace-write` 沙箱；mention 工单默认需显式人工批准；worker prompt 把 issue / 评论当不可信内容。
+
+## 10. 限制与验证状态
+
+详见 [VERIFICATION.md](./VERIFICATION.md)。文档索引：[README](../README.md) · [API](./API.md) · [ITERATION](./ITERATION.md) · [CHANGELOG](../CHANGELOG.md)。

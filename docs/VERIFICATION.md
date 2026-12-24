@@ -1,0 +1,52 @@
+# 验证范围
+
+最后更新：2026-12-24（版本 0.1.1）。本文记录证据和尚未验证的部分；不把未验证内容写成已完成。
+
+## 本地自动化
+
+| 项目 | 命令 | 结果 |
+| --- | --- | --- |
+| 类型检查 | `pnpm run typecheck` | 通过（strict） |
+| 构建与漂移检查 | `pnpm run build`, `pnpm run build:check` | 通过，生成 `dist/host/index.js`、`dist/client/index.js` |
+| Lint | `pnpm run lint` | 通过（0 warnings） |
+| 格式 | `pnpm run format:check` | 通过 |
+| 单测 / 集成测试 | `pnpm test` | **353 个：352 通过，1 跳过，0 失败** |
+| 包元数据 | `pnpm run verify` | 通过（版本 0.1.1，icon 680 bytes） |
+
+跳过的是没有 `gh` 登录时无法运行的 GitHub 鉴权测试。测试包含真实进程内路由调用、jsdom 与真实 React 挂载客户端，以及平台适配器的 mock fetch 测试。
+
+## 已完成的真实工蜂只读验证
+
+使用本机 DSH 凭据库中已配置的工蜂令牌（`git.woa.com`，账号 `@klausluo`），通过已安装插件的 `tracker` 工具和路由处理器进行了只读调用，未输出令牌。
+
+| 场景 | 结果 |
+| --- | --- |
+| `status` | `gongfeng: 已连接 @klausluo · host git.woa.com`，无 problem |
+| 项目列表 / 搜索 | 返回大量可见仓库；覆盖 2 段与多级 group 路径 |
+| 多级 group 项目 `fullm-data-access` | 修复路径校验后正常列出 Issue / MR；MR 列表返回 #5 / #4 / #3 |
+| Issue 详情 | `lct-llm/devbuddy/fullm-eva-agent #1` 读取成功 |
+| MR 列表 / 详情 | `fullm-eva-agent !6` 读取成功，识别 draft，head SHA 来自 `source_commit` |
+| MR diff | `!6` 返回 362,205 字符真实补丁，head SHA 与详情一致 |
+| 评审列表 | `!6` 返回 1 条 `APPROVED` |
+| CI checks | `!6` 返回 2 项（pending + failure）；无 CI 数据的已合并 MR `!5` 返回 `state: none`、0 项 |
+| readiness | `!6` 正确给出 `draft`、`checks-failure` 等建议项 |
+| `unsupported` 路径 | inbox / digest / changes 返回 `unsupported`；行内评审评论返回 `unsupported` |
+| 写门控（不写上游） | 非白名单仓库返回 403 `allowRepos`；issue / MR 评论、review、新建 issue / PR 的 `dryRun: true` 均返回计划且 `executed: false` |
+
+本轮真机读到的问题已修复并补单测（0.1.1）：
+
+1. **多级 group 路径被拒**：路由、工具、工单与设置校验原先只接受 `owner/repo`。现由 `src/shared/project-path.ts` 统一处理，工蜂最多 20 段、总长 ≤ 500；GitHub / Gitee 保持严格两段。
+2. **展示链接出现 `%2F`**：API 使用编码路径，但人看的链接应使用可读路径；`mapIssue` / `mapPull` / `mapMilestone` 已修正。
+3. **无 CI 数据返回 404 被误报**：`commit check data not found` 现在映射为 `state: none`、0 项检查，readiness 报 `checks-none`；MR head SHA 从 `source_commit` 读取。
+
+## 未验证项
+
+- **工蜂真实写操作**：评论、评审、合并、新建/编辑 issue / milestone、工单 push 与回帖均未在真实环境执行（当前是只读配置；写路径仅 mock 单测与真实只读下的 dry-run / 门控验证）。
+- **GitHub / Gitee 本版本真实调用**：本次 TypeScript 重写后仅做 mock 单测与 jsdom 测试，没有真实网络验证；Gitee 无可用令牌。
+- **TS 重写后的真实 DSH worker 工单闭环**：工单引擎逻辑有单测；但 0.1.x 重写版本没有重新执行真实 DSH worker 会话 + worktree + autoPr 的端到端验证。此前重写前 JS 版本记录过一次真实流程，但不能当作当前版本的验证结果。
+- **DSH 设置页图形走查**：未逐项操作真实界面；设置逻辑有路由级与 jsdom 测试。
+- **旧版内容**：重写前的 UI 截图、旧 JS 版本的路由/脚本已验证过，但相关截图已删除，旧脚本不在当前仓库中。
+
+## 相关文档
+
+- [README](../README.md) · [API](./API.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [ITERATION](./ITERATION.md) · [CHANGELOG](../CHANGELOG.md)
