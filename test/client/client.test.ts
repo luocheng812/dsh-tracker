@@ -2196,3 +2196,17 @@ test('milestone has one entry: the first-class tab, not a nested remote tab', as
     await ui.unmount()
   }
 })
+
+test('first-class navigation is visually grouped into three zones', async () => {
+  const ui = await mountClient()
+  try {
+    const bar = ui.container.querySelector('.dtr-modebar')
+    assert.equal(bar.getAttribute('aria-label'), '主导航：工作区 / 协作 / 洞察')
+    assert.equal(bar.querySelectorAll('.dtr-modebtn-workspace').length, 3)
+    assert.equal(bar.querySelectorAll('.dtr-modebtn-collab').length, 2)
+    assert.equal(bar.querySelectorAll('.dtr-modebtn-insight').length, 1)
+    assert.equal(bar.querySelectorAll('.dtr-modebtn').length, 6)
+  } finally {
+    await ui.unmount()
+  }
+})

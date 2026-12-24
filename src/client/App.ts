@@ -206,14 +206,14 @@ export function TrackerPage() {
       ),
       h(
         'div',
-        { className: 'dtr-modebar', role: 'tablist' },
+        { className: 'dtr-modebar', role: 'tablist', 'aria-label': t('nav.groups') },
         h(
           'button',
           {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'local',
-            className: 'dtr-modebtn' + (mode === 'local' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-workspace' + (mode === 'local' ? ' active' : ''),
             onClick: function () {
               setMode('local')
             }
@@ -226,7 +226,7 @@ export function TrackerPage() {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'remote',
-            className: 'dtr-modebtn' + (mode === 'remote' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-workspace' + (mode === 'remote' ? ' active' : ''),
             onClick: function () {
               setMode('remote')
             }
@@ -239,7 +239,7 @@ export function TrackerPage() {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'milestones',
-            className: 'dtr-modebtn' + (mode === 'milestones' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-workspace' + (mode === 'milestones' ? ' active' : ''),
             onClick: function () {
               setMode('milestones')
             }
@@ -252,7 +252,7 @@ export function TrackerPage() {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'tickets',
-            className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-collab' + (mode === 'tickets' ? ' active' : ''),
             onClick: function () {
               setMode('tickets')
             }
@@ -265,7 +265,7 @@ export function TrackerPage() {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'inbox',
-            className: 'dtr-modebtn' + (mode === 'inbox' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-collab' + (mode === 'inbox' ? ' active' : ''),
             onClick: function () {
               setMode('inbox')
             }
@@ -278,7 +278,7 @@ export function TrackerPage() {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'review',
-            className: 'dtr-modebtn' + (mode === 'review' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-insight' + (mode === 'review' ? ' active' : ''),
             onClick: function () {
               setMode('review')
             }
