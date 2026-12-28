@@ -21,10 +21,13 @@ export const EDITABLE_KEYS = [
   'ticketsEnabled',
   'ticketAutoRun',
   'ticketAutoPr',
+  'ticketWaitForChecks',
   'ticketCleanup',
   'ticketArchiveSession',
   'ticketVerifyCommand',
   'ticketVerifyTimeoutSec',
+  'ticketChecksTimeoutSec',
+  'ticketChecksIntervalSec',
   'ticketLabels',
   'ticketMentions',
   'ticketRepos',
@@ -120,6 +123,7 @@ export async function describeSettings(ctx: any, config: any = {}) {
       localAttentionStaleDays: Number.isFinite(Number(config.localAttentionStaleDays)) ? Number(config.localAttentionStaleDays) : 0,
       ticketsEnabled: config.ticketsEnabled === true,
       ticketAutoPr: config.ticketAutoPr === true,
+      ticketWaitForChecks: config.ticketWaitForChecks === true,
       ticketAutoRun: config.ticketAutoRun === true,
       ticketCleanup: config.ticketCleanup === true,
       ticketArchiveSession: config.ticketArchiveSession !== false,
@@ -128,6 +132,14 @@ export async function describeSettings(ctx: any, config: any = {}) {
         Number.isFinite(Number(config.ticketVerifyTimeoutSec)) && Number(config.ticketVerifyTimeoutSec) > 0
           ? Number(config.ticketVerifyTimeoutSec)
           : 600,
+      ticketChecksTimeoutSec:
+        Number.isFinite(Number(config.ticketChecksTimeoutSec)) && Number(config.ticketChecksTimeoutSec) > 0
+          ? Number(config.ticketChecksTimeoutSec)
+          : 600,
+      ticketChecksIntervalSec:
+        Number.isFinite(Number(config.ticketChecksIntervalSec)) && Number(config.ticketChecksIntervalSec) > 0
+          ? Number(config.ticketChecksIntervalSec)
+          : 30,
       ticketLabels: Array.isArray(config.ticketLabels) ? config.ticketLabels.map(String) : [],
       ticketMentions: Array.isArray(config.ticketMentions) ? config.ticketMentions.map(String) : [],
       ticketRepos: Array.isArray(config.ticketRepos) ? config.ticketRepos.map(String) : [],
@@ -165,6 +177,7 @@ export function parseSettingsUpdate(body: any): { patch: Record<string, any>; to
     'agentWrites',
     'ticketsEnabled',
     'ticketAutoPr',
+    'ticketWaitForChecks',
     'ticketCleanup',
     'ticketArchiveSession',
     'ticketAutoRun',
@@ -184,6 +197,16 @@ export function parseSettingsUpdate(body: any): { patch: Record<string, any>; to
     const seconds = Number(body.ticketVerifyTimeoutSec)
     if (!Number.isFinite(seconds) || seconds < 10 || seconds > 3600) invalid('ticketVerifyTimeoutSec must be a number between 10 and 3600')
     patch.ticketVerifyTimeoutSec = Math.floor(seconds)
+  }
+  if (body.ticketChecksTimeoutSec !== undefined) {
+    const seconds = Number(body.ticketChecksTimeoutSec)
+    if (!Number.isFinite(seconds) || seconds < 60 || seconds > 3600) invalid('ticketChecksTimeoutSec must be a number between 60 and 3600')
+    patch.ticketChecksTimeoutSec = Math.floor(seconds)
+  }
+  if (body.ticketChecksIntervalSec !== undefined) {
+    const seconds = Number(body.ticketChecksIntervalSec)
+    if (!Number.isFinite(seconds) || seconds < 10 || seconds > 300) invalid('ticketChecksIntervalSec must be a number between 10 and 300')
+    patch.ticketChecksIntervalSec = Math.floor(seconds)
   }
   if (body.ticketTimeoutSec !== undefined) {
     const seconds = Number(body.ticketTimeoutSec)
@@ -366,8 +389,13 @@ export async function saveSettings(ctx: any, config: any, body: any) {
           'ticketsEnabled',
           'ticketAutoRun',
           'ticketAutoPr',
+          'ticketWaitForChecks',
           'ticketCleanup',
           'ticketArchiveSession',
+          'ticketVerifyCommand',
+          'ticketVerifyTimeoutSec',
+          'ticketChecksTimeoutSec',
+          'ticketChecksIntervalSec',
           'ticketLabels',
           'ticketMentions',
           'ticketRepos',

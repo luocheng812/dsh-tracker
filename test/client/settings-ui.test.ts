@@ -290,3 +290,29 @@ test('settings policy save includes gongfeng config and English UI labels it Gon
     await en.ui.unmount()
   }
 })
+
+test('settings page exposes the CI wait gate switch + two numeric fields and saves them', async () => {
+  const { ui, calls } = await openSettings({
+    'GET settings': () => ({
+      ...settingsPayload(),
+      values: { ...settingsPayload().values, ticketWaitForChecks: true, ticketChecksTimeoutSec: 900, ticketChecksIntervalSec: 20 }
+    })
+  })
+  try {
+    const text = ui.text()
+    assert.match(text, /等待 PR 的 CI 检查/)
+    assert.match(text, /CI 等待超时/)
+    assert.match(text, /CI 轮询间隔/)
+    const numbers = [...ui.container.querySelectorAll('input[type=number]')]
+    assert.ok(numbers.some((el: any) => el.value === '900'))
+    assert.ok(numbers.some((el: any) => el.value === '20'))
+    await ui.clickButton('保存设置')
+    await ui.flush()
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].ticketWaitForChecks, true)
+    assert.equal(calls[0].ticketChecksTimeoutSec, 900)
+    assert.equal(calls[0].ticketChecksIntervalSec, 20)
+  } finally {
+    await ui.unmount()
+  }
+})

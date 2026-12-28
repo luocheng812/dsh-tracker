@@ -6,11 +6,12 @@ One DeepSeek Harness (DSH) panel for local git state and the issues, milestones 
 
 Current version: **0.1.2**. Sources are TypeScript under `src/`; generated bundles live in `dist/` and are not committed. Documentation map:
 
-- Usage and configuration: this file
-- HTTP API reference: [docs/API.md](./docs/API.md)
-- Code structure and platform contract: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
-- Team workflow: [docs/ITERATION.md](./docs/ITERATION.md)
-- Verification scope and unverified items: [docs/VERIFICATION.md](./docs/VERIFICATION.md)
+- Usage and configuration: [README.md](./README.md) (Chinese main document) · Chinese entry: [README.zh.md](./README.zh.md) · English: this file
+- HTTP API reference and full configuration tables: [docs/API.md](./docs/API.md)
+- Code structure, platform contract and local state: [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- Team workflow and release process: [docs/ITERATION.md](./docs/ITERATION.md)
+- Verification scope and unverified items (single source for test counts): [docs/VERIFICATION.md](./docs/VERIFICATION.md)
+- Repository documentation standard: [docs/DOCS_STANDARD.md](./docs/DOCS_STANDARD.md)
 - Changelog: [CHANGELOG.md](./CHANGELOG.md)
 
 ## Feature overview
@@ -18,10 +19,11 @@ Current version: **0.1.2**. Sources are TypeScript under `src/`; generated bundl
 | Tab | What it shows | Network |
 | --- | --- | --- |
 | My projects | Local git repositories: branch, uncommitted changes, unpushed commits, ahead/behind, recent commits, branches and remote; configurable attention rules | No — local git only |
-| Remote issues / PRs | Repositories, issues, milestones, PRs/MRs, diffs, CI checks, submitted reviews, inline comments and merge readiness | Yes |
-| Tickets | Durable ticket queue; worker session archived on settle; create, run, cancel, retry, scan triggers; worker summary and history | Yes (worker / result comment) |
-| Waiting on me | Cross-repo read-only inbox; a What changed since I last looked strip | Yes |
-| Review | Cross-repo milestone progress summary; weekly / standup Markdown digest | Yes |
+| Remote issues / PRs | Repositories, issues, PRs/MRs, diffs, CI checks, reviews and readiness of connected platforms; platform bar groups GitHub / Gitee / Gongfeng, account state is a compact chip, and top-level tabs are grouped into Workspace / Collaboration / Insights | Yes |
+| Tickets | Durable ticket queue; create, run, cancel, retry and scan triggers; worker summary and history; worker session archived on settle; one-shot archive of leftover historical sessions | Yes (worker / result comment) |
+| Waiting on me | Cross-repo read-only inbox and What changed since I last looked | Yes |
+| Reports | **Read-only statistics**: cross-repo milestone progress summary; weekly / standup Markdown digest; no remote writes and no retrospective records | Yes |
+| Milestones | Milestone create / edit / delete and per-repo progress; a top-level tab and the single management entry | Yes |
 
 Settings live under **DSH Settings → Project tracker**, also reachable from **Plugins → Project tracker → Configure dsh-tracker**.
 
@@ -49,7 +51,9 @@ The bundled `cordis.patch.yml` only adds the plugin row and has no `config`. Put
 
 ### Remote issues / PRs
 
-- UI actions are driven by each adapter's `CAPABILITIES`, not by platform-name branches.
+This tab shows only issues and pull requests; milestones (view / create / edit / delete) live in the top-level Milestones tab, and cross-repo progress in Reports.
+
+- UI actions are driven by each adapter's `CAPABILITIES`, not by platform-name branches. The full-width platform bar groups All / GitHub / Gitee / Gongfeng with colour dots and repo counts; the repository list is grouped by platform.
 - Issue and PR lists show 25 per page with open/closed/all filters; issues support search.
 - Issues: detail, comments, create/edit. Milestones: list, progress, create/edit/delete (Gitee requires a due date).
 - PRs: detail, diff, conversation comments, create, review, merge, close/reopen; GitHub can mark a draft ready.
@@ -84,14 +88,19 @@ Read-only statistics, not a retrospective record; milestone create/edit/delete l
 
 ### Tickets
 
-- Off by default (`ticketsEnabled: true` enables it). States: queued / running / done / failed / cancelled / skipped.
+- Off by default (`ticketsEnabled: true` enables it); `ticketArchiveSession` is on by default and archives the worker session on settle. Leftover historical sessions can be archived once with the `tracker` action `ticket_sessions_archive` (or `POST /ticket/sessions/archive`, `dryRun` lists only). States: queued / running / done / failed / cancelled / skipped.
 - Detail shows state, trigger, branch/worktree, worker session, PR, verification result, errors/warnings, summary and history.
-- Actions: create, create-and-run, run, cancel, retry, scan triggers. Each run uses an independent DSH worker session and git worktree. Tickets never auto-merge or bump versions.
-- Full behaviour and security boundaries are under **Ticket engine and flow** below.
+- Actions: create, create-and-run, run, cancel, retry and scan triggers. Each run uses an independent DSH worker session and git worktree. Tickets never auto-merge or bump versions.
+- Full behaviour and security boundaries are under **Ticket engine and flow** and in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
+
+### Milestones
+
+- The top-level Milestones tab lists milestones and progress for the selected repository, with create/edit/delete (writes require the write policy; Gitee requires a due date on create).
+- Open milestones are the default filter; switch to All when the only remote milestone is closed. Cross-repo progress lives in Reports.
 
 ## Settings
 
-The settings page edits tokens, write policy, `localRoots`, attention rules, the ticket engine and per-platform connection settings. Saving policy uses DSH `configEditor.edit()` to write the profile and hot-reloads the plugin. Saving a token writes the DSH credential store and does not reload configuration.
+The settings page edits tokens, write policy, `localRoots`, attention rules, the ticket engine and per-platform connection settings. Saving policy uses DSH `configEditor.edit()` to write the profile and hot-reloads the plugin. Saving a token writes the DSH credential store and does not reload configuration. **Writes are off by default**.
 
 ### Tokens
 
@@ -102,27 +111,29 @@ The settings page edits tokens, write policy, `localRoots`, attention rules, the
 
 ### Main configuration keys
 
-| Key | Default | Meaning | Editable in Settings |
-| --- | --- | --- | --- |
-| `writeEnabled` | `false` | Allow writes (UI and host routes) | yes |
-| `agentWrites` | `false` | Allow `tracker` write actions (also needs `writeEnabled`) | yes |
-| `dryRun` | `false` | All writes return a plan without upstream writes | yes |
-| `allowRepos` | `[]` | Writable repository allowlist; **empty denies all writes** (safe default); `['*']` allows any repository (not recommended). Gongfeng supports nested `group/subgroup/repo` | yes |
-| `allowHosts` | `[]` | Extra allowed API hostnames (needed for non-built-in hosts) | yes |
-| `localRoots` | `[]` | Local scan roots (one absolute path per line) | yes |
-| `localAttentionBehind` / `localAttentionNoUpstream` / `localAttentionStaleDays` | `false` / `false` / `0` | Extra attention rules | yes |
-| `ticketsEnabled` | `false` | Enable the ticket engine | yes |
-| `ticketAutoRun` | `false` | Start newly queued label/manual tickets immediately; mention tickets still need explicit approval | yes |
-| `ticketAutoPr` | `false` | After the worker commits, push the ticket branch and open a PR/MR | yes |
-| `ticketArchiveSession` | `true` | Archive the worker session after a ticket settles (no permanent sessions) | yes |
-| `ticketCleanup` | `false` | After done, remove the worktree and local ticket branch (unpushed commits without a PR are kept) | yes |
-| `ticketVerifyCommand` / `ticketVerifyTimeoutSec` | empty / `600` | Pre-commit command run in the worktree and its timeout (10–3600 s) | yes |
-| `ticketLabels` / `ticketMentions` / `ticketRepos` | `[]` | Trigger labels, mention strings and scanned repos (`owner/repo` or `platform:owner/repo`; Gongfeng may be nested) | yes |
-| `ticketPreset` / `ticketTimeoutSec` | `standard` / `1200` | Worker session preset and timeout (30–3600 s) | yes |
-| `github` / `gitee` / `gongfeng` | enabled | Per-platform `enabled`, `tokenRef`, `apiBase` (`ghCommand` for GitHub) | yes |
-| `stateDir` | `$LOCALAPPDATA/dsh-tracker` or `~/.dsh-tracker` | Audit, idempotency, cursors, local prefs, ticket queue and worktrees | no (`TRACKER_STATE_DIR` or YAML) |
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `writeEnabled` | `false` | Allow writes (UI and host routes) |
+| `agentWrites` | `false` | Allow `tracker` write actions (also needs `writeEnabled`) |
+| `dryRun` | `false` | All writes return a plan without upstream writes |
+| `allowRepos` | `[]` | Writable repository allowlist; **empty denies all writes** (safe default); `['*']` allows any repository (not recommended). Gongfeng supports nested `group/subgroup/repo` |
+| `allowHosts` | `[]` | Extra allowed API hostnames (needed for non-built-in hosts) |
+| `localRoots` | `[]` | Local scan roots (one absolute path per line) |
+| `localAttentionBehind` / `localAttentionNoUpstream` / `localAttentionStaleDays` | `false` / `false` / `0` | Extra attention rules |
+| `ticketsEnabled` | `false` | Enable the ticket engine |
+| `ticketAutoRun` | `false` | Start newly queued label/manual tickets immediately; mention tickets still need explicit approval |
+| `ticketAutoPr` | `false` | After the worker commits, push the ticket branch and open a PR/MR |
+| `ticketWaitForChecks` | `false` | Poll CI checks after the auto PR opens; records status only, never merges |
+| `ticketChecksTimeoutSec` / `ticketChecksIntervalSec` | `600` / `30` | CI poll timeout (60-3600s) and interval (10-300s) |
+| `ticketArchiveSession` | `true` | Archive the worker session after a ticket settles (no permanent sessions) |
+| `ticketCleanup` | `false` | After done, remove the worktree and local ticket branch (unpushed commits without a PR are kept) |
+| `ticketVerifyCommand` / `ticketVerifyTimeoutSec` | empty / `600` | Pre-commit command run in the worktree and its timeout (10–3600 s) |
+| `ticketLabels` / `ticketMentions` / `ticketRepos` | `[]` | Trigger labels, mention strings and scanned repos (`owner/repo` or `platform:owner/repo`; Gongfeng may be nested) |
+| `ticketPreset` / `ticketTimeoutSec` | `standard` / `1200` | Worker session preset and timeout (30–3600 s) |
+| `github` / `gitee` / `gongfeng` | enabled | Per-platform `enabled`, `tokenRef`, `apiBase` (`ghCommand` for GitHub) |
+| `stateDir` | `$LOCALAPPDATA/dsh-tracker` or `~/.dsh-tracker` | Audit, idempotency, cursors, local prefs, ticket queue and worktrees; not editable in Settings, use `TRACKER_STATE_DIR` or YAML |
 
-Example in the profile's `cordis.patch.yml`:
+The full key table, every writable field and the YAML reference live in the Settings section of [docs/API.md](./docs/API.md); local state files and write governance are in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md). Example in the profile's `cordis.patch.yml`:
 
 ```yaml
 - id: dsh-tracker
@@ -145,40 +156,18 @@ The plugin registers `tracker` with the DSH `tools` service and, when `skills` i
 
 ### Read actions
 
-| Action | Required | Purpose |
-| --- | --- | --- |
-| `status` | — | Connected accounts, write policy and capabilities |
-| `projects` | — | Visible repositories (optional `platform`, `q`, `page`, `limit`) |
-| `issues` / `issue` | `platform`, `project` (`number` for detail) | Issue list / detail with comments |
-| `pulls` / `pull` | `platform`, `project` (`number` for detail) | PR/MR list / detail with recent comments |
-| `pull_checks` | `platform`, `project`, `number` | CI checks for the PR head (`state=none` is not a pass) |
-| `pull_reviews` | same | Submitted reviews (GitHub, Gongfeng; Gitee unsupported) |
-| `pull_review_comments` | same | Inline review comments (GitHub, Gitee) |
-| `pull_readiness` | same | Read-only merge-readiness advice: `ready` / `blockers` / `warnings`; never merges |
-| `milestones` | `platform`, `project` | Milestone list (optional `state`) |
-| `local` / `local_repo` | — / `dir` | Local repository snapshot / detail |
-| `inbox` | — | Cross-repo read-only Waiting on me (GitHub; other platforms unsupported) |
-| `changes` / `changes_mark` | — | Changes since the last look / record the local cursor (GitHub data source; `changes_mark` writes local state only) |
-| `digest` | — | Weekly / standup Markdown (`days` 1–30, default 7; GitHub only) |
-| `milestone_progress` | — | Cross-repo milestone progress summary (optional `state`) |
+`status` / `projects` / `issues` / `issue` / `pulls` / `pull` / `pull_checks` / `pull_reviews` / `pull_review_comments` / `pull_readiness` / `milestones` / `local` / `local_repo` / `inbox` / `changes` / `changes_mark` / `digest` / `milestone_progress` / `tickets` / `ticket` / `flow`.
 
 ### Write actions
 
-`issue_create`, `issue_update`, `issue_comment`, `pull_create`, `pull_comment`, `pull_review_comment`, `pull_review`, `pull_merge`, `pull_close`, `pull_ready`, `milestone_create`, `milestone_update`, `milestone_delete`.
+`issue_create`, `issue_update`, `issue_comment`, `pull_create`, `pull_comment`, `pull_review_comment`, `pull_review`, `pull_merge`, `pull_close`, `pull_ready`, `milestone_create`, `milestone_update`, `milestone_delete`, `ticket_create`, `ticket_run`, `ticket_cancel`, `ticket_retry`, `ticket_poll`, `flow_start`.
 
-- Validation, write gates, `dryRun`, idempotency and audit use the same functions in `services/platform-actions` as the HTTP routes.
-- Pass `dryRun: true` for a plan, and `idempotencyKey` to replay a successful write within 24 hours.
-- `pull_merge` requires `expectedHeadSha`; a moved or unreadable head is refused.
-- Gongfeng only supports `method: "merge"`; Gitee reviews only support `force`; `pull_ready` is GitHub-only.
-- Write actions touch remote data only; they do not git commit, push or switch branches.
+- Validation, write gates, `dryRun`, idempotency and audit use the same functions as the HTTP routes; `dryRun: true` returns a plan, and a successful `idempotencyKey` retries replay the result (24 h).
+- `pull_merge` requires `expectedHeadSha`; `ticket_cancel` is a safety action outside the write gate; `flow_start` needs an open issue and dedupes by `flow:<platform>:<project>#<number>`.
+- Gongfeng only supports the `merge` method; Gitee reviews only support `force`; `pull_ready` is GitHub-only; Gongfeng MR creation sends no draft flag.
+- Write actions only touch remote data and never run git commit / push / branch switching.
 
-### Ticket and flow actions
-
-`tickets`, `ticket`, `ticket_create`, `ticket_run`, `ticket_cancel`, `ticket_retry`, `ticket_poll`, `flow`, `flow_start`.
-
-- Reads: `tickets`, `ticket`, `flow`. Other actions need `ticketsEnabled`, `writeEnabled`, `agentWrites` (on the tool side) and `allowRepos`.
-- `ticket_cancel` is a safety action: it still needs `ticketsEnabled` but is not behind the write gate.
-- `flow_start` needs an open issue and dedupes by `flow:<platform>:<project>#<number>`.
+The full action table, required arguments and platform differences are in [docs/API.md](./docs/API.md) and [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ## Ticket engine and flow
 
@@ -188,17 +177,16 @@ A ticket is a durable work item stored in `<stateDir>/tickets.json`. When enable
 2. `ticket_run` starts a worker session with cwd `<stateDir>/worktrees/<ticketId>` on branch `ticket/<ticketId>`. The base is fetched first; on failure it falls back to the local base and records a warning.
 3. After the worker ends, `ticketVerifyCommand` (if configured) runs before committing. Failure marks the ticket `failed` and skips commit, push, PR and result comment.
 4. The engine runs `git add -A && commit` in the worktree. With `ticketAutoPr` it pushes the ticket branch, opens a PR/MR and then comments on the source issue.
-5. It never auto-merges or bumps versions. The `ticket/<id>` branch and PR still need human review.
+5. On settle, the worker session is archived through the official Workspace API when `ticketArchiveSession` is on (default); failures only record a warning.
+6. It never auto-merges or bumps versions. The `ticket/<id>` branch and PR still need human review.
 
-- Trigger polling: open issues in `ticketRepos` carrying any `ticketLabels` entry, or comments containing any `ticketMentions` string (case-insensitive, own comments skipped), deduped via `seen`. With `ticketsEnabled && ticketRepos`, polling runs every 60 s; with `ticketAutoRun`, a 15 s pump consumes queued tickets.
+- Trigger polling: open issues in `ticketRepos` carrying any `ticketLabels` entry, or comments containing any `ticketMentions` string (case-insensitive, own comments skipped), deduped via `seen`; a 60 s poll runs when `ticketsEnabled && ticketRepos`, and a 15 s pump consumes queued tickets with `ticketAutoRun`.
 - Trust boundary: mention tickets default to `requiresApproval: true` and never auto-run, even with `ticketAutoRun: true`. A person must confirm through `ticket_run` or **Approve and run**. Worker sessions are pinned to `workspace-write`; the prompt treats issue/comment text as untrusted content.
-- Timeout / cancel: `ticketTimeoutSec` cancels the worker and marks the ticket failed. `ticket_cancel` stops queued/running tickets; `ticket_retry` accepts failed/cancelled/skipped.
-- `dryRun: true`: `ticket_create` returns a plan without writing the queue; `ticket_run`/`ticket_retry`/`ticket_poll` preview only. `runTicket` may commit locally but never pushes, opens a PR or comments.
-- `dir`: when supplied it must be an absolute path inside `localRoots` (or DSH workspace roots and their parents when `localRoots` is empty), otherwise `forbidden`.
-- Restart recovery: tickets left `running` by a previous process are marked failed and can be retried with `ticket_retry`.
-- Minimal flow view: `flow_start` creates a ticket and returns the flow; `flow` is read-only and reports stage, issue, ticket, worktree/branch, session, PR, readiness and next-step advice. Stages are derived from ticket fields; there is no extra state store.
-- Result comment and auto PR use idempotency keys `ticket-result:<id>` and `ticket-pr:<id>`. `Closes #N` is emitted only for GitHub auto PR bodies.
-- Platform notes: Gongfeng MR creation has no draft flag; Gitee/Gongfeng review and merge differences are listed in the capability table above.
+- Timeout / cancel / recovery: `ticketTimeoutSec` cancels the worker and marks the ticket failed; `ticket_cancel` stops queued/running tickets; `ticket_retry` accepts failed/cancelled/skipped; tickets left `running` after a restart are marked failed.
+- `dryRun: true` previews ticket creation and running; `dir` must be an absolute path inside `localRoots` (or DSH workspace roots and their parents when empty).
+- `flow` is read-only and reports stage, issue, ticket, worktree/branch, session, PR, readiness and next-step advice; result comments and auto PR use idempotency keys `ticket-result:<id>` and `ticket-pr:<id>`, and `Closes #N` is emitted only for GitHub auto PR bodies.
+
+Engine internals, state machine and idempotency keys live in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md); iteration and release process in [docs/ITERATION.md](./docs/ITERATION.md).
 
 ## Security boundaries
 
@@ -211,7 +199,7 @@ A ticket is a durable work item stored in `<stateDir>/tickets.json`. When enable
 
 ## Verification status
 
-Current test count, local automation results, live Gongfeng read-only evidence and unverified items live in [docs/VERIFICATION.md](./docs/VERIFICATION.md); this file does not restate the numbers.
+Current test count, local automation results, live Gongfeng and GitHub read-only evidence and unverified items live in [docs/VERIFICATION.md](./docs/VERIFICATION.md); this file does not restate the numbers.
 
 ## Development
 
@@ -231,7 +219,7 @@ pnpm run verify        # scripts/verify-package.mjs
 
 Source layout: `src/shared/` (contracts and platform metadata), `src/host/domain/` (pure domain logic), `src/host/services/` (application services), `src/host/platforms/` (adapters), `src/host/routes/` (HTTP routes), `src/host/tools/` (the `tracker` tool) and `src/client/` (React client). Tests live under `test/{platforms,domains,server,tickets,flows,client}`.
 
-`docs/DETAIL.md` and `docs/DETAIL.zh.md` are the one-image-line detail documents required by DSH, pointing only at `docs/preview.svg`. Usage documentation lives in this README and the locale `meta.description` strings.
+`docs/DETAIL.md` and `docs/DETAIL.zh.md` are the one-image-line detail documents required by DSH, pointing only at `docs/preview.svg`. Usage documentation lives in the READMEs and the locale `meta.description` strings.
 
 ---
 

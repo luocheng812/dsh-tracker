@@ -16,7 +16,7 @@ import {
   triggerKeyOf,
   addHistory
 } from './ticket-store.ts'
-import { ticketPolicy, ticketRepoList, validTicketProject, ticketHost } from '../domain/ticket-policy.ts'
+import { ticketPolicy, ticketRepoList, validTicketProject, ticketHost, safeBaseRef } from '../domain/ticket-policy.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import type { PlatformAdapter } from '../../shared/contracts.ts'
 import { commentOnIssueAction, createPullAction } from './platform-actions.ts'
@@ -31,6 +31,7 @@ import {
   runVerifyCommand,
   commitWorktree,
   actionDeps,
+  waitForTicketChecks,
   defaultBranchOf
 } from './ticket-runner.ts'
 
@@ -206,6 +207,26 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         baseSource = 'origin/'
       } catch {}
     }
+    // Explicit start-from (#7): a safe, optional ref on the ticket wins over the default base.
+    // An unsafe or unresolvable ref falls back to the default and records a warning.
+    let baseRefWarning: string | null = null
+    const explicitRef = safeBaseRef(ticket.baseRef)
+    if (ticket.baseRef !== undefined && ticket.baseRef !== null && ticket.baseRef !== '' && !explicitRef) {
+      baseRefWarning = 'baseRef ignored: not a safe ref (' + String(ticket.baseRef).slice(0, 80) + ')'
+    } else if (explicitRef) {
+      try {
+        const sha = (await runGit(repo.dir, ['rev-parse', '--verify', explicitRef + '^{commit}'])).trim()
+        if (!sha) throw new Error('empty sha')
+        baseSha = sha
+        baseRef = explicitRef
+        baseSource = 'baseRef:'
+      } catch (error: any) {
+        baseRefWarning =
+          'baseRef ' + explicitRef + ' could not be resolved, using ' + baseRef + ': ' + String(error?.message ?? error).slice(0, 150)
+      }
+    }
+    const warningParts = [baseFetchWarning, baseRefWarning].filter(Boolean)
+    const worktreeWarning = warningParts.join('; ') || null
     const branch = 'ticket/' + ticket.id
     const worktreePath = path.join(worktreesRoot(ctx, config), ticket.id)
     await fs.mkdir(worktreesRoot(ctx, config), { recursive: true })
@@ -220,11 +241,20 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       await runGit(repo.dir, ['branch', '-D', branch])
     } catch {}
     await runGit(repo.dir, ['worktree', 'add', '-b', branch, worktreePath, baseRef], { timeout: 60000 })
-    worktree = { path: worktreePath, branch, baseBranch, baseSha, baseSource: baseSource + baseBranch, baseFetched, repoDir: repo.dir }
+    worktree = {
+      path: worktreePath,
+      branch,
+      baseBranch,
+      baseSha,
+      baseRef,
+      baseSource,
+      baseFetched,
+      repoDir: repo.dir
+    }
     ticket = await patchTicket(ctx, config, ticket.id, {
       worktree,
-      ...(baseFetchWarning ? { warning: baseFetchWarning } : {}),
-      history: addHistory(ticket, 'running', 'worktree ' + branch + ' @ ' + baseSha.slice(0, 10) + ' (' + baseSource + baseBranch + ')')
+      ...(worktreeWarning ? { warning: worktreeWarning } : {}),
+      history: addHistory(ticket, 'running', 'worktree ' + branch + ' @ ' + baseSha.slice(0, 10) + ' (' + baseSource + baseRef + ')')
     })
     // A cancel can land after queued->running but before the worker session exists.
     if (await isTicketCancelled(ctx, config, ticket.id)) {
@@ -408,6 +438,47 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       }
     }
 
+    // CI wait gate (#7): after autoPr opened a PR, poll its head checks read-only until they settle.
+    // Failure/timeout/error only add a warning; the ticket is still finalized as done and never merged.
+    let checksWarning: string | null = null
+    if (pr?.number && policy.waitForChecks && canWrite && !ticket.dryRun) {
+      let checks: any = null
+      try {
+        checks = await waitForTicketChecks(ctx, config, deps, ticket, pr, {
+          timeoutSec: policy.checksTimeoutSec,
+          intervalSec: policy.checksIntervalSec,
+          isCancelled,
+          signal
+        })
+      } catch (error: any) {
+        checks = {
+          state: 'error',
+          checks: [],
+          at: new Date().toISOString(),
+          timedOut: false,
+          error: String(error?.message ?? error).slice(0, 300)
+        }
+      }
+      const ok = checks.state === 'success'
+      const note =
+        'CI checks ' +
+        checks.state +
+        ' for PR #' +
+        pr.number +
+        ' (' +
+        (checks.checks?.length ?? 0) +
+        ' item(s))' +
+        (checks.timedOut ? ' [timed out]' : '') +
+        (checks.cancelled ? ' [cancelled]' : '') +
+        (checks.error ? ': ' + checks.error : '')
+      ticket = await patchTicket(ctx, config, ticket.id, {
+        checks,
+        history: addHistory(ticket, ticket.state, note)
+      })
+      if (!ok) checksWarning = 'CI checks ' + checks.state + ' for PR #' + pr.number + (checks.error ? ': ' + checks.error : '')
+      if (await isCancelled()) return await settleCancelled('cancelled while waiting for CI checks')
+    }
+
     // Result comment back to the source issue (when the ticket came from one).
     let commentUrl: string | null = null
     let commentWarning: string | null = null
@@ -455,7 +526,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       const current = data.tickets[index]
       if (current.state === 'cancelled') return current
       const now = new Date().toISOString()
-      const warning = [baseFetchWarning, prWarning, commentWarning].filter(Boolean).join('; ') || null
+      const warning = [worktreeWarning, prWarning, checksWarning, commentWarning].filter(Boolean).join('; ') || null
       const next = {
         ...current,
         state: 'done',

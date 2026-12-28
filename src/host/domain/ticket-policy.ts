@@ -11,14 +11,33 @@ export function validTicketProject(project: unknown, platform = 'github'): boole
   return isValidProjectPath(platform, project)
 }
 
+/**
+ * Explicit worktree start ref (#7): only plain branch/remote refs, no option injection or path
+ * escapes. `origin/main`, `main`, `release/1.2` are fine; `..`, backslashes, whitespace,
+ * `?`, `#`, `%` and a leading `-` are not. Invalid refs fall back to the default base with a warning.
+ */
+export function safeBaseRef(ref: unknown): string | null {
+  const text = typeof ref === 'string' ? ref.trim() : ''
+  if (!text || text.length > 200) return null
+  if (text.startsWith('-') || text.includes('..') || !/^[A-Za-z0-9._/-]+$/.test(text)) return null
+  if (text.startsWith('/') || text.endsWith('/') || text.includes('//') || text.startsWith('./') || text.endsWith('/.')) return null
+  for (const segment of text.split('/')) {
+    if (!segment || segment === '.' || segment.startsWith('-') || segment.endsWith('.')) return null
+  }
+  return text
+}
+
 export interface TicketPolicyConfig {
   enabled: boolean
   autoPr: boolean
+  waitForChecks: boolean
   autoRun: boolean
   cleanup: boolean
   archiveSession: boolean
   verifyCommand: string
   verifyTimeoutSec: number
+  checksTimeoutSec: number
+  checksIntervalSec: number
   labels: string[]
   mentions: string[]
   repos: string[]
@@ -32,6 +51,8 @@ export function ticketPolicy(config: any = {}): TicketPolicyConfig {
   return {
     enabled: config.ticketsEnabled === true,
     autoPr: config.ticketAutoPr === true,
+    // CI wait gate (#7): poll the draft PR's checks read-only until they settle. Never merges.
+    waitForChecks: config.ticketWaitForChecks === true,
     autoRun: config.ticketAutoRun === true,
     cleanup: config.ticketCleanup === true,
     // Archive the worker DSH session once the ticket settles (default on): a ticket run must not
@@ -44,6 +65,14 @@ export function ticketPolicy(config: any = {}): TicketPolicyConfig {
       Number.isFinite(Number(config.ticketVerifyTimeoutSec)) && Number(config.ticketVerifyTimeoutSec) > 0
         ? Math.min(3600, Math.max(10, Number(config.ticketVerifyTimeoutSec)))
         : 600,
+    checksTimeoutSec:
+      Number.isFinite(Number(config.ticketChecksTimeoutSec)) && Number(config.ticketChecksTimeoutSec) > 0
+        ? Math.min(3600, Math.max(60, Number(config.ticketChecksTimeoutSec)))
+        : 600,
+    checksIntervalSec:
+      Number.isFinite(Number(config.ticketChecksIntervalSec)) && Number(config.ticketChecksIntervalSec) > 0
+        ? Math.min(300, Math.max(10, Number(config.ticketChecksIntervalSec)))
+        : 30,
     labels: list(config.ticketLabels),
     mentions: list(config.ticketMentions),
     repos: list(config.ticketRepos),

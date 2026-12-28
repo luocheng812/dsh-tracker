@@ -56,6 +56,7 @@
 | `allowRepos: []` 拒绝所有写（0.1.2 起；显式 `['*']` 才不限制） | 收紧为当前可写仓库列表；`allowRepos` 同时约束写 PR、回帖和可删源分支；工单显式 `dir` 限制在 `localRoots` / DSH 工作区根内 |
 | 外部评论作为指令注入工单 worker | mention 工单 `requiresApproval: true`，即使 `ticketAutoRun: true` 也不自动运行；worker 会话固定在 `workspace-write` 沙箱；prompt 标注不可信内容。仍建议 `ticketMentions` 按需开启 |
 | 标签误触发批量 worker | `ticketLabels` 只放受控标签；`ticketAutoRun: false`；按需人工 `ticket_run`；标签用完即摘 |
+| CI 等待闸超时或失败 | 只写工单 `checks` 与 warning，`done` 状态不变、不自动合并；`ticketChecksTimeoutSec` / `ticketChecksIntervalSec` 限制轮询时长与频率 |
 | 工单写门 / `dryRun` 绕过 | HTTP 路由、工具、工单引擎共用 platform actions 与 write gateway；`dryRun` 不 push、不开 PR、不回帖；push 记 `ticket.push` 审计 |
 | worker 改版本、CI 或敏感文件 | 引擎会自动 `git add -A` 并提交；依赖 `ticketVerifyCommand`、CI、PR 人工 diff 审查。不要把敏感写权限交给 agent |
 | 多 DSH 进程共享 stateDir | 工单队列锁只在进程内生效；同一 stateDir 只让一个 DSH 实例跑工单 |
@@ -90,7 +91,7 @@
 4. 评审与合并仍由人执行：`pull_ready`（仅 GitHub）→ read checks → `pull_merge`。永不自动合并。
 5. 清理由 `ticketCleanup` 控制在 done 后执行；flow 的阶段只是建议，不驱动额外状态。
 
-当前 flow `stage` 取值：`queued`、`running`、`verification-failed`、`awaiting-pr`、`pr-open`、`pr-draft`、`pr-blocked`、`pr-ready`、`pr-merged`、`cleaned`、`failed`、`cancelled`、`skipped`。
+当前 flow `stage` 取值：`queued`、`running`、`verification-failed`、`awaiting-pr`、`pr-open`、`pr-draft`、`pr-blocked`、`pr-ready`、`checks-waiting`、`checks-failed`、`pr-merged`、`cleaned`、`failed`、`cancelled`、`skipped`。`checks-waiting` / `checks-failed` 由 `ticketWaitForChecks` 的 CI 轮询结果派生；合入仍由人决定，引擎永不调用合并。
 
 ## 关联文档
 

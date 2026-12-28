@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { PlatformError } from '../platforms/errors.ts'
 import { scanRepos, dirWithinScanRoots } from './localgit.ts'
 import { createWriteGateway } from './writegateway.ts'
+import { splitProject } from './project.ts'
 import { policyOf, buildRegistry, defaultLoadAccounts } from './policy.ts'
 import { patchTicket, addHistory, getTicket } from './ticket-store.ts'
 import { ticketPolicy } from '../domain/ticket-policy.ts'
@@ -317,6 +318,93 @@ export async function commitWorktree(worktree: any, ticket: any): Promise<{ chan
   const count = Number(countText.trim()) || 0
   const stat = (await runGit(worktree.path, ['diff', '--stat', worktree.baseSha + '..HEAD'])).trim()
   return { changes: status.trim() !== '', commits: count, stat: stat.slice(-2000) }
+}
+
+/**
+ * CI wait gate (#7): poll the PR head checks through the same read-only adapter capability as
+ * action=pull_checks (adapter.getPullChecks). Bounded by timeoutSec, polling every intervalSec,
+ * aborting on cancel/signal/error. Purely advisory: never merges and never changes ticket state.
+ */
+export async function waitForTicketChecks(
+  ctx: any,
+  config: any,
+  deps: any,
+  ticket: any,
+  pr: any,
+  {
+    timeoutSec,
+    intervalSec,
+    isCancelled,
+    signal
+  }: { timeoutSec: number; intervalSec: number; isCancelled: () => Promise<boolean>; signal?: AbortSignal }
+): Promise<any> {
+  const startedAt = Date.now()
+  const deadline = startedAt + Math.max(1, timeoutSec) * 1000
+  const intervalMs = Math.max(1, intervalSec) * 1000
+  const number = String(pr?.number ?? '')
+  let adapter: any = null
+  let ref: any = null
+  let lastChecks: any = null
+  let error: string | null = null
+  let timedOut = false
+  let cancelled = false
+  try {
+    const { registry } = await actionDeps(ctx, config, deps)
+    adapter = (await registry()).byPlatform(ticket.platform)
+    ref = splitProject(ticket.platform, ticket.project)
+    if (typeof adapter.getPullChecks !== 'function') throw new Error(ticket.platform + ' does not report pull request checks')
+  } catch (cause: any) {
+    error = String(cause?.message ?? cause).slice(0, 300)
+  }
+  const settledStates = ['success', 'failure']
+  while (!error && !cancelled && !timedOut && Date.now() < deadline) {
+    try {
+      const value = await adapter.getPullChecks(ref, number)
+      lastChecks = value
+      const state = String(value?.state ?? 'none')
+      // Every check must be complete (status=completed and a non-pending conclusion), or the
+      // platform rollup state must already be a terminal state (success/failure).
+      const checks = Array.isArray(value?.checks) ? value.checks : []
+      const allDone =
+        checks.length > 0 && checks.every((c: any) => c?.status === 'completed' && c?.conclusion !== 'pending' && c?.conclusion != null)
+      if (settledStates.includes(state) || allDone) break
+    } catch (cause: any) {
+      error = String(cause?.message ?? cause).slice(0, 300)
+      break
+    }
+    if (await isCancelled()) {
+      cancelled = true
+      break
+    }
+    if (signal?.aborted) {
+      cancelled = true
+      break
+    }
+    const waitMs = Math.min(intervalMs, Math.max(0, deadline - Date.now()))
+    if (waitMs <= 0) break
+    await sleep(waitMs)
+    if (await isCancelled()) cancelled = true
+    else if (signal?.aborted) cancelled = true
+  }
+  if (!error && !cancelled && Date.now() >= deadline && lastChecks) timedOut = true
+  const state =
+    timedOut || cancelled || error ? (error ? 'error' : cancelled ? 'cancelled' : 'timeout') : String(lastChecks?.state ?? 'none')
+  return {
+    state,
+    checks: (Array.isArray(lastChecks?.checks) ? lastChecks.checks : []).map((c: any) => ({
+      name: String(c?.name ?? ''),
+      status: String(c?.status ?? ''),
+      conclusion: c?.conclusion == null ? null : String(c.conclusion),
+      url: String(c?.url ?? '')
+    })),
+    at: new Date().toISOString(),
+    timedOut,
+    ...(cancelled ? { cancelled: true } : {}),
+    ...(error ? { error } : {}),
+    ...(lastChecks?.sha ? { sha: String(lastChecks.sha) } : {}),
+    prNumber: number,
+    elapsedMs: Date.now() - startedAt
+  }
 }
 
 /** Dependencies for the shared platform-action services (same write gateway as the HTTP routes). */
