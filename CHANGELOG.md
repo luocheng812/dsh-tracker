@@ -4,6 +4,10 @@ dsh-tracker 的重要变更，遵循 [Keep a Changelog](https://keepachangelog.c
 
 ## [Unreleased]
 
+_尚未有未发布改动。_
+
+## [0.1.3] - 2026-12-29
+
 ### Added
 
 - 工单新增可选 `baseRef`（如 `origin/main`）作为 worktree 起始 ref，`ticket_create` / `flow_start` 均可指定，非法或无法解析时回落默认基线并记 warning。

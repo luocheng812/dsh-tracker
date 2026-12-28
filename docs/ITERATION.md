@@ -68,7 +68,7 @@
 - 本节是发版与回滚流程的唯一来源；版本变更内容只看 [CHANGELOG.md](../CHANGELOG.md)。
 - 普通 PR 不修改 `package.json#version` 和已发布 CHANGELOG 段；改动先写入 `CHANGELOG.md` 的 `Unreleased`。
 - 发版由独立提交完成：更新 `package.json`、`CHANGELOG.md`、README 版本行；运行 `pnpm run check && pnpm run verify` 后打附注 tag `vX.Y.Z`，推送 `main` 与 tag。
-- 当前版本线从 `v0.1.0` 开始（0.1.1、0.1.2 已发布）；更早的 JS 历史属于重写前备份，不在当前仓库历史中。
+- 当前版本线从 `v0.1.0` 开始（0.1.1、0.1.2、0.1.3 已发布）；更早的 JS 历史属于重写前备份，不在当前仓库历史中。
 - 回滚策略：未合并的坏 PR 关闭；已合并的用 revert 提交修复，避免直接 force-push `main`。工单失败留下的 worktree / 分支可人工清理。
 
 ## 用 dsh-tracker 自驱流程
