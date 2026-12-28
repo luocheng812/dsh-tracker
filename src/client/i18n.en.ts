@@ -426,6 +426,13 @@ export const EN: Dict = {
     'When the 60s poller finds a new ticket, start its worker session immediately (otherwise the ticket only queues until ticket_run or the Run button). @mention tickets come from external comment text and never auto-run: a person must confirm them with ticket_run / Run.',
   'settings.ticketAutoPr': 'Auto draft PR (ticketAutoPr)',
   'settings.ticketAutoPr.hint': 'After the worker commit, push the branch and open a draft PR. Requires writeEnabled; never auto-merges.',
+  'settings.ticketWaitForChecks': 'Wait for PR CI checks (ticketWaitForChecks)',
+  'settings.ticketWaitForChecks.hint':
+    'After a draft PR is opened, poll the PR head CI through the read-only pull_checks equivalent until settled / timeout / cancel / error and record the result on ticket.checks. A failure or timeout only adds a warning, the ticket stays done; never auto-merges.',
+  'settings.ticketChecksTimeoutSec': 'CI wait timeout (seconds, ticketChecksTimeoutSec)',
+  'settings.ticketChecksTimeoutSec.hint': '60–3600 seconds, default 600. A timeout only adds a warning and never flips the ticket state.',
+  'settings.ticketChecksIntervalSec': 'CI poll interval (seconds, ticketChecksIntervalSec)',
+  'settings.ticketChecksIntervalSec.hint': '10–300 seconds, default 30.',
   'settings.ticketVerifyCommand': 'Pre-commit acceptance command (ticketVerifyCommand)',
   'settings.ticketVerifyCommand.hint':
     'Optional. After the worker ends and before the engine commits, run this command in the ticket worktree (through the shell); a non-zero exit fails the ticket with no commit/push. Empty means relying on the worker’s own tests.',

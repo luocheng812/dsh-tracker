@@ -918,3 +918,81 @@ test('ticket_sessions_archive is a local-only one-shot cleanup with dryRun', asy
   assert.match(out, /历史工单会话归档/)
   assert.match(out, /归档成功: 0/)
 })
+
+test('flow tool derives checks-waiting / checks-failed stages and shows a CI summary', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-flow-checks'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true }
+  const { createTicket, patchTicket } = await import('../../src/host/services/tickets.ts')
+  const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'CI flow', number: 5 })
+  const deps = { ctx, config, loadAccounts: async () => [], fetchImpl: async () => json({}) }
+  const waiting = await patchTicket(ctx, config, ticket.id, {
+    state: 'done',
+    prNumber: 77,
+    checks: {
+      state: 'pending',
+      checks: [{ name: 'ci', status: 'in_progress', conclusion: null, url: '' }],
+      at: '2026-01-01T00:00:00Z',
+      timedOut: false
+    }
+  })
+  assert.ok(waiting)
+  const out1 = await runTracker({ action: 'flow', ticketId: ticket.id }, {}, deps)
+  assert.match(out1, /checks-waiting/)
+  assert.match(out1, /- CI: pending · 1 项/)
+  assert.match(out1, /## CI 检查/)
+  assert.match(out1, /\[in_progress\] ci/)
+  await patchTicket(ctx, config, ticket.id, {
+    checks: {
+      state: 'failure',
+      checks: [{ name: 'ci', status: 'completed', conclusion: 'failure', url: 'https://ci.example/1' }],
+      at: '2026-01-01T00:01:00Z',
+      timedOut: false
+    }
+  })
+  const out2 = await runTracker({ action: 'flow', ticketId: ticket.id }, {}, deps)
+  assert.match(out2, /checks-failed/)
+  assert.match(out2, /- CI: failure · 1 项/)
+  assert.match(out2, /https:\/\/ci.example\/1/)
+  await patchTicket(ctx, config, ticket.id, {
+    checks: {
+      state: 'success',
+      checks: [{ name: 'ci', status: 'completed', conclusion: 'success', url: '' }],
+      at: '2026-01-01T00:02:00Z',
+      timedOut: false
+    }
+  })
+  const out3 = await runTracker({ action: 'flow', ticketId: ticket.id }, {}, deps)
+  assert.doesNotMatch(out3, /checks-waiting|checks-failed/)
+  assert.match(out3, /- CI: success · 1 项/)
+  fs.rmSync(state, { recursive: true, force: true })
+})
+
+test('baseRef is accepted by ticket_create / flow_start and rejected when unsafe', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-baseref-tool'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true }
+  const deps = { ctx, config, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
+  const out = await runTracker(
+    { action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'with base', baseRef: 'origin/main' },
+    {},
+    deps
+  )
+  assert.match(out, /已创建/)
+  const { listTickets } = await import('../../src/host/services/tickets.ts')
+  const listed = await listTickets(ctx, config, {})
+  assert.equal(listed.items[0].baseRef, 'origin/main')
+  for (const bad of ['../etc', '-x', 'a\\b', 'a b', 'a?b']) {
+    await assert.rejects(
+      () => runTracker({ action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'bad', baseRef: bad }, {}, deps),
+      /baseRef must be a plain branch\/remote ref/
+    )
+    await assert.rejects(
+      () => runTracker({ action: 'flow_start', platform: 'github', project: 'alice/demo', number: 5, baseRef: bad }, {}, deps),
+      /baseRef must be a plain branch\/remote ref/
+    )
+  }
+  fs.rmSync(state, { recursive: true, force: true })
+})

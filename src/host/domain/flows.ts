@@ -22,6 +22,8 @@ export const FLOW_STAGES = [
   'pr-draft',
   'pr-blocked',
   'pr-ready',
+  'checks-waiting',
+  'checks-failed',
   'pr-merged',
   'cleaned',
   'failed',
@@ -39,6 +41,9 @@ export function stageOfTicket(ticket: any): string {
   if (ticket.state === 'skipped') return 'skipped'
   if (ticket.state === 'done') {
     if (!ticket.prNumber) return 'awaiting-pr'
+    const checksState = String(ticket.checks?.state ?? '')
+    if (ticket.checks && ticket.prNumber && ['pending', 'none'].includes(checksState)) return 'checks-waiting'
+    if (ticket.checks && ['failure', 'error', 'timeout', 'cancelled'].includes(checksState)) return 'checks-failed'
     if (ticket.cleanup && ticket.cleanup.done === true) return 'cleaned'
     return 'pr-open'
   }

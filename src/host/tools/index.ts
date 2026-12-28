@@ -120,6 +120,11 @@ export const TRACKER_TOOL = {
         description:
           'Absolute local repository directory (required for action=local_repo; optional filter for action=local; ticket_create only accepts a path inside localRoots / DSH workspace roots).'
       },
+      baseRef: {
+        type: 'string',
+        description:
+          'Optional explicit worktree start-from ref for ticket_create / flow_start (e.g. origin/main); validated by safeBaseRef, invalid refs fall back to the default base with a warning.'
+      },
       page: { type: 'integer', description: 'Page number (default 1).' },
       limit: { type: 'integer', description: 'Items per page (default 30, max 100).' },
       title: {

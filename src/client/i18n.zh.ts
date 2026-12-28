@@ -375,6 +375,13 @@ export const ZH: Dict = {
     '自动轮询发现新工单时立刻交给 worker 会话（否则只入队列，等 ticket_run 或界面点运行）。@提及 触发的工单来自外部评论，永远不会自动运行：必须先人工确认（ticket_run / 界面「运行」）。',
   'settings.ticketAutoPr': '自动开草稿 PR（ticketAutoPr）',
   'settings.ticketAutoPr.hint': 'worker 改动提交后自动 push 分支并开 draft PR。需要 writeEnabled；不自动合并。',
+  'settings.ticketWaitForChecks': '等待 PR 的 CI 检查（ticketWaitForChecks）',
+  'settings.ticketWaitForChecks.hint':
+    '开出 draft PR 后，用只读的 pull_checks 等价能力轮询该 PR head 的 CI，直到完成 / 超时 / 取消 / 出错，结果记入工单 checks。失败或超时只记提醒，工单仍为 done；绝不自动合并。',
+  'settings.ticketChecksTimeoutSec': 'CI 等待超时（秒，ticketChecksTimeoutSec）',
+  'settings.ticketChecksTimeoutSec.hint': '60–3600 秒，默认 600。超时只记提醒，不翻转工单状态。',
+  'settings.ticketChecksIntervalSec': 'CI 轮询间隔（秒，ticketChecksIntervalSec）',
+  'settings.ticketChecksIntervalSec.hint': '10–300 秒，默认 30。',
   'settings.ticketVerifyCommand': '提交前验收命令（ticketVerifyCommand）',
   'settings.ticketVerifyCommand.hint':
     '可选。worker 结束后、引擎提交前，在工单 worktree 里执行这条命令（通过 shell）；退出码非 0 则工单失败、不提交不 push。留空则只依赖 worker 自己跑的测试。',

@@ -14,6 +14,7 @@ const DOC_INDEX = [
   'README.en.md',
   'README.zh.md',
   'CHANGELOG.md',
+  'docs/DOCS_STANDARD.md',
   'docs/API.md',
   'docs/ARCHITECTURE.md',
   'docs/ITERATION.md',
@@ -30,6 +31,7 @@ test('every indexed document exists; README navigation is the single documentati
     'docs/ARCHITECTURE.md',
     'docs/ITERATION.md',
     'docs/VERIFICATION.md',
+    'docs/DOCS_STANDARD.md',
     'CHANGELOG.md'
   ])
     assert.ok(
@@ -42,10 +44,10 @@ test('every indexed document exists; README navigation is the single documentati
 
 test('CHANGELOG is strictly descending, has exactly one Unreleased and no non-version H2 sections', () => {
   const lines = read('CHANGELOG.md').split('\n')
-  const versions = lines.filter((l) => /^## (?:Unreleased|\d+\.\d+\.\d+)/.test(l))
-  assert.equal(versions[0], '## Unreleased')
-  assert.equal(versions.filter((v) => v === '## Unreleased').length, 1)
-  const released = versions.slice(1).map((v) => /^## (\d+\.\d+\.\d+)/.exec(v)![1])
+  const versions = lines.filter((l) => /^## (?:\[Unreleased\]|\[\d+\.\d+\.\d+\] - \d{4}-\d{2}-\d{2})/.test(l))
+  assert.equal(versions[0], '## [Unreleased]')
+  assert.equal(versions.filter((v) => v === '## [Unreleased]').length, 1)
+  const released = versions.slice(1).map((v) => /^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})/.exec(v)![1])
   assert.deepEqual(
     released,
     [...released].sort((a, b) => {
@@ -64,7 +66,7 @@ test('published version references agree with package.json#version', () => {
   for (const rel of ['README.md', 'README.en.md', 'docs/ARCHITECTURE.md', 'docs/VERIFICATION.md'])
     assert.ok(read(rel).includes(version), rel + ' must mention current version ' + version)
   // Historical versions in CHANGELOG are records, not current-version claims.
-  assert.ok(read('CHANGELOG.md').includes('## ' + version))
+  assert.ok(read('CHANGELOG.md').includes('## [' + version + '] - '))
 })
 
 test('current test count lives only in VERIFICATION.md (outside of dated changelog records)', () => {
@@ -86,4 +88,40 @@ test('release process lives only in ITERATION.md; verification status has one ow
   assert.ok(!read('CHANGELOG.md').includes('## Release process'))
   assert.ok(read('docs/VERIFICATION.md').includes('唯一来源'))
   assert.ok(!/355 个测试|352 pass/.test(read('README.en.md')))
+})
+
+test('CHANGELOG uses only the six allowed H3 categories in non-decreasing order', () => {
+  const allowed = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security']
+  const lines = read('CHANGELOG.md').split('\n')
+  let ranks: number[] = []
+  const checkSection = () => {
+    for (let i = 1; i < ranks.length; i++) assert.ok(ranks[i] > ranks[i - 1], 'H3 categories must be in fixed order within each version')
+    ranks = []
+  }
+  for (const line of lines) {
+    if (/^## /.test(line)) checkSection()
+    else if (/^### /.test(line)) {
+      const rank = allowed.indexOf(line.slice(4))
+      assert.ok(rank >= 0, 'unexpected CHANGELOG H3: ' + line)
+      ranks.push(rank)
+    }
+  }
+  checkSection()
+})
+
+test('README.md and README.en.md have matching H2/H3 section counts and structure', () => {
+  const sections = (rel: string) =>
+    read(rel)
+      .split('\n')
+      .filter((l) => /^#{2,3} /.test(l))
+      .map((l) => (/^### /.test(l) ? 3 : 2))
+  const zh = sections('README.md')
+  const en = sections('README.en.md')
+  assert.deepEqual(en, zh, 'English README section levels must match the Chinese README one by one')
+  assert.equal(zh.filter((n) => n === 2).length, en.filter((n) => n === 2).length)
+  assert.equal(zh.filter((n) => n === 3).length, en.filter((n) => n === 3).length)
+})
+
+test('README navigation links the documentation standard', () => {
+  assert.ok(read('README.md').includes('](./docs/DOCS_STANDARD.md)'))
 })

@@ -1,6 +1,6 @@
 /** Flow start service: open issue → deduped ticket (optional immediate worker). Shared by HTTP route and tracker tool. */
 import { PlatformError } from '../platforms/errors.ts'
-import { ticketPolicy, validTicketProject } from '../domain/ticket-policy.ts'
+import { safeBaseRef, ticketPolicy, validTicketProject } from '../domain/ticket-policy.ts'
 import { createTicket } from './tickets.ts'
 import { queueTicketRun } from './tickets.ts'
 import { buildFlow } from '../domain/flows.ts'
@@ -38,6 +38,7 @@ export interface FlowStartBody {
   project?: string
   number?: unknown
   dir?: string | null
+  baseRef?: string | null
   run?: boolean
 }
 
@@ -54,6 +55,9 @@ export async function startFlow(deps: FlowStartDeps, body: FlowStartBody): Promi
   deps.gateway.assertWriteAllowed(platform, project)
   const number = body.number === undefined || body.number === null || body.number === '' ? '' : String(body.number)
   if (!/^\d+$/.test(number)) throw new PlatformError('invalid', 'number (the issue number) is required for flow_start')
+  if (body.baseRef !== undefined && body.baseRef !== null && body.baseRef !== '' && !safeBaseRef(body.baseRef)) {
+    throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
+  }
   if (deps.gateway.isDryRun(body)) {
     return {
       dryRun: true,
@@ -64,6 +68,7 @@ export async function startFlow(deps: FlowStartDeps, body: FlowStartBody): Promi
         project,
         number,
         dir: body.dir ?? null,
+        ...(safeBaseRef(body.baseRef) ? { baseRef: safeBaseRef(body.baseRef) } : {}),
         willQueue: true,
         willStartWorker: body.run === true
       }
@@ -88,6 +93,7 @@ export async function startFlow(deps: FlowStartDeps, body: FlowStartBody): Promi
     issueUrl: issue.webUrl ?? '',
     instructionSource: 'flow-issue',
     dir: body.dir,
+    baseRef: body.baseRef,
     trigger: 'manual',
     triggerKey: 'flow:' + platform + ':' + project + '#' + number
   })

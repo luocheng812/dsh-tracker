@@ -15,7 +15,7 @@ import {
   approveTicket,
   archiveTicketSessions
 } from '../services/tickets.ts'
-import { validTicketProject } from '../domain/ticket-policy.ts'
+import { safeBaseRef, validTicketProject } from '../domain/ticket-policy.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import { PREFIX, jsonResponse, type RouteContext } from './context.ts'
 
@@ -84,6 +84,9 @@ export function registerTicketRoutes(r: RouteContext): void {
       // Validate the target first so a malformed request is a 400, not a misleading 403.
       if (!PLATFORM_IDS.includes(body.platform) || !validTicketProject(body.project, body.platform)) {
         throw new PlatformError('invalid', 'ticket needs platform (' + PLATFORM_IDS.join('|') + ') and project (owner/repo)')
+      }
+      if (body.baseRef !== undefined && body.baseRef !== null && body.baseRef !== '' && !safeBaseRef(body.baseRef)) {
+        throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
       }
       gate(body.platform, body.project)
       // dryRun (config-level or per-request): validate and return a plan only — never write tickets.json.

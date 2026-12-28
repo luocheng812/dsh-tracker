@@ -4,6 +4,7 @@ import { runAsAgent, assertWritePolicy } from '../services/writegateway.ts'
 import { createWriteGateway } from '../services/writegateway.ts'
 import { startFlow } from '../services/flow-start.ts'
 import { PlatformError } from '../platforms/errors.ts'
+import { safeBaseRef } from '../domain/ticket-policy.ts'
 import { loadFlow } from '../domain/flows.ts'
 import { buildRegistry } from '../services/policy.ts'
 import { resolveAccountsWithCli } from '../services/config.ts'
@@ -156,6 +157,9 @@ export async function runTrackerTickets(
   if (action === 'flow_start') {
     const number = String(args.number ?? '')
     if (!/^\d+$/.test(number)) throw new PlatformError('invalid', 'number (issue number) is required for flow_start')
+    if (args.baseRef !== undefined && args.baseRef !== null && args.baseRef !== '' && !safeBaseRef(args.baseRef)) {
+      throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
+    }
     const actor = { agent: exec?.agent?.id ? String(exec.agent.id) : undefined, callId: exec?.callId ? String(exec.callId) : undefined }
     const policy = policyOf(config)
     const gateway = createWriteGateway({ ctx, config, policy })
@@ -169,6 +173,7 @@ export async function runTrackerTickets(
           project: args.project,
           number,
           dir: args.dir,
+          baseRef: args.baseRef,
           run: args.run === true,
           ...(isDry ? { dryRun: true } : {})
         }
@@ -194,6 +199,9 @@ export async function runTrackerTickets(
   }
   if (action === 'ticket_create') {
     assertWritePolicy(gov, String(args.platform ?? ''), String(args.project ?? ''))
+    if (args.baseRef !== undefined && args.baseRef !== null && args.baseRef !== '' && !safeBaseRef(args.baseRef)) {
+      throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
+    }
     const created = await createTicket(ctx, config, {
       platform: args.platform,
       project: args.project,
@@ -201,6 +209,7 @@ export async function runTrackerTickets(
       instruction: args.body ?? args.instruction ?? '',
       number: args.number,
       dir: args.dir,
+      baseRef: args.baseRef,
       trigger: 'manual',
       issueUrl: args.issueUrl ?? '',
       dryRun: isDry
@@ -346,8 +355,18 @@ async function runFlowRead(args: any, { ctx, config = {}, loadAccounts, fetchImp
     adapter = buildRegistry(accounts, policyOf(config), { fetchImpl }).adapters.find((a) => a.platform === ticket.platform) ?? null
   } catch {}
   const flow = await loadFlow(adapter, ticket)
+  const checks = ticket.checks && typeof ticket.checks === 'object' ? ticket.checks : null
+  const checksState = String(checks?.state ?? '')
+  // Stage (#7): while the PR is open and the CI wait gate has not settled (or failed/timed out),
+  // surface a dedicated checks stage. Merge stays a human decision, never an automatic step.
+  const derivedStage =
+    checks && ticket.prNumber && ['pending', 'none'].includes(checksState)
+      ? 'checks-waiting'
+      : checks && ['failure', 'error', 'timeout', 'cancelled'].includes(checksState)
+        ? 'checks-failed'
+        : flow.stage
   const lines = [
-    '# flow ' + (flow.ticketId ?? '') + ' · ' + flow.stage,
+    '# flow ' + (flow.ticketId ?? '') + ' · ' + derivedStage,
     '',
     '- issue: ' +
       (flow.number ? flow.platform + ':' + flow.project + ' #' + flow.number : '(none)') +
@@ -371,6 +390,24 @@ async function runFlowRead(args: any, { ctx, config = {}, loadAccounts, fetchImp
         (flow.pr.isDraft ? ' (draft)' : '') +
         (flow.pr.mergeable != null ? ' · mergeable ' + flow.pr.mergeable : '')
       : '- PR: (none yet)',
+    checks
+      ? '- CI: ' +
+        checksState +
+        ' · ' +
+        (Array.isArray(checks.checks) ? checks.checks.length : 0) +
+        ' 项' +
+        (checks.timedOut ? ' · timedOut' : '') +
+        (checks.cancelled ? ' · cancelled' : '') +
+        (checks.at ? ' · ' + String(checks.at).slice(0, 19).replace('T', ' ') : '') +
+        (checks.error ? ' · ' + String(checks.error).slice(0, 200) : '')
+      : '',
+    checks && Array.isArray(checks.checks) && checks.checks.length
+      ? '## CI 检查\n' +
+        checks.checks
+          .slice(0, 20)
+          .map((c: any) => '- [' + String(c?.conclusion || c?.status || '?') + '] ' + String(c?.name ?? '') + (c?.url ? ' · ' + c.url : ''))
+          .join('\n')
+      : '',
     flow.readiness
       ? '- readiness: ' +
         (flow.readiness.ready ? (flow.readiness.uncertain ? 'no known blockers (unknowns present)' : 'ready (advisory)') : 'blocked') +
