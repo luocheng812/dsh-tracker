@@ -5,6 +5,8 @@ import { createWriteGateway } from '../services/writegateway.ts'
 import { startFlow } from '../services/flow-start.ts'
 import { PlatformError } from '../platforms/errors.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
+import { requestHelp, answerHelp } from '../services/tickets.ts'
+import { readRouterState } from '../services/router.ts'
 import { loadFlow } from '../domain/flows.ts'
 import { buildRegistry } from '../services/policy.ts'
 import { resolveAccountsWithCli } from '../services/config.ts'
@@ -94,6 +96,14 @@ export async function runTrackerTickets(
             : 'local')
         : '',
       t.executionWarning ? '- 执行提醒: ' + t.executionWarning : '',
+      t.help
+        ? '- 求助: [' +
+          (t.help.status || '') +
+          '] ' +
+          (t.help.question || '') +
+          (t.help.blocking ? '（阻塞）' : '') +
+          (t.help.answer && t.help.answer.text ? ' → 已答: ' + String(t.help.answer.text).slice(0, 200) : '')
+        : '',
       t.worktree && t.worktree.branch ? '- 分支: ' + t.worktree.branch + '（' + t.worktree.path + '）' : '',
       t.prNumber ? '- PR: #' + t.prNumber + ' ' + (t.prUrl ?? '') : '',
       t.verification
@@ -261,6 +271,61 @@ export async function runTrackerTickets(
       '\n- scheduled: ' +
       (scheduling.scheduled === true ? 'true (已接受进入后台执行；结果以工单状态为准)' : 'false') +
       '\n- worker 会在后台的独立 DSH 会话 + git worktree 中执行；用 ticket(ticketId) 或 tickets 查看状态。\n- 可随时用 ticket_cancel(ticketId) 取消。'
+    )
+  }
+  if (action === 'ticket_help') {
+    const id = String(args.ticketId ?? '')
+    if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_help')
+    const t = await getTicket(ctx, config, id)
+    assertWritePolicy(gov, String(t.platform ?? ''), String(t.project ?? ''))
+    if (isDry) {
+      return '# ticket_help · dry-run（未记录求助）\n\n- ticketId: ' + id + '\n- state: ' + t.state + '\n- 去掉 dryRun 后才会记录求助'
+    }
+    const result = await requestHelp(ctx, config, id, {
+      question: args.question,
+      options: args.options,
+      blocking: args.blocking,
+      context: args.context
+    })
+    return (
+      '# ticket_help · 已记录\n\n- ticketId: ' +
+      id +
+      '\n- state: ' +
+      (result.ticket?.state ?? '') +
+      '\n- routed: ' +
+      (result.routed ? 'true → router ' + (result.routerSessionId ?? '') : 'false' + (result.error ? ' (' + result.error + ')' : '')) +
+      '\n- 已进入等待：用 ticket_answer(ticketId, answer) 回答，或由 Router 自动回答。'
+    )
+  }
+  if (action === 'ticket_answer') {
+    const id = String(args.ticketId ?? '')
+    if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_answer')
+    const t = await getTicket(ctx, config, id)
+    assertWritePolicy(gov, String(t.platform ?? ''), String(t.project ?? ''))
+    if (isDry) {
+      return '# ticket_answer · dry-run（未回答）\n\n- ticketId: ' + id + '\n- state: ' + t.state + '\n- 去掉 dryRun 后才会回答'
+    }
+    const result = await answerHelp(ctx, config, id, String(args.answer ?? args.message ?? ''), { by: args.by ? String(args.by) : 'agent' })
+    return (
+      '# ticket_answer · 已记录并注入\n\n- ticketId: ' +
+      id +
+      '\n- state: ' +
+      (result.ticket?.state ?? '') +
+      '\n- 答案会在 worker 的下一输入边界生效。'
+    )
+  }
+  if (action === 'ticket_router') {
+    const state = await readRouterState(ctx, config)
+    return (
+      '# ticket_router' +
+      '\n\n- enabled: ' +
+      (policy.router.enabled ? 'true' : 'false') +
+      '\n- sessionId: ' +
+      (policy.router.sessionId || state?.sessionId || '（未创建）') +
+      '\n- leadSessionId: ' +
+      (policy.router.leadSessionId || '（未配置）') +
+      '\n- cwd: ' +
+      (state?.cwd || policy.router.cwd || '（默认）')
     )
   }
   if (action === 'ticket_message') {

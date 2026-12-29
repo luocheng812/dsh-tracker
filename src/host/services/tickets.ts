@@ -27,6 +27,7 @@ import { commentOnIssueAction, createPullAction } from './platform-actions.ts'
 import { resolveExecution, bindSessionToHost, type ResolvedExecution } from './execution-context.ts'
 import { execOnHost } from './remote-command.ts'
 import { anydevResolve } from './anydev-link.ts'
+import { ensureRouter, formatHelpMessage, parseHelpMessage } from './router.ts'
 
 export { ticketsFile, listTickets, getTicket, createTicket, triggerKeyOf, patchTicket, addHistory } from './ticket-store.ts'
 export { TICKET_STATES, TICKET_TRIGGERS, ticketPolicy, ticketRepoList, validTicketProject } from '../domain/ticket-policy.ts'
@@ -165,6 +166,7 @@ export function buildWorkerPrompt(ticket: any, worktree: any): string {
     '4. 不要执行 git commit、git push、gh pr create、创建/修改远程 issue 或评论——提交、开 PR、回帖由工单引擎负责。',
     '5. 如果信息不足或任务不适合动手改代码，直接停下，在最终回答里写清楚需要什么，不要硬改。',
     '6. 最终回答用简短 Markdown 总结：做了什么、改了哪些文件、测试结果、遗留风险（引擎会把它贴到工单/issue）。',
+    '7. 如果遇到必须人/上级决定才能继续的问题（需求歧义、需要改约定、跨项目取舍、不可逆操作），调用 tracker 工具的 ticket_help action（ticketId、question、可选 options、blocking=true），然后**结束本轮**并简短说明你在等待答复；不要自己猜着继续改。答案会以新消息的形式回到本会话，你收到后继续完成。',
     ''
   ]
   return lines.join('\n')
@@ -211,6 +213,25 @@ async function waitForTurnEnd(
     agent.cancel?.({ kind: 'user' })
   } catch {}
   throw new PlatformError('unavailable', 'worker session timed out after ' + Math.round(timeoutMs / 1000) + 's')
+}
+
+/** Wait for a blocking help request to be answered (or the ticket cancelled / timeout). */
+async function waitForHelpAnswer(
+  ctx: any,
+  config: any,
+  id: string,
+  { timeoutMs, signal }: { timeoutMs: number; signal?: AbortSignal }
+): Promise<{ cancelled: boolean; answer?: string; timedOut?: boolean }> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const cur: any = await getTicket(ctx, config, id)
+    if (cur.state === 'cancelled' || cur.state === 'failed' || cur.state === 'skipped') return { cancelled: true }
+    const answer = cur.help && cur.help.answer && typeof cur.help.answer.text === 'string' ? String(cur.help.answer.text) : ''
+    if (answer) return { cancelled: false, answer }
+    if (signal?.aborted) return { cancelled: true }
+    await sleep(500)
+  }
+  return { cancelled: false, timedOut: true }
 }
 
 /** Create the worker session on DSH's SessionController and submit the ticket prompt. */
@@ -564,6 +585,107 @@ export async function retryTicket(ctx: any, config: any = {}, id: string): Promi
  * Run one queued ticket end to end: worktree → worker session → commit → optional draft PR → result comment.
  * The caller (tool/route) decides whether to await it; the ticket row is always settled.
  */
+/**
+ * Worker-initiated help: record a structured help request on the ticket and move it to
+ * waiting_input. If the Router is enabled and resolvable, send the formatted [HELP] message to
+ * it with session_send_message's underlying sessionController.prompt (mode 'queue' so the Router
+ * picks it up on its next step). Never throws into the worker's turn: returns an outcome object.
+ */
+export async function requestHelp(
+  ctx: any,
+  config: any = {},
+  id: string,
+  input: { question?: string; options?: string[]; blocking?: boolean; context?: string; sessionId?: string } = {}
+): Promise<{ ticket: any; help: any; routed: boolean; routerSessionId?: string; error?: string }> {
+  const ticket = await getTicket(ctx, config, id)
+  const question = String(input.question ?? '')
+    .trim()
+    .slice(0, 600)
+  if (!question) throw new PlatformError('invalid', 'question is required for ticket_help')
+  if (!ticket.sessionId) throw new PlatformError('conflict', 'ticket ' + id + ' has no running worker session to ask for help')
+  const blocking = input.blocking !== false
+  const help = {
+    question,
+    ...(Array.isArray(input.options) && input.options.length
+      ? { options: input.options.map((o) => String(o).slice(0, 200)).slice(0, 8) }
+      : {}),
+    blocking,
+    ...(input.context ? { context: String(input.context).slice(0, 800) } : {}),
+    at: new Date().toISOString(),
+    status: 'waiting'
+  }
+  const now = new Date().toISOString()
+  await patchTicket(ctx, config, ticket.id, {
+    ...(blocking ? { state: 'waiting_input', waitingSince: now } : {}),
+    help,
+    history: addHistory(ticket, blocking ? 'waiting_input' : ticket.state, 'worker asked for help: ' + question.slice(0, 200))
+  })
+  // Route to the Router session when enabled (best-effort; help is still recorded if routing fails).
+  let routed = false
+  let routerSessionId: string | undefined
+  let routeError: string | undefined
+  try {
+    routerSessionId = await ensureRouter(ctx, config)
+    if (routerSessionId) {
+      const controller = typeof ctx?.get === 'function' ? ctx.get('sessionController') : ctx?.sessionController
+      const message = formatHelpMessage({ ticketId: ticket.id, question, options: help.options, blocking, context: input.context })
+      await controller.prompt(
+        {
+          requestId: 'help-' + ticket.id + '-' + Date.now(),
+          sessionId: routerSessionId,
+          mode: 'queue',
+          content: [{ type: 'text', text: message }]
+        },
+        new AbortController().signal
+      )
+      routed = true
+      await patchTicket(ctx, config, ticket.id, { help: { ...help, routerSessionId } })
+    }
+  } catch (error: any) {
+    routeError = String(error?.message ?? error).slice(0, 200)
+  }
+  const fresh = await getTicket(ctx, config, ticket.id)
+  return {
+    ticket: fresh,
+    help: fresh.help ?? help,
+    routed,
+    ...(routerSessionId ? { routerSessionId } : {}),
+    ...(routeError ? { error: routeError } : {})
+  }
+}
+
+/**
+ * Answer a waiting ticket: record the answer and steer it into the worker session. The running
+ * runTicket loop (waiting in waiting_input) picks the answer up, flips back to running and
+ * continues. Works for both a human answer and a Router answer.
+ */
+export async function answerHelp(
+  ctx: any,
+  config: any = {},
+  id: string,
+  text: string,
+  opts: { by?: string } = {}
+): Promise<{ ticket: any; steered: boolean }> {
+  const ticket = await getTicket(ctx, config, id)
+  const answer = String(text ?? '')
+    .trim()
+    .slice(0, 4000)
+  if (!answer) throw new PlatformError('invalid', 'answer text is required')
+  if (ticket.state !== 'waiting_input') {
+    throw new PlatformError(
+      'conflict',
+      'ticket ' + id + ' is ' + ticket.state + ', not waiting_input; use ticket_message to steer a running worker'
+    )
+  }
+  const now = new Date().toISOString()
+  const help = { ...(ticket.help || {}), status: 'answered', answer: { text: answer, by: opts.by || 'human', at: now } }
+  await patchTicket(ctx, config, ticket.id, {
+    help,
+    history: addHistory(ticket, 'waiting_input', 'help answered by ' + (opts.by || 'human') + ': ' + answer.slice(0, 200))
+  })
+  return { ticket, steered: true }
+}
+
 export async function runTicket(ctx: any, config: any = {}, id: string, deps: any = {}): Promise<any> {
   const policy = ticketPolicy(config)
   if (!policy.enabled) throw new PlatformError('forbidden', 'ticket engine is disabled: set ticketsEnabled=true in the dsh-tracker config')
@@ -748,19 +870,92 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
               : '')
       )
     })
-    const waited = await waitForTurnEnd(worker.agent, worker.startSeq, {
-      timeoutMs: policy.timeoutMs,
-      signal,
-      isCancelled: async () => {
-        try {
-          const current = await getTicket(ctx, config, ticket.id)
-          return current.state === 'cancelled'
-        } catch {
-          return false
+    const sessionCtrl = typeof ctx?.get === 'function' ? ctx.get('sessionController') : ctx?.sessionController
+    let waited: any = null
+    let startSeq = worker.startSeq
+    for (;;) {
+      waited = await waitForTurnEnd(worker.agent, startSeq, {
+        timeoutMs: policy.timeoutMs,
+        signal,
+        isCancelled: async () => {
+          try {
+            const current = await getTicket(ctx, config, ticket.id)
+            return current.state === 'cancelled'
+          } catch {
+            return false
+          }
+        }
+      })
+      if (waited.cancelled) break
+      const reasonKind = String(waited.turnEnd?.kind ?? 'completed')
+      if (reasonKind !== 'completed') {
+        const detail = String(waited.turnEnd?.message ?? waited.turnEnd?.error ?? '').slice(0, 300)
+        throw new PlatformError('unavailable', 'worker turn ended with ' + reasonKind + (detail ? ': ' + detail : ''))
+      }
+      // A worker that asked for help ends its turn and waits for the answer to be steered back.
+      const cur: any = await getTicket(ctx, config, ticket.id)
+      let help: any = cur.help && cur.help.status === 'waiting' ? cur.help : null
+      if (!help) {
+        const parsed = parseHelpMessage(lastAssistantText(waited.events))
+        if (parsed && parsed.ticket === ticket.id && parsed.blocking !== false) {
+          const routerId = await ensureRouter(ctx, config).catch(() => '')
+          help = {
+            question: parsed.question,
+            options: parsed.options,
+            blocking: true,
+            at: new Date().toISOString(),
+            status: 'waiting',
+            ...(routerId ? { routerSessionId: routerId } : {})
+          }
+          await patchTicket(ctx, config, ticket.id, {
+            state: 'waiting_input',
+            waitingSince: help.at,
+            help,
+            history: addHistory(cur, 'waiting_input', 'worker asked for help: ' + parsed.question.slice(0, 200))
+          })
         }
       }
-    })
-    if (waited.cancelled) {
+      if (!help) break
+      // Enter waiting_input (if not already) and wait for an answer / cancel / timeout.
+      const pendingCur: any = await getTicket(ctx, config, ticket.id)
+      if (pendingCur.state !== 'waiting_input') {
+        await patchTicket(ctx, config, ticket.id, { state: 'waiting_input', waitingSince: new Date().toISOString() })
+      }
+      const ans = await waitForHelpAnswer(ctx, config, ticket.id, { timeoutMs: policy.timeoutMs, signal })
+      if (ans.cancelled) {
+        waited = { ...waited, cancelled: true }
+        break
+      }
+      if (ans.timedOut) {
+        throw new PlatformError(
+          'unavailable',
+          'worker waiting for help answer timed out after ' + Math.round(policy.timeoutMs / 1000) + 's'
+        )
+      }
+      const answerText = String(ans.answer ?? '')
+      await patchTicket(ctx, config, ticket.id, {
+        state: 'running',
+        help: { ...(pendingCur.help || help || {}), answeredAt: new Date().toISOString() },
+        history: addHistory(pendingCur, 'running', 'help answered, steering worker: ' + answerText.slice(0, 200))
+      })
+      // Steer the answer back into the worker session (mode steer; it is waiting for input).
+      try {
+        await sessionCtrl.prompt(
+          {
+            requestId: 'ticket-help-answer-' + ticket.id + '-' + Date.now(),
+            sessionId: worker.sessionId,
+            mode: 'steer',
+            content: [{ type: 'text', text: answerText }]
+          },
+          new AbortController().signal
+        )
+      } catch (error: any) {
+        throw new PlatformError('unavailable', 'could not steer help answer to worker: ' + String(error?.message ?? error).slice(0, 200))
+      }
+      startSeq = Number(worker.agent?.session?.seq ?? 0) || 0
+      // Continue waiting for the worker's next turn (it was steered with the answer).
+    }
+    if (waited && waited.cancelled) {
       try {
         worker.agent.cancel?.({ kind: 'user' })
       } catch {}
@@ -773,11 +968,6 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         history: addHistory(current, 'cancelled', 'cancelled while running')
       })
       return getTicket(ctx, config, ticket.id)
-    }
-    const reasonKind = String(waited.turnEnd?.kind ?? 'completed')
-    if (reasonKind !== 'completed') {
-      const detail = String(waited.turnEnd?.message ?? waited.turnEnd?.error ?? '').slice(0, 300)
-      throw new PlatformError('unavailable', 'worker turn ended with ' + reasonKind + (detail ? ': ' + detail : ''))
     }
     // A cancel can land after the turn ended but before the engine commits/pushes. Re-check
     // the durable ticket state at the side-effect boundaries so a cancelled ticket is never
@@ -1076,9 +1266,9 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
   }
 }
 
-/** Serialize runs so only one worker consumes the queue at a time. */
-let runChain: Promise<void> = Promise.resolve()
-let runningTicketId: string | null = null
+const policyOfConfig = (config: any) => ticketPolicy(config)
+/** Tickets running in this process (bounded by ticketMaxConcurrent; no global serialization). */
+const runningTickets = new Set<string>()
 /** Tickets queued to run in this process (prevents the pump from double-scheduling). */
 const scheduledIds = new Set<string>()
 
@@ -1091,9 +1281,12 @@ export function queueTicketRun(
 ): { id: string; scheduled: boolean; alreadyScheduled: boolean } {
   const ticketId = String(id ?? '')
   if (scheduledIds.has(ticketId)) return { id: ticketId, scheduled: false, alreadyScheduled: true }
+  const limit = policyOfConfig(config).maxConcurrentTickets
+  if (runningTickets.size + scheduledIds.size >= limit) return { id: ticketId, scheduled: false, alreadyScheduled: false }
   scheduledIds.add(ticketId)
-  const job = runChain.then(async () => {
-    runningTicketId = ticketId
+  const job = (async () => {
+    runningTickets.add(ticketId)
+    scheduledIds.delete(ticketId)
     try {
       // Auto-run paths (poll + ticketAutoRun, pump, poll run=true, retry run=true) call this.
       // A mention ticket from untrusted comment text must wait for an explicit ticket_run /
@@ -1122,20 +1315,23 @@ export function queueTicketRun(
         } catch {}
       }
     } finally {
-      runningTicketId = null
+      runningTickets.delete(ticketId)
       scheduledIds.delete(ticketId)
     }
-  })
-  runChain = job.then(
-    () => undefined,
-    () => undefined
-  )
+  })()
+  void job
   return { id: ticketId, scheduled: true, alreadyScheduled: false }
 }
 
-/** Whether a ticket run is currently in flight. */
+/** Whether a ticket run is currently in flight (first id, for display/back-compat). */
 export function runningTicket(): string | null {
-  return runningTicketId
+  for (const id of runningTickets) return id
+  return null
+}
+
+/** All tickets currently running in this process. */
+export function runningTicketIds(): string[] {
+  return [...runningTickets]
 }
 
 /** Keep the seen dedupe map bounded: newest N entries by timestamp. */
@@ -1168,8 +1364,8 @@ export async function recoverTickets(ctx: any, config: any = {}): Promise<{ reco
         recovered.push(t.id)
         continue
       }
-      if (t.state !== 'running') continue
-      if (activeWorkers.has(t.id) || runningTicketId === t.id || scheduledIds.has(t.id)) continue
+      if (t.state !== 'running' && t.state !== 'waiting_input') continue
+      if (activeWorkers.has(t.id) || runningTickets.has(t.id) || scheduledIds.has(t.id)) continue
       t.state = 'failed'
       t.error = 'worker interrupted by DSH restart/reload before finishing; use ticket_retry to run again'
       t.finishedAt = now
@@ -1191,7 +1387,8 @@ export async function recoverTickets(ctx: any, config: any = {}): Promise<{ reco
 export async function pumpTickets(ctx: any, config: any = {}): Promise<{ started: string[] }> {
   const policy = ticketPolicy(config)
   if (!policy.enabled || !policy.autoRun) return { started: [] }
-  if (runningTicketId) return { started: [] }
+  const room = policy.maxConcurrentTickets - runningTickets.size - scheduledIds.size
+  if (room <= 0) return { started: [] }
   const gov = policyOf(config)
   // dryRun is a preview mode: never start workers or mutate the queue automatically.
   if (gov.dryRun) return { started: [] }
@@ -1203,10 +1400,12 @@ export async function pumpTickets(ctx: any, config: any = {}): Promise<{ started
       (t) => t.state === 'queued' && t.dryRun !== true && !scheduledIds.has(t.id) && writeAllowed(gov, t.project) && !needsApproval(t)
     )
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
-  const next = queued[0]
-  if (!next) return { started: [] }
-  queueTicketRun(ctx, config, next.id)
-  return { started: [next.id] }
+  const started: string[] = []
+  for (const next of queued.slice(0, room)) {
+    const res = queueTicketRun(ctx, config, next.id)
+    if (res.scheduled) started.push(next.id)
+  }
+  return { started }
 }
 
 /** Poll one repo for new ticket triggers (labels / mentions) and enqueue tickets. */

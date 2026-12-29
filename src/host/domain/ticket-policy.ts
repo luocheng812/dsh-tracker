@@ -3,12 +3,26 @@ import { PLATFORM_IDS, PLATFORM_META } from '../../shared/platforms-meta.ts'
 import type { PlatformId } from '../../shared/contracts.ts'
 import { isValidProjectPath } from '../../shared/project-path.ts'
 
-export const TICKET_STATES = ['queued', 'running', 'done', 'failed', 'cancelled', 'skipped']
+export const TICKET_STATES = ['queued', 'running', 'waiting_input', 'done', 'failed', 'cancelled', 'skipped']
 export const TICKET_TRIGGERS = ['manual', 'mention', 'label']
 
 /** Same platform-aware rule the HTTP routes use: owner/repo, or nested groups where supported. */
 export function validTicketProject(project: unknown, platform = 'github'): boolean {
   return isValidProjectPath(platform, project)
+}
+
+/** Router/supervisor session config (a persistent DSH session that handles worker help requests). */
+export interface TicketRouterConfig {
+  /** Enable the Router session. When off, worker help goes directly to the human lead session (if configured). */
+  enabled: boolean
+  /** Explicit Router session id; empty means auto-create and persist in <stateDir>/router.json. */
+  sessionId: string
+  /** Router working directory; empty means <stateDir>/router. */
+  cwd: string
+  /** Session preset for the Router session. */
+  preset: string
+  /** Human lead session id that the Router escalates to (optional). */
+  leadSessionId: string
 }
 
 export interface TicketPolicyConfig {
@@ -23,6 +37,10 @@ export interface TicketPolicyConfig {
   repos: string[]
   preset: string
   timeoutMs: number
+  /** Max workers running at once (>=1). */
+  maxConcurrentTickets: number
+  /** Router / supervisor session config. */
+  router: TicketRouterConfig
 }
 
 /** Normalize ticket-related config (all defaults are off / empty unless stated). */
@@ -47,7 +65,19 @@ export function ticketPolicy(config: any = {}): TicketPolicyConfig {
     timeoutMs:
       Number.isFinite(Number(config.ticketTimeoutSec)) && Number(config.ticketTimeoutSec) > 0
         ? Math.min(3600, Math.max(30, Number(config.ticketTimeoutSec))) * 1000
-        : 20 * 60 * 1000
+        : 20 * 60 * 1000,
+    maxConcurrentTickets:
+      Number.isFinite(Number(config.ticketMaxConcurrent)) && Number(config.ticketMaxConcurrent) > 0
+        ? Math.min(32, Math.max(1, Math.floor(Number(config.ticketMaxConcurrent))))
+        : 1,
+    router: {
+      enabled: config.ticketRouterEnabled === true,
+      sessionId: typeof config.ticketRouterSessionId === 'string' ? config.ticketRouterSessionId.trim() : '',
+      cwd: typeof config.ticketRouterCwd === 'string' ? config.ticketRouterCwd.trim() : '',
+      preset:
+        typeof config.ticketRouterPreset === 'string' && config.ticketRouterPreset.trim() ? config.ticketRouterPreset.trim() : 'standard',
+      leadSessionId: typeof config.ticketLeadSessionId === 'string' ? config.ticketLeadSessionId.trim() : ''
+    }
   }
 }
 

@@ -19,6 +19,8 @@ import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import { PREFIX, jsonResponse, type RouteContext } from './context.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
 import { anydevResolve } from '../services/anydev-link.ts'
+import { requestHelp, answerHelp } from '../services/tickets.ts'
+import { readRouterState } from '../services/router.ts'
 
 /**
  * Register the /ticket* routes on the shared route list. Every route needs ticketsEnabled;
@@ -55,7 +57,7 @@ export function registerTicketRoutes(r: RouteContext): void {
     fetch: wrap(async (request) => {
       const url = new URL(request.url)
       const state = String(url.searchParams.get('state') ?? '')
-      if (state && !['queued', 'running', 'done', 'failed', 'cancelled', 'skipped'].includes(state)) {
+      if (state && !['queued', 'running', 'waiting_input', 'done', 'failed', 'cancelled', 'skipped'].includes(state)) {
         throw new PlatformError('invalid', 'state must be one of: queued, running, done, failed, cancelled, skipped')
       }
       const value = await listTickets(ctx, config, { state, limit: url.searchParams.get('limit') || 100 })
@@ -288,6 +290,67 @@ export function registerTicketRoutes(r: RouteContext): void {
         })
       } catch {}
       return jsonResponse({ ok: true, value: result })
+    })
+  })
+
+  // Worker help: requestHelp records a structured help request and moves the ticket to waiting_input;
+  // when the Router session is enabled it also sends the [HELP] message to it.
+  routes.push({
+    path: `${PREFIX}/ticket/help`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      const id = String(body.id ?? body.ticketId ?? '')
+      if (!id) throw new PlatformError('invalid', 'id is required')
+      const ticket = await getTicket(ctx, config, id)
+      gate(ticket.platform, ticket.project)
+      const value = await requestHelp(ctx, config, id, {
+        question: body.question,
+        options: body.options,
+        blocking: body.blocking,
+        context: body.context,
+        sessionId: body.sessionId
+      })
+      return jsonResponse({ ok: true, value })
+    })
+  })
+
+  // Answer a waiting ticket: records the answer; the runTicket wait loop steers it into the worker.
+  routes.push({
+    path: `${PREFIX}/ticket/answer`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      const id = String(body.id ?? body.ticketId ?? '')
+      if (!id) throw new PlatformError('invalid', 'id is required')
+      const ticket = await getTicket(ctx, config, id)
+      gate(ticket.platform, ticket.project)
+      const value = await answerHelp(ctx, config, id, String(body.answer ?? body.message ?? ''), { by: body.by })
+      return jsonResponse({ ok: true, value })
+    })
+  })
+
+  // Router session info (read-only).
+  routes.push({
+    path: `${PREFIX}/router`,
+    methods: ['GET'],
+    requestBody: '',
+    fetch: wrap(async () => {
+      const state = await readRouterState(ctx, config)
+      const policy = ticketPolicy(config)
+      return jsonResponse({
+        ok: true,
+        value: {
+          enabled: policy.router.enabled,
+          sessionId: policy.router.sessionId || state?.sessionId || null,
+          state,
+          leadSessionId: policy.router.leadSessionId || null
+        }
+      })
     })
   })
 }
