@@ -52,6 +52,7 @@ const TICKET_ACTIONS = [
   'ticket_cancel',
   'ticket_retry',
   'ticket_message',
+  'ticket_plan',
   'ticket_help',
   'ticket_answer',
   'ticket_router',
@@ -176,6 +177,12 @@ export const TRACKER_TOOL = {
         description: 'Tickets: ticket_message — text to steer into the running worker session (non-empty, max 8000 chars).'
       },
       requestId: { type: 'string', description: 'Tickets: ticket_message — optional caller-chosen request id for idempotent retries.' },
+      requirement: { type: 'string', description: 'Tickets: ticket_plan — the requirement text to break into tickets.' },
+      targets: {
+        type: 'array',
+        items: { type: 'object', properties: { platform: { type: 'string' }, project: { type: 'string' } } },
+        description: 'Tickets: ticket_plan — optional target repos [{platform, project}].'
+      },
       question: { type: 'string', description: 'Tickets: ticket_help — one-line question for the Router/human.' },
       options: { type: 'array', items: { type: 'string' }, description: 'Tickets: ticket_help — optional choices.' },
       blocking: {

@@ -253,3 +253,12 @@ English: [README.en.md](./README.en.md)
   - 目标非 running、无 session、session 非 live、DSH controller 不可用：明确错误，不静默。
 - **契约**：`ticketId` 归 tracker；`sessionId` 归 DSH；`envId`/`execHandle` 归 anydev。工单只存 ID 与只读引用，不复制会话或环境状态。
 
+## 自动编排：Router 收件箱、并行 worker、规划 agent
+
+- **并行 worker**：`ticketMaxConcurrent`（默认 1）控制同时运行的 worker 数；`queueTicketRun` / `pumpTickets` 不再全局串行，每个 ticket 独立 session + worktree。
+- **Router / supervisor session**：`ticketRouterEnabled: true` 时，tracker 自动创建并持久化一个 Router session（`~/.dsh-tracker/router.json`，cwd `~/.dsh-tracker/router`）。worker 遇到需要决定的阻塞问题时调用 `ticket_help`；答案由 `ticket_answer`（人或 Router agent）注入，worker 被 steer 后继续。
+  - 配置：`ticketRouterEnabled`、`ticketRouterSessionId`、`ticketRouterCwd`、`ticketRouterPreset`、`ticketLeadSessionId`（Router 升级给人时的目标 session）。
+  - Router 的指令：读取 `[HELP] ticket=... question: ... options: ... blocking: true` 格式；用 tracker 工具 `ticket_answer` 回答，必要时用 `session_send_message` 升级到 `ticketLeadSessionId`。
+- **状态**：新增 `waiting_input`（worker 求助、等待回答）；`ticket_help` 记录 `help: {question, options, blocking, status, answer, routerSessionId}`；`ticket_answer` 记录 answer，runTicket 等待循环检测到后 steer 回 worker 并恢复 `running`。DSH 重启时 `waiting_input` 与 `running` 一样被 recover 为 `failed`（可 retry）。
+- **规划 agent**：`ticket_plan`（或 `POST /api/dsh-tracker/ticket/plan`）提交需求（`requirement`、可选 `targets: [{platform, project}]`）到**按项目区分的 planner session**（`~/.dsh-tracker/planners.json`）。planner 是普通 DSH session（有 tracker 工具），按提示把需求拆成若干 ticket 并调用 `ticket_create`；跨 repo 需求由 planner 为每个 repo 创建 ticket。
+- **工具/路由**：`ticket_help`、`ticket_answer`、`ticket_router`、`ticket_plan`；`POST /api/dsh-tracker/ticket/help|answer|plan`、`GET /api/dsh-tracker/router`。

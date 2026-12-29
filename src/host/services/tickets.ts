@@ -221,12 +221,16 @@ async function waitForHelpAnswer(
   config: any,
   id: string,
   { timeoutMs, signal }: { timeoutMs: number; signal?: AbortSignal }
-): Promise<{ cancelled: boolean; answer?: string; timedOut?: boolean }> {
+): Promise<{ cancelled: boolean; answer?: string; timedOut?: boolean; offline?: boolean }> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     const cur: any = await getTicket(ctx, config, id)
-    if (cur.state === 'cancelled' || cur.state === 'failed' || cur.state === 'skipped') return { cancelled: true }
-    const answer = cur.help && cur.help.answer && typeof cur.help.answer.text === 'string' ? String(cur.help.answer.text) : ''
+    if (cur.state === 'cancelled') return { cancelled: true }
+    if (cur.state === 'failed' || cur.state === 'skipped') return { cancelled: false, offline: true }
+    const answer =
+      cur.help && cur.help.status === 'waiting' && cur.help.answer && typeof cur.help.answer.text === 'string'
+        ? String(cur.help.answer.text)
+        : ''
     if (answer) return { cancelled: false, answer }
     if (signal?.aborted) return { cancelled: true }
     await sleep(500)
@@ -678,7 +682,8 @@ export async function answerHelp(
     )
   }
   const now = new Date().toISOString()
-  const help = { ...(ticket.help || {}), status: 'answered', answer: { text: answer, by: opts.by || 'human', at: now } }
+  // Keep status 'waiting' until the runTicket wait loop consumes the answer (it flips to 'answered').
+  const help = { ...(ticket.help || {}), answer: { text: answer, by: opts.by || 'human', at: now } }
   await patchTicket(ctx, config, ticket.id, {
     help,
     history: addHistory(ticket, 'waiting_input', 'help answered by ' + (opts.by || 'human') + ': ' + answer.slice(0, 200))
@@ -932,10 +937,14 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
           'worker waiting for help answer timed out after ' + Math.round(policy.timeoutMs / 1000) + 's'
         )
       }
+      if (ans.offline) {
+        // The ticket was settled elsewhere (e.g. DSH reload recovery marked it failed); do not overwrite.
+        return getTicket(ctx, config, ticket.id)
+      }
       const answerText = String(ans.answer ?? '')
       await patchTicket(ctx, config, ticket.id, {
         state: 'running',
-        help: { ...(pendingCur.help || help || {}), answeredAt: new Date().toISOString() },
+        help: { ...(pendingCur.help || help || {}), status: 'answered', answeredAt: new Date().toISOString() },
         history: addHistory(pendingCur, 'running', 'help answered, steering worker: ' + answerText.slice(0, 200))
       })
       // Steer the answer back into the worker session (mode steer; it is waiting for input).
@@ -963,6 +972,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         await cleanupTicketWorktree(ctx, resolvedExecution, worktree)
       } catch {}
       const current: any = await getTicket(ctx, config, ticket.id)
+      if (current.state === 'failed' || current.state === 'done' || current.state === 'cancelled') return current
       await patchTicket(ctx, config, ticket.id, {
         state: 'cancelled',
         history: addHistory(current, 'cancelled', 'cancelled while running')

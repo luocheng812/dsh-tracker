@@ -21,6 +21,7 @@ import { sendTicketMessage } from '../services/session-message.ts'
 import { anydevResolve } from '../services/anydev-link.ts'
 import { requestHelp, answerHelp } from '../services/tickets.ts'
 import { readRouterState } from '../services/router.ts'
+import { submitPlan } from '../services/planner.ts'
 
 /**
  * Register the /ticket* routes on the shared route list. Every route needs ticketsEnabled;
@@ -330,6 +331,23 @@ export function registerTicketRoutes(r: RouteContext): void {
       const ticket = await getTicket(ctx, config, id)
       gate(ticket.platform, ticket.project)
       const value = await answerHelp(ctx, config, id, String(body.answer ?? body.message ?? ''), { by: body.by })
+      return jsonResponse({ ok: true, value })
+    })
+  })
+
+  // Planning agent: submit a requirement; the per-project planner session breaks it into tickets.
+  routes.push({
+    path: `${PREFIX}/ticket/plan`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      const targets = Array.isArray(body.targets) ? body.targets : []
+      for (const t of targets) {
+        if (t && t.platform && t.project) gate(t.platform, t.project)
+      }
+      const value = await submitPlan(ctx, config, { requirement: body.requirement, targets })
       return jsonResponse({ ok: true, value })
     })
   })

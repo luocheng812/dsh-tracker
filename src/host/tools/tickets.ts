@@ -7,6 +7,7 @@ import { PlatformError } from '../platforms/errors.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
 import { requestHelp, answerHelp } from '../services/tickets.ts'
 import { readRouterState } from '../services/router.ts'
+import { submitPlan } from '../services/planner.ts'
 import { loadFlow } from '../domain/flows.ts'
 import { buildRegistry } from '../services/policy.ts'
 import { resolveAccountsWithCli } from '../services/config.ts'
@@ -271,6 +272,25 @@ export async function runTrackerTickets(
       '\n- scheduled: ' +
       (scheduling.scheduled === true ? 'true (已接受进入后台执行；结果以工单状态为准)' : 'false') +
       '\n- worker 会在后台的独立 DSH 会话 + git worktree 中执行；用 ticket(ticketId) 或 tickets 查看状态。\n- 可随时用 ticket_cancel(ticketId) 取消。'
+    )
+  }
+  if (action === 'ticket_plan') {
+    const requirement = String(args.requirement ?? args.body ?? args.message ?? '').trim()
+    if (!requirement) throw new PlatformError('invalid', 'requirement is required for action=ticket_plan')
+    const targets = Array.isArray(args.targets) ? args.targets : []
+    for (const target of targets) assertWritePolicy(gov, String(target?.platform ?? ''), String(target?.project ?? ''))
+    if (isDry) {
+      return '# ticket_plan · dry-run（未启动规划）\n\n- requirement: ' + requirement.slice(0, 200) + '\n- targets: ' + targets.length
+    }
+    const result = await submitPlan(ctx, config, { requirement, targets })
+    return (
+      '# ticket_plan · 已提交规划\n\n- plannerSessionId: ' +
+      result.plannerSessionId +
+      '\n- requestId: ' +
+      result.requestId +
+      '\n- targetCount: ' +
+      result.targetCount +
+      '\n- 规划 agent 会把需求拆成 ticket 并创建；用 tickets action 查看新工单。'
     )
   }
   if (action === 'ticket_help') {
