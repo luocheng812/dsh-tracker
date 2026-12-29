@@ -95,11 +95,13 @@ test('bindSessionToHost records allowed host and selects it; local is a no-op', 
   assert.equal(state.allowed.length, 1)
 })
 
-test('bindSessionToHost also accepts a bare Session (no setCurrentHost call)', async () => {
+test('bindSessionToHost rejects a bare Session and records nothing', async () => {
   const { ctx, state } = mockCtx()
-  const session = { id: 's1' }
-  await bindSessionToHost(ctx, session, { backend: 'anydev', execHandle: 'h1', cwd: '/x' })
-  assert.equal(state.allowed.length, 1)
+  await assert.rejects(
+    () => bindSessionToHost(ctx, { id: 's1' }, { backend: 'anydev', execHandle: 'h1', cwd: '/x' }),
+    /needs an Agent handle/
+  )
+  assert.equal(state.allowed.length, 0)
   assert.equal(state.current.length, 0)
 })
 

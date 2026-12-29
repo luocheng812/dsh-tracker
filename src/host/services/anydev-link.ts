@@ -13,18 +13,14 @@ export interface AnydevEnvInfo {
   envId: string
   name?: string
   status?: string
-  domain?: string
-  gitUrl?: string
   execHandle?: string
   execHost?: boolean
   execHostError?: string
   expectedStopTime?: string
-  cwd?: string
 }
 
 export interface AnydevResolveResult {
   found: boolean
-  auth?: string
   env?: AnydevEnvInfo
   /** Human-readable reason when the resolve could not be performed (anydev absent, route missing, bad response). */
   reason?: string
@@ -91,7 +87,6 @@ export async function anydevResolve(ctx: any, query: { envId?: string; execHandl
   if (value.found !== true) {
     return {
       found: false,
-      auth: typeof value.auth === 'string' ? value.auth : undefined,
       reason:
         typeof value.reason === 'string'
           ? value.reason
@@ -104,13 +99,10 @@ export async function anydevResolve(ctx: any, query: { envId?: string; execHandl
     envId: String(value.envId ?? ''),
     ...(value.name ? { name: String(value.name) } : {}),
     ...(value.status ? { status: String(value.status) } : {}),
-    ...(value.domain ? { domain: String(value.domain) } : {}),
-    ...(value.gitUrl ? { gitUrl: String(value.gitUrl) } : {}),
     ...(value.execHandle ? { execHandle: String(value.execHandle) } : {}),
     execHost: value.execHost === true,
     ...(value.execHostError ? { execHostError: String(value.execHostError) } : {}),
-    ...(value.expectedStopTime ? { expectedStopTime: String(value.expectedStopTime) } : {}),
-    ...(value.cwd ? { cwd: String(value.cwd) } : {})
+    ...(value.expectedStopTime ? { expectedStopTime: String(value.expectedStopTime) } : {})
   }
-  return { found: true, auth: typeof value.auth === 'string' ? value.auth : undefined, env }
+  return { found: true, env }
 }

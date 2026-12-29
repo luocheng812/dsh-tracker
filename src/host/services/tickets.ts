@@ -641,7 +641,9 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         if (stop !== null && stop - Date.now() < 30 * 60 * 1000) {
           liveWarning = 'anydev environment ' + check.env.envId + ' auto-sleep deadline is near (' + check.env.expectedStopTime + ')'
         }
-      } else if (check.reason && !/not found|not installed|unavailable|not authenticated/i.test(check.reason)) {
+      } else if (check.reason) {
+        // The environment could not be resolved (unauthenticated / route missing / unknown env):
+        // record the reason but continue — execHost registration below is the authoritative gate.
         liveWarning = 'anydev resolve: ' + check.reason
       }
       // Remote execution: the worker runs its file/shell tools on the anydev host. The local

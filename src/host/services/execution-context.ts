@@ -5,7 +5,7 @@
  *  1. resolveExecution(ctx, ticket): validate the recorded placement against the live DSH services
  *     (execHostOption / execHostPolicy) and return the host handle, remote cwd and a local placeholder
  *     workspace path that a DSH session can be created in.
- *  2. bindSessionToHost(ctx, session, handle, hostCwd): record the session's allowed host and select it,
+ *  2. bindSessionToHost(ctx, agent, resolved): record the agent session's allowed host and select it,
  *     so the worker's file/shell tools run on the remote host while the model/session/memory stay local.
  *
  * It does not create worktrees: the caller (tickets.ts) runs the remote git operations.
@@ -64,8 +64,7 @@ export async function resolveExecution(ctx: any, ticket: any): Promise<ResolvedE
   if (!execHostOption || typeof execHostOption.createWorkspace !== 'function') {
     throw new PlatformError('unavailable', 'DSH execHostOption is unavailable; cannot place a worker on an anydev host')
   }
-  let hostCwd = placement.cwd || '/root'
-  if (placement.cwd) hostCwd = placement.cwd
+  const hostCwd = placement.cwd || '/root'
   let placeholderDir: string | undefined
   try {
     const ws = await execHostOption.createWorkspace(handle, hostCwd, new AbortController().signal)
@@ -89,24 +88,25 @@ export async function resolveExecution(ctx: any, ticket: any): Promise<ResolvedE
 }
 
 /**
- * Bind a freshly created worker session to the resolved execution host. The session must already
- * exist (created in the placeholder workspace / remote cwd). For local, this is a no-op.
+ * Bind a freshly created worker Agent to the resolved execution host. The Agent must already exist
+ * (created in the placeholder workspace / remote cwd). For local, this is a no-op.
+ *
+ * The Agent handle is required: DSH's execHostPolicy.setCurrentHost(agent, host) selects the host on
+ * the agent, and the allowed-host list is recorded on the agent's session.
  */
-export async function bindSessionToHost(ctx: any, agentOrSession: any, resolved: ResolvedExecution): Promise<void> {
+export async function bindSessionToHost(ctx: any, agent: any, resolved: ResolvedExecution): Promise<void> {
   if (resolved.backend !== 'anydev') return
   const policy = service(ctx, 'execHostPolicy')
   if (!policy || typeof policy.setAllowedHosts !== 'function') {
     throw new PlatformError('unavailable', 'DSH execHostPolicy is unavailable; cannot bind worker to ' + resolved.execHandle)
   }
+  const session = agent?.session
+  if (!session) throw new PlatformError('invalid', 'bindSessionToHost needs an Agent handle (agent.session is required)')
   const handle = resolved.execHandle as string
   const cwd = resolved.cwd || '/root'
-  // Accept either the Agent handle (setCurrentHost needs it) or a bare Session.
-  const agent = agentOrSession?.session ? agentOrSession : undefined
-  const session = agent ? agent.session : agentOrSession
-  if (!session) throw new PlatformError('invalid', 'bindSessionToHost needs an Agent or a Session')
   const hosts = [{ kind: 'exec-host' as const, id: handle, cwd }]
   policy.setAllowedHosts(session, hosts)
-  if (agent && typeof policy.setCurrentHost === 'function') {
+  if (typeof policy.setCurrentHost === 'function') {
     await policy.setCurrentHost(agent, { kind: 'exec-host', id: handle, cwd })
   }
 }
