@@ -114,24 +114,3 @@ export async function anydevResolve(ctx: any, query: { envId?: string; execHandl
   }
   return { found: true, auth: typeof value.auth === 'string' ? value.auth : undefined, env }
 }
-
-/** Read-only: list tickets on one anydev environment via anydev's GET /api/dsh-anydev/tickets route. */
-export async function anydevTickets(
-  ctx: any,
-  query: { envId?: string; execHandle?: string } = {}
-): Promise<{ ok: boolean; tickets?: any[]; reason?: string }> {
-  const qs = new URLSearchParams()
-  if (query.envId) qs.set('envId', query.envId)
-  if (query.execHandle) qs.set('execHandle', query.execHandle)
-  const dispatch = apiDispatcher(ctx)
-  if (!dispatch) return { ok: false, reason: 'DSH connection service is unavailable' }
-  try {
-    const response = await dispatch(new Request('http://dsh.local/api/dsh-anydev/tickets?' + qs.toString(), { method: 'GET' }))
-    if (!response.ok) return { ok: false, reason: 'anydev tickets route HTTP ' + response.status }
-    const body: any = await response.json()
-    if (body?.ok === false) return { ok: false, reason: String(body?.error?.message ?? 'anydev tickets error') }
-    return { ok: true, tickets: Array.isArray(body?.value?.tickets) ? body.value.tickets : [] }
-  } catch (error: any) {
-    return { ok: false, reason: String(error?.message ?? error).slice(0, 200) }
-  }
-}

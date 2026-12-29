@@ -10,7 +10,6 @@
  *
  * It does not create worktrees: the caller (tickets.ts) runs the remote git operations.
  */
-import { promises as fs } from 'node:fs'
 import { PlatformError } from '../platforms/errors.ts'
 import { executionOf, type TicketExecution } from '../domain/execution.ts'
 
@@ -111,5 +110,3 @@ export async function bindSessionToHost(ctx: any, agentOrSession: any, resolved:
     await policy.setCurrentHost(agent, { kind: 'exec-host', id: handle, cwd })
   }
 }
-
-export { fs as _fs }
