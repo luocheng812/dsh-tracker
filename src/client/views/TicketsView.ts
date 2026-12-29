@@ -44,6 +44,12 @@ export function TicketsView(props: any) {
   const noticeHook = React.useState<any>(null)
   const notice = noticeHook[0]
   const setNotice = noticeHook[1]
+  const steerHook = React.useState<any>('')
+  const steerText = steerHook[0]
+  const setSteerText = steerHook[1]
+  const execEnvHook = React.useState<any>('')
+  const execEnvId = execEnvHook[0]
+  const setExecEnvId = execEnvHook[1]
   const timerRef = React.useRef<any>(null)
   const listSeq = React.useRef<any>(0)
   const detailSeq = React.useRef<any>(0)
@@ -167,7 +173,8 @@ export function TicketsView(props: any) {
         project: newProject.trim(),
         title: newTitle.trim(),
         body: newBody,
-        number: newNumber.trim() || undefined
+        number: newNumber.trim() || undefined,
+        execution: execEnvId.trim() ? { backend: 'anydev', envId: execEnvId.trim() } : { backend: 'local' }
       }
     })
       .then(function (value: any) {
@@ -195,6 +202,23 @@ export function TicketsView(props: any) {
     api(path, { method: 'POST', body: { id: id } })
       .then(function () {
         setBusy(false)
+        after()
+      })
+      .catch(function (err: any) {
+        setBusy(false)
+        setNotice({ kind: 'err', text: err.message })
+      })
+  }
+
+  function sendSteer(id: any) {
+    if (busy || !steerText.trim()) return
+    setBusy(true)
+    setNotice(null)
+    api('ticket/message', { method: 'POST', body: { id: id, message: steerText } })
+      .then(function (value: any) {
+        setBusy(false)
+        setSteerText('')
+        setNotice({ kind: 'ok', text: t('tickets.message.sent') + ': ' + (value && value.messageId ? value.messageId : '') })
         after()
       })
       .catch(function (err: any) {
@@ -402,6 +426,19 @@ export function TicketsView(props: any) {
                   setNewNumber(fieldValue(e))
                 }
               })
+            ),
+            h(
+              'label',
+              { className: 'dtr-field' },
+              h('span', null, t('tickets.new.execEnv')),
+              h('input', {
+                className: 'dtr-input',
+                value: execEnvId,
+                placeholder: 'evnIns-... (可选)',
+                onChange: function (e: any) {
+                  setExecEnvId(fieldValue(e))
+                }
+              })
             )
           ),
           h(
@@ -551,6 +588,39 @@ export function TicketsView(props: any) {
                         )
                       )
                     : null,
+                  detail.state === 'running'
+                    ? h(
+                        'div',
+                        { className: 'dtr-note' },
+                        h('h4', null, t('tickets.message.title')),
+                        h('textarea', {
+                          className: 'dtr-input',
+                          rows: 2,
+                          placeholder: t('tickets.message.placeholder'),
+                          value: steerText,
+                          onChange: function (e: any) {
+                            setSteerText(e.target.value)
+                          }
+                        }),
+                        h(
+                          'div',
+                          { className: 'dtr-row-actions' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'dtr-btn primary',
+                              disabled: busy || !steerText.trim(),
+                              onClick: function () {
+                                sendSteer(detail.id)
+                              }
+                            },
+                            t('tickets.message.send')
+                          ),
+                          h('span', { className: 'dtr-set-hint' }, t('tickets.message.hint'))
+                        )
+                      )
+                    : null,
                   detail.error ? h('div', { className: 'dtr-error', role: 'alert' }, detail.error) : null,
                   detail.warning ? h('div', { className: 'dtr-note' }, detail.warning) : null,
                   detail.summary
@@ -564,6 +634,19 @@ export function TicketsView(props: any) {
                   h(
                     'div',
                     { className: 'dtr-kv' },
+                    detail.execution
+                      ? h(
+                          'div',
+                          null,
+                          t('tickets.detail.execution') +
+                            ': ' +
+                            (detail.execution.backend === 'anydev'
+                              ? 'anydev' +
+                                (detail.execution.envId ? ' · ' + detail.execution.envId : '') +
+                                (detail.execution.execHandle ? ' · ' + detail.execution.execHandle : '')
+                              : 'local')
+                        )
+                      : null,
                     detail.sessionId ? h('div', null, t('tickets.detail.session') + ': ' + detail.sessionId) : null,
                     detail.worktree && detail.worktree.branch
                       ? h('div', null, t('tickets.detail.branch') + ': ' + detail.worktree.branch)

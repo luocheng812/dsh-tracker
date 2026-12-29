@@ -51,6 +51,7 @@ const TICKET_ACTIONS = [
   'ticket_run',
   'ticket_cancel',
   'ticket_retry',
+  'ticket_message',
   'ticket_poll',
   'flow',
   'flow_start'
@@ -82,7 +83,7 @@ export const TRACKER_TOOL = {
         type: 'string',
         enum: ACTIONS,
         description:
-          'Read: status | projects | issues | issue | pulls | pull | pull_checks | pull_reviews | pull_readiness | pull_review_comments | milestones | local | local_repo | inbox. Write (needs writeEnabled + agentWrites; shares platform-actions with the HTTP routes): issue_create | issue_update | issue_comment | pull_create | pull_comment | pull_review_comment | pull_review | pull_merge | pull_close | pull_ready | milestone_create | milestone_update | milestone_delete. Tickets (needs ticketsEnabled; ticket_create/ticket_run/ticket_retry/ticket_poll additionally need writeEnabled + agentWrites, ticket_cancel does not): tickets | ticket | ticket_create | ticket_run | ticket_cancel | ticket_retry | ticket_poll | flow | flow_start. flow is read-only; flow_start is an agent write from an OPEN issue.'
+          'Read: status | projects | issues | issue | pulls | pull | pull_checks | pull_reviews | pull_readiness | pull_review_comments | milestones | local | local_repo | inbox. Write (needs writeEnabled + agentWrites; shares platform-actions with the HTTP routes): issue_create | issue_update | issue_comment | pull_create | pull_comment | pull_review_comment | pull_review | pull_merge | pull_close | pull_ready | milestone_create | milestone_update | milestone_delete. Tickets (needs ticketsEnabled; ticket_create/ticket_run/ticket_retry/ticket_poll additionally need writeEnabled + agentWrites, ticket_cancel does not): tickets | ticket | ticket_create | ticket_run | ticket_cancel | ticket_retry | ticket_message | ticket_poll | flow | flow_start. flow is read-only; flow_start is an agent write from an OPEN issue.'
       },
       platform: {
         type: 'string',
@@ -166,12 +167,28 @@ export const TRACKER_TOOL = {
         type: 'string',
         description: 'Write: caller-chosen key; a retry with the same key replays the first result instead of writing twice.'
       },
-      ticketId: { type: 'string', description: 'Ticket id for ticket / ticket_run / ticket_cancel / ticket_retry.' },
+      ticketId: { type: 'string', description: 'Ticket id for ticket / ticket_run / ticket_cancel / ticket_retry / ticket_message.' },
+      message: {
+        type: 'string',
+        description: 'Tickets: ticket_message — text to steer into the running worker session (non-empty, max 8000 chars).'
+      },
+      requestId: { type: 'string', description: 'Tickets: ticket_message — optional caller-chosen request id for idempotent retries.' },
       run: {
         type: 'boolean',
         description: 'Tickets: ticket_create/ticket_retry/ticket_poll — start the queued worker in the background immediately.'
       },
-      issueUrl: { type: 'string', description: 'Tickets: source issue/comment URL to link on the ticket.' }
+      issueUrl: { type: 'string', description: 'Tickets: source issue/comment URL to link on the ticket.' },
+      execution: {
+        type: 'object',
+        description:
+          'Tickets: ticket_create — execution placement: { backend: "local" | "anydev", envId?, execHandle?, cwd? }. Defaults to local. anydev requires envId or execHandle.',
+        properties: {
+          backend: { type: 'string', enum: ['local', 'anydev'] },
+          envId: { type: 'string' },
+          execHandle: { type: 'string' },
+          cwd: { type: 'string' }
+        }
+      }
     },
     required: ['action'],
     additionalProperties: false

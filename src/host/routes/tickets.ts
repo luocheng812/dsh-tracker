@@ -17,6 +17,7 @@ import {
 import { validTicketProject } from '../domain/ticket-policy.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import { PREFIX, jsonResponse, type RouteContext } from './context.ts'
+import { sendTicketMessage } from '../services/session-message.ts'
 
 /**
  * Register the /ticket* routes on the shared route list. Every route needs ticketsEnabled;
@@ -233,6 +234,42 @@ export function registerTicketRoutes(r: RouteContext): void {
           })
         } catch {}
       }
+      return jsonResponse({ ok: true, value: result })
+    })
+  })
+
+  routes.push({
+    path: `${PREFIX}/ticket/message`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      const id = String(body.id ?? body.ticketId ?? '')
+      const message = String(body.message ?? '')
+      if (!id) throw new PlatformError('invalid', 'id is required')
+      const ticket = await getTicket(ctx, config, id)
+      gate(ticket.platform, ticket.project)
+      if (gateway.isDryRun(body)) {
+        return jsonResponse({
+          ok: true,
+          value: dryRunPlan({ action: 'ticket.message', ticketId: id, ticketState: ticket.state, accepted: false, willSteer: true })
+        })
+      }
+      const result = await sendTicketMessage(ctx, config, id, message, {
+        requestId: body.requestId ? String(body.requestId) : undefined,
+        clientTimeZone: typeof body.clientTimeZone === 'string' ? body.clientTimeZone : undefined
+      })
+      try {
+        await audit({
+          action: 'ticket.message',
+          platform: ticket.platform,
+          project: ticket.project,
+          number: ticket.number ?? null,
+          outcome: 'ok',
+          summary: 'steer accepted for ' + id + ' (' + result.messageId + ')'
+        })
+      } catch {}
       return jsonResponse({ ok: true, value: result })
     })
   })

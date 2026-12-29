@@ -237,3 +237,17 @@ pnpm run verify        # scripts/verify-package.mjs
 ---
 
 English: [README.en.md](./README.en.md)
+## 执行位置（local / anydev）与运行中督导
+
+- **执行位置**：`ticket_create` 可带 `execution: { backend: 'local' | 'anydev', envId?, execHandle?, cwd? }`；默认 `local`。
+  - `local`：现有行为——本地 `worktree` + 本地 session。
+  - `anydev`：必须在 DSH 里注册了 `execHandle`（`anydev-<域名>`）；`envId`、`execHandle`、绝对 `cwd` 记录在 ticket 的 `execution` 字段。
+- **`anydev` 执行语义**：模型、会话、inbox、Session 日志仍在本机 DSH；文件/命令工具通过 DSH `exec-host` 在 anydev 上执行。工单引擎在远端 `cwd` 下建 `.dsh-worktrees/<ticketId>` 与 `ticket/<ticketId>` 分支，远端 verify / commit / push；失败显式 `failed`，**不会回退到本地**。
+- **远端限制**：DSH 的 worktree 插件与 exec-host 互斥；本插件直接在远端用 git 建 worktree。远端仓库须已存在于 `execution.cwd` 并是 git checkout。
+- **运行中督导**：`ticket_message`（HTTP `POST /api/dsh-tracker/ticket/message`，UI 工单详情里的“发送 steer”）。
+  - 仅 `state === 'running'` 且已有 `sessionId` 的普通工单可发；通过 DSH `sessionController.prompt({ mode: 'steer' }, signal)` 写入目标 `nextStep`。
+  - 只发文本（≤8000 字符）；不等待回复；`accepted/messageId` 只表示进入目标 inbox，不代表已被读取或回复；不打断当前工具执行。
+  - 相同 `requestId` 重放时复用上次结果，不重复发送；记录在 ticket 的 `messages`（最多保留 20 条）与 `history`。
+  - 目标非 running、无 session、session 非 live、DSH controller 不可用：明确错误，不静默。
+- **契约**：`ticketId` 归 tracker；`sessionId` 归 DSH；`envId`/`execHandle` 归 anydev。工单只存 ID 与只读引用，不复制会话或环境状态。
+

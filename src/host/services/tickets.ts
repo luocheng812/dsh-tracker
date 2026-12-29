@@ -24,6 +24,8 @@ import { ticketPolicy, ticketRepoList, validTicketProject, ticketHost } from '..
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import type { PlatformAdapter } from '../../shared/contracts.ts'
 import { commentOnIssueAction, createPullAction } from './platform-actions.ts'
+import { resolveExecution, bindSessionToHost, type ResolvedExecution } from './execution-context.ts'
+import { execOnHost } from './remote-command.ts'
 
 export { ticketsFile, listTickets, getTicket, createTicket, triggerKeyOf, patchTicket, addHistory } from './ticket-store.ts'
 export { TICKET_STATES, TICKET_TRIGGERS, ticketPolicy, ticketRepoList, validTicketProject } from '../domain/ticket-policy.ts'
@@ -202,7 +204,14 @@ async function waitForTurnEnd(
 }
 
 /** Create the worker session on DSH's SessionController and submit the ticket prompt. */
-async function startWorkerSession(ctx: any, config: any, ticket: any, worktree: any, signal?: AbortSignal): Promise<any> {
+async function startWorkerSession(
+  ctx: any,
+  config: any,
+  ticket: any,
+  worktree: any,
+  signal?: AbortSignal,
+  execution?: ResolvedExecution
+): Promise<any> {
   let controller: any = null
   try {
     controller = typeof ctx?.get === 'function' ? ctx.get('sessionController') : ctx?.sessionController
@@ -221,8 +230,9 @@ async function startWorkerSession(ctx: any, config: any, ticket: any, worktree: 
   const policy = ticketPolicy(config)
   const sessionId = 'session-' + randomUUID()
   let created: any = null
+  const sessionCwd = execution && execution.backend === 'anydev' ? execution.placeholderDir || execution.cwd : worktree.path
   try {
-    created = await controller.create({ sessionId, cwd: worktree.path, agentPreset: policy.preset })
+    created = await controller.create({ sessionId, cwd: sessionCwd, agentPreset: policy.preset })
   } catch (error: any) {
     throw new PlatformError('unavailable', 'could not create worker session: ' + String(error?.message ?? error).slice(0, 300))
   }
@@ -236,6 +246,16 @@ async function startWorkerSession(ctx: any, config: any, ticket: any, worktree: 
     )
   }
   const agent = resolved.agent
+  if (execution && execution.backend === 'anydev') {
+    try {
+      await bindSessionToHost(ctx, agent.session, execution)
+    } catch (error: any) {
+      throw new PlatformError(
+        'unavailable',
+        'could not bind worker session to ' + execution.execHandle + ': ' + String(error?.message ?? error).slice(0, 300)
+      )
+    }
+  }
   // Hard boundary (defense in depth): pin the worker session to workspace-write so its file
   // and shell tools can only modify the worktree and wider retries need approval. This is
   // independent of the prompt; when the permissionPresets service is unavailable the ticket
@@ -317,6 +337,120 @@ async function actionDeps(ctx: any, config: any, deps: any = {}) {
           fetchImpl: deps.fetchImpl ?? globalThis.fetch
         })
   return { registry, gateway }
+}
+
+/** Remote (anydev) execution helpers: run git / shell commands on the bound execution host. */
+function quoteForShell(arg: string): string {
+  return "'" + String(arg).replace(/'/g, "'\\''") + "'"
+}
+
+async function runGitOnHost(
+  ctx: any,
+  resolved: ResolvedExecution,
+  dir: string | undefined,
+  args: string[],
+  options: { timeout?: number; signal?: AbortSignal } = {}
+): Promise<string> {
+  const res = await execOnHost(ctx, resolved, ['git', ...args], {
+    cwd: dir ?? resolved.cwd,
+    timeoutMs: options.timeout ?? GIT_TIMEOUT,
+    signal: options.signal
+  })
+  return res.stdout
+}
+
+async function runShellOnHost(
+  ctx: any,
+  resolved: ResolvedExecution,
+  dir: string,
+  command: string,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; exitCode: number | null; output: string; reason?: string }> {
+  try {
+    const res = await execOnHost(ctx, resolved, ['bash', '-lc', 'cd ' + quoteForShell(dir) + ' && ' + command], {
+      cwd: resolved.cwd,
+      timeoutMs,
+      signal
+    })
+    return { ok: true, exitCode: res.exitCode, output: (res.stdout + res.stderr).slice(-1200) }
+  } catch (error: any) {
+    return { ok: false, exitCode: null, output: String(error?.message ?? error).slice(-1200), reason: 'remote command failed' }
+  }
+}
+
+/** Prepare a worktree on the anydev execution host. The git repo there must already contain the project. */
+async function prepareRemoteWorktree(ctx: any, resolved: ResolvedExecution, ticket: any, signal?: AbortSignal): Promise<any> {
+  const repoDir = ticket.execution?.cwd || resolved.cwd || '/root'
+  // Make sure the repo exists and is a git checkout on the host.
+  const isRepo = await runGitOnHost(ctx, resolved, repoDir, ['rev-parse', '--is-inside-work-tree'], { signal }).catch(() => '')
+  if (String(isRepo).trim() !== 'true') {
+    throw new PlatformError(
+      'unavailable',
+      'remote directory ' + repoDir + ' is not a git worktree on ' + resolved.execHandle + '; clone or checkout the project there first'
+    )
+  }
+  const baseBranch = (await runGitOnHost(ctx, resolved, repoDir, ['branch', '--show-current'], { signal }).catch(() => '')).trim() || 'main'
+  try {
+    await runGitOnHost(ctx, resolved, repoDir, ['fetch', 'origin', baseBranch], { timeout: 120000, signal })
+  } catch {}
+  const baseSha = (await runGitOnHost(ctx, resolved, repoDir, ['rev-parse', baseBranch], { signal })).trim()
+  const branch = 'ticket/' + ticket.id
+  const worktreePath = path.posix.join(repoDir, '.dsh-worktrees', ticket.id)
+  await runGitOnHost(ctx, resolved, repoDir, ['worktree', 'remove', '--force', worktreePath], { signal }).catch(() => {})
+  await runGitOnHost(ctx, resolved, repoDir, ['branch', '-D', branch], { signal }).catch(() => {})
+  await runGitOnHost(ctx, resolved, repoDir, ['worktree', 'add', '-b', branch, worktreePath, baseBranch], { timeout: 60000, signal })
+  return { path: worktreePath, branch, baseBranch, baseSha, baseSource: 'remote ' + baseBranch, repoDir, remote: true }
+}
+
+async function commitWorktreeOnHost(
+  ctx: any,
+  resolved: ResolvedExecution,
+  worktree: any,
+  ticket: any,
+  signal?: AbortSignal
+): Promise<{ changes: boolean; commits: number; stat: string }> {
+  const status = await runGitOnHost(ctx, resolved, worktree.path, ['status', '--porcelain'], { signal })
+  if (status.trim()) {
+    await runGitOnHost(ctx, resolved, worktree.path, ['add', '-A'], { signal })
+    const message = 'chore(ticket): ' + ticket.title.slice(0, 120) + ' [' + ticket.id + ']'
+    await runGitOnHost(
+      ctx,
+      resolved,
+      worktree.path,
+      ['-c', 'user.name=dsh-tracker', '-c', 'user.email=dsh-tracker@localhost', 'commit', '-q', '-m', message],
+      { signal }
+    )
+  }
+  const countText = await runGitOnHost(ctx, resolved, worktree.path, ['rev-list', '--count', worktree.baseSha + '..HEAD'], { signal })
+  const count = Number(countText.trim()) || 0
+  const stat = (await runGitOnHost(ctx, resolved, worktree.path, ['diff', '--stat', worktree.baseSha + '..HEAD'], { signal })).trim()
+  return { changes: status.trim() !== '', commits: count, stat: stat.slice(-2000) }
+}
+
+async function removeRemoteWorktree(ctx: any, resolved: ResolvedExecution, worktree: any): Promise<void> {
+  if (!worktree || !worktree.remote) return
+  try {
+    await runGitOnHost(ctx, resolved, worktree.repoDir, ['worktree', 'remove', '--force', worktree.path])
+  } catch {}
+  try {
+    await runGitOnHost(ctx, resolved, worktree.repoDir, ['branch', '-D', worktree.branch])
+  } catch {}
+  try {
+    await runGitOnHost(ctx, resolved, worktree.repoDir, ['worktree', 'prune'])
+  } catch {}
+}
+
+/** Clean a ticket worktree whether it lives locally or on the anydev execution host. */
+async function cleanupTicketWorktree(ctx: any, resolved: ResolvedExecution | null, worktree: any): Promise<void> {
+  if (!worktree) return
+  if (resolved && resolved.backend === 'anydev' && worktree.remote) return removeRemoteWorktree(ctx, resolved, worktree)
+  try {
+    await runGit(worktree.repoDir, ['worktree', 'remove', '--force', worktree.path])
+  } catch {}
+  try {
+    await runGit(worktree.repoDir, ['branch', '-D', worktree.branch])
+  } catch {}
 }
 
 /** Live worker agents by ticket id, used to cancel a running ticket. */
@@ -464,54 +598,78 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
   const signal: AbortSignal | undefined = deps.signal
   let worktree: any = null
   let worker: any = null
+  let resolvedExecution: ResolvedExecution | null = null
   try {
-    const repo = await resolveTicketRepo(ctx, config, ticket)
-    const baseBranch = await defaultBranchOf(repo.dir)
-    // Start from the freshest base: fetch it before reading the SHA so a stale local main
-    // never becomes the worktree base. No remote/unreachable origin is fine — then local is used.
-    let baseFetched = false
+    resolvedExecution = await resolveExecution(ctx, ticket)
+    let baseBranch: string
     let baseFetchWarning: string | null = null
-    try {
-      await runGit(repo.dir, ['fetch', 'origin', baseBranch], { timeout: 120000 })
-      baseFetched = true
-    } catch (error: any) {
-      baseFetchWarning = 'base fetch failed (using local ' + baseBranch + '): ' + String(error?.message ?? error).slice(0, 200)
-    }
-    let baseSha = (await runGit(repo.dir, ['rev-parse', baseBranch])).trim()
-    let baseRef = baseBranch
-    let baseSource = 'local '
-    if (baseFetched) {
+    if (resolvedExecution.backend === 'anydev') {
+      // Remote execution: the worker runs its file/shell tools on the anydev host. The local
+      // machine keeps ticket state, session control and model calls only.
+      worktree = await prepareRemoteWorktree(ctx, resolvedExecution, ticket, signal)
+      baseBranch = worktree.baseBranch
+      ticket = await patchTicket(ctx, config, ticket.id, {
+        worktree,
+        execution: {
+          ...(ticket.execution || {}),
+          backend: 'anydev',
+          execHandle: resolvedExecution.execHandle,
+          envId: resolvedExecution.envId,
+          cwd: resolvedExecution.cwd
+        },
+        history: addHistory(
+          ticket,
+          'running',
+          'remote worktree ' + worktree.branch + ' @ ' + String(worktree.baseSha).slice(0, 10) + ' on ' + resolvedExecution.execHandle
+        )
+      })
+    } else {
+      const repo = await resolveTicketRepo(ctx, config, ticket)
+      baseBranch = await defaultBranchOf(repo.dir)
+      // Start from the freshest base: fetch it before reading the SHA so a stale local main
+      // never becomes the worktree base. No remote/unreachable origin is fine — then local is used.
+      let baseFetched = false
       try {
-        baseSha = (await runGit(repo.dir, ['rev-parse', 'origin/' + baseBranch])).trim()
-        baseRef = 'origin/' + baseBranch
-        baseSource = 'origin/'
+        await runGit(repo.dir, ['fetch', 'origin', baseBranch], { timeout: 120000 })
+        baseFetched = true
+      } catch (error: any) {
+        baseFetchWarning = 'base fetch failed (using local ' + baseBranch + '): ' + String(error?.message ?? error).slice(0, 200)
+      }
+      let baseSha = (await runGit(repo.dir, ['rev-parse', baseBranch])).trim()
+      let baseRef = baseBranch
+      let baseSource = 'local '
+      if (baseFetched) {
+        try {
+          baseSha = (await runGit(repo.dir, ['rev-parse', 'origin/' + baseBranch])).trim()
+          baseRef = 'origin/' + baseBranch
+          baseSource = 'origin/'
+        } catch {}
+      }
+      const branch = 'ticket/' + ticket.id
+      const worktreePath = path.join(worktreesRoot(ctx, config), ticket.id)
+      await fs.mkdir(worktreesRoot(ctx, config), { recursive: true })
+      try {
+        await fs.stat(worktreePath)
+        // A leftover worktree directory from an aborted attempt: remove the registration then prune.
+        await runGit(repo.dir, ['worktree', 'remove', '--force', worktreePath]).catch(() => {})
+        await fs.rm(worktreePath, { recursive: true, force: true })
       } catch {}
-    }
-    const branch = 'ticket/' + ticket.id
-    const worktreePath = path.join(worktreesRoot(ctx, config), ticket.id)
-    await fs.mkdir(worktreesRoot(ctx, config), { recursive: true })
-    try {
-      await fs.stat(worktreePath)
-      // A leftover worktree directory from an aborted attempt: remove the registration then prune.
-      await runGit(repo.dir, ['worktree', 'remove', '--force', worktreePath]).catch(() => {})
-      await fs.rm(worktreePath, { recursive: true, force: true })
-    } catch {}
-    // A previous attempt may have left its ticket branch behind; retry starts fresh from the base.
-    try {
-      await runGit(repo.dir, ['branch', '-D', branch])
-    } catch {}
-    await runGit(repo.dir, ['worktree', 'add', '-b', branch, worktreePath, baseRef], { timeout: 60000 })
-    worktree = { path: worktreePath, branch, baseBranch, baseSha, baseSource: baseSource + baseBranch, baseFetched, repoDir: repo.dir }
-    ticket = await patchTicket(ctx, config, ticket.id, {
-      worktree,
-      ...(baseFetchWarning ? { warning: baseFetchWarning } : {}),
-      history: addHistory(ticket, 'running', 'worktree ' + branch + ' @ ' + baseSha.slice(0, 10) + ' (' + baseSource + baseBranch + ')')
-    })
+      // A previous attempt may have left its ticket branch behind; retry starts fresh from the base.
+      try {
+        await runGit(repo.dir, ['branch', '-D', branch])
+      } catch {}
+      await runGit(repo.dir, ['worktree', 'add', '-b', branch, worktreePath, baseRef], { timeout: 60000 })
+      worktree = { path: worktreePath, branch, baseBranch, baseSha, baseSource: baseSource + baseBranch, baseFetched, repoDir: repo.dir }
+      ticket = await patchTicket(ctx, config, ticket.id, {
+        worktree,
+        ...(baseFetchWarning ? { warning: baseFetchWarning } : {}),
+        history: addHistory(ticket, 'running', 'worktree ' + branch + ' @ ' + baseSha.slice(0, 10) + ' (' + baseSource + baseBranch + ')')
+      })
+    } // end local placement branch
     // A cancel can land after queued->running but before the worker session exists.
     if (await isTicketCancelled(ctx, config, ticket.id)) {
       try {
-        await runGit(worktree.repoDir, ['worktree', 'remove', '--force', worktree.path])
-        await runGit(worktree.repoDir, ['branch', '-D', worktree.branch])
+        await cleanupTicketWorktree(ctx, resolvedExecution, worktree)
       } catch {}
       return patchTicket(ctx, config, ticket.id, {
         state: 'cancelled',
@@ -519,7 +677,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       })
     }
 
-    worker = await startWorkerSession(ctx, config, ticket, worktree, signal)
+    worker = await startWorkerSession(ctx, config, ticket, worktree, signal, resolvedExecution ?? undefined)
     activeWorkers.set(ticket.id, worker.agent)
     ticket = await patchTicket(ctx, config, ticket.id, {
       sessionId: worker.sessionId,
@@ -547,8 +705,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         worker.agent.cancel?.({ kind: 'user' })
       } catch {}
       try {
-        await runGit(worktree.repoDir, ['worktree', 'remove', '--force', worktree.path])
-        await runGit(worktree.repoDir, ['branch', '-D', worktree.branch])
+        await cleanupTicketWorktree(ctx, resolvedExecution, worktree)
       } catch {}
       const current: any = await getTicket(ctx, config, ticket.id)
       await patchTicket(ctx, config, ticket.id, {
@@ -577,8 +734,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         worker?.agent?.cancel?.({ kind: 'user' })
       } catch {}
       try {
-        await runGit(worktree.repoDir, ['worktree', 'remove', '--force', worktree.path])
-        await runGit(worktree.repoDir, ['branch', '-D', worktree.branch])
+        await cleanupTicketWorktree(ctx, resolvedExecution, worktree)
       } catch {}
       const current: any = await getTicket(ctx, config, ticket.id)
       return patchTicket(ctx, config, ticket.id, { state: 'cancelled', history: addHistory(current, 'cancelled', note) })
@@ -591,7 +747,22 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
     // Optional pre-commit acceptance gate (#6): run the configured command inside the ticket
     // worktree before the engine commits. A failure stops BEFORE any commit/push/PR/comment.
     if (policy.verifyCommand) {
-      const verdict = await runVerifyCommand(worktree.path, policy.verifyCommand, policy.verifyTimeoutSec)
+      let verdict: any
+      if (resolvedExecution && resolvedExecution.backend === 'anydev') {
+        const res = await runShellOnHost(
+          ctx,
+          resolvedExecution,
+          worktree.path,
+          policy.verifyCommand,
+          policy.verifyTimeoutSec * 1000,
+          signal
+        )
+        verdict = res.ok
+          ? { ok: true, exitCode: res.exitCode, output: res.output, reason: 'passed' }
+          : { ok: false, exitCode: res.exitCode, output: res.output, reason: res.reason || 'exit ' + (res.exitCode ?? '?') }
+      } else {
+        verdict = await runVerifyCommand(worktree.path, policy.verifyCommand, policy.verifyTimeoutSec)
+      }
       ticket = await patchTicket(ctx, config, ticket.id, {
         verification: { ...verdict, at: new Date().toISOString(), command: policy.verifyCommand },
         history: addHistory(ticket, 'running', 'verify ' + (verdict.ok ? 'passed' : 'failed') + ': ' + policy.verifyCommand)
@@ -601,7 +772,10 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       }
     }
 
-    const work = await commitWorktree(worktree, ticket)
+    const work =
+      resolvedExecution && resolvedExecution.backend === 'anydev'
+        ? await commitWorktreeOnHost(ctx, resolvedExecution, worktree, ticket, signal)
+        : await commitWorktree(worktree, ticket)
     ticket = await patchTicket(ctx, config, ticket.id, {
       changes: work.changes,
       commits: work.commits,
@@ -624,7 +798,12 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       } else {
         try {
           try {
-            await runGit(worktree.path, ['push', '-u', 'origin', worktree.branch], { timeout: 120000 })
+            if (resolvedExecution && resolvedExecution.backend === 'anydev')
+              await runGitOnHost(ctx, resolvedExecution, worktree.path, ['push', '-u', 'origin', worktree.branch], {
+                timeout: 120000,
+                signal
+              })
+            else await runGit(worktree.path, ['push', '-u', 'origin', worktree.branch], { timeout: 120000 })
             await appendAudit(ctx, config, {
               action: 'ticket.push',
               platform: ticket.platform,
@@ -770,18 +949,37 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
           })
         }
         const removed = { worktree: false, branch: false }
-        try {
-          await runGit(worktree.repoDir, ['worktree', 'remove', '--force', worktree.path], { timeout: 60000 })
-          removed.worktree = true
-        } catch {}
-        if (removed.worktree) {
+        if (resolvedExecution && resolvedExecution.backend === 'anydev') {
           try {
-            await runGit(worktree.repoDir, ['branch', '-D', worktree.branch])
-            removed.branch = true
+            await runGitOnHost(ctx, resolvedExecution, worktree.repoDir, ['worktree', 'remove', '--force', worktree.path], {
+              timeout: 60000,
+              signal
+            })
+            removed.worktree = true
           } catch {}
+          if (removed.worktree) {
+            try {
+              await runGitOnHost(ctx, resolvedExecution, worktree.repoDir, ['branch', '-D', worktree.branch], { signal })
+              removed.branch = true
+            } catch {}
+            try {
+              await runGitOnHost(ctx, resolvedExecution, worktree.repoDir, ['worktree', 'prune'], { signal })
+            } catch {}
+          }
+        } else {
           try {
-            await runGit(worktree.repoDir, ['worktree', 'prune'])
+            await runGit(worktree.repoDir, ['worktree', 'remove', '--force', worktree.path], { timeout: 60000 })
+            removed.worktree = true
           } catch {}
+          if (removed.worktree) {
+            try {
+              await runGit(worktree.repoDir, ['branch', '-D', worktree.branch])
+              removed.branch = true
+            } catch {}
+            try {
+              await runGit(worktree.repoDir, ['worktree', 'prune'])
+            } catch {}
+          }
         }
         return patchTicket(ctx, config, done.id, {
           cleanup: { at: new Date().toISOString(), done: removed.worktree && removed.branch, ...removed },

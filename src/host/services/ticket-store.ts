@@ -7,6 +7,7 @@ import { PlatformError } from '../platforms/errors.ts'
 import { TICKET_TRIGGERS, ticketPolicy, validTicketProject } from '../domain/ticket-policy.ts'
 import { dirWithinScanRoots } from './localgit.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
+import { normalizeTicketExecution } from '../domain/execution.ts'
 
 export interface TicketHistoryEntry {
   at: string
@@ -184,6 +185,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
   }
   const trigger = TICKET_TRIGGERS.includes(input.trigger) ? input.trigger : 'manual'
   const number = input.number === undefined || input.number === null || input.number === '' ? null : String(input.number)
+  const execution = normalizeTicketExecution(input.execution)
   const key = triggerKeyOf({ ...input, trigger, platform, project, number })
   return serialize(async () => {
     const data = await readState(ctx, config)
@@ -202,6 +204,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
       issueUrl: String(input.issueUrl ?? '').slice(0, 500),
       ...(input.instructionSource ? { instructionSource: String(input.instructionSource).slice(0, 40) } : {}),
       ...(input.dir && path.isAbsolute(String(input.dir)) ? { dir: String(input.dir) } : {}),
+      execution,
       author: String(input.author ?? '').slice(0, 100),
       dryRun: input.dryRun === true,
       // Mention-triggered tickets come from comment text written by anyone who can comment on
@@ -244,6 +247,7 @@ async function createTicketPlan(ctx: any, config: any, input: any = {}): Promise
   const trigger = TICKET_TRIGGERS.includes(input.trigger) ? input.trigger : 'manual'
   const number = input.number === undefined || input.number === null || input.number === '' ? null : String(input.number)
   const key = triggerKeyOf({ ...input, trigger, platform, project, number })
+  const execution = normalizeTicketExecution(input.execution)
   if (input.dir && !dirWithinScanRoots(ctx, config, input.dir)) {
     throw new PlatformError(
       'forbidden',
@@ -259,6 +263,7 @@ async function createTicketPlan(ctx: any, config: any, input: any = {}): Promise
     trigger,
     ...(key ? { triggerKey: key } : {}),
     ...(input.dir && path.isAbsolute(String(input.dir)) ? { dir: String(input.dir) } : {}),
+    execution,
     instructionLength: String(input.instruction ?? input.body ?? '').slice(0, 4000).length,
     ...(trigger === 'mention'
       ? { requiresApproval: true, willAutoRun: false, note: 'mention-triggered tickets need explicit ticket_run approval' }

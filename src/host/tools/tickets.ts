@@ -4,6 +4,7 @@ import { runAsAgent, assertWritePolicy } from '../services/writegateway.ts'
 import { createWriteGateway } from '../services/writegateway.ts'
 import { startFlow } from '../services/flow-start.ts'
 import { PlatformError } from '../platforms/errors.ts'
+import { sendTicketMessage } from '../services/session-message.ts'
 import { loadFlow } from '../domain/flows.ts'
 import { buildRegistry } from '../services/policy.ts'
 import { resolveAccountsWithCli } from '../services/config.ts'
@@ -82,6 +83,14 @@ export async function runTrackerTickets(
       t.workerSandbox ? '- Worker 沙箱: ' + t.workerSandbox : '',
       t.issueUrl ? '- Issue: ' + t.issueUrl : '',
       t.sessionId ? '- Worker 会话: ' + t.sessionId : '',
+      t.execution
+        ? '- 执行位置: ' +
+          (t.execution.backend === 'anydev'
+            ? 'anydev' +
+              (t.execution.envId ? ' · ' + t.execution.envId : '') +
+              (t.execution.execHandle ? ' · ' + t.execution.execHandle : '')
+            : 'local')
+        : '',
       t.worktree && t.worktree.branch ? '- 分支: ' + t.worktree.branch + '（' + t.worktree.path + '）' : '',
       t.prNumber ? '- PR: #' + t.prNumber + ' ' + (t.prUrl ?? '') : '',
       t.verification
@@ -184,6 +193,7 @@ export async function runTrackerTickets(
       dir: args.dir,
       trigger: 'manual',
       issueUrl: args.issueUrl ?? '',
+      execution: args.execution,
       dryRun: isDry
     })
     if (created.dryRun === true) {
@@ -248,6 +258,29 @@ export async function runTrackerTickets(
       '\n- scheduled: ' +
       (scheduling.scheduled === true ? 'true (已接受进入后台执行；结果以工单状态为准)' : 'false') +
       '\n- worker 会在后台的独立 DSH 会话 + git worktree 中执行；用 ticket(ticketId) 或 tickets 查看状态。\n- 可随时用 ticket_cancel(ticketId) 取消。'
+    )
+  }
+  if (action === 'ticket_message') {
+    const id = String(args.ticketId ?? '')
+    if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_message')
+    const t = await getTicket(ctx, config, id)
+    assertWritePolicy(gov, String(t.platform ?? ''), String(t.project ?? ''))
+    if (isDry) {
+      return '# ticket_message · dry-run（未发送 steer）\n\n- ticketId: ' + id + '\n- state: ' + t.state + '\n- 去掉 dryRun 后才会真正发送'
+    }
+    const result = await sendTicketMessage(ctx, config, id, String(args.message ?? ''), {
+      requestId: args.requestId ? String(args.requestId) : undefined
+    })
+    return (
+      '# ticket_message · steer 已入队\n\n- ticketId: ' +
+      result.ticketId +
+      '\n- sessionId: ' +
+      result.sessionId +
+      '\n- messageId: ' +
+      result.messageId +
+      '\n- accepted: ' +
+      (result.accepted ? 'true' : 'false') +
+      '\n- 仅表示进入目标 inbox；不保证已被读取或回复；不打断当前工具执行。'
     )
   }
   if (action === 'ticket_retry') {
