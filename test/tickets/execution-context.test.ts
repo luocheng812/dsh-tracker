@@ -84,12 +84,23 @@ test('resolveExecution refuses anydev without an execHandle', async () => {
 test('bindSessionToHost records allowed host and selects it; local is a no-op', async () => {
   const { ctx, state } = mockCtx()
   const session = { id: 's1' }
-  await bindSessionToHost(ctx, session, { backend: 'anydev', execHandle: 'anydev-any58.devcloud.woa.com', cwd: '/data/repo' })
+  // Agent handle form: setCurrentHost is called with the agent.
+  const agent = { session }
+  await bindSessionToHost(ctx, agent, { backend: 'anydev', execHandle: 'anydev-any58.devcloud.woa.com', cwd: '/data/repo' })
   assert.equal(state.allowed.length, 1)
   assert.deepEqual(state.allowed[0].hosts, [{ kind: 'exec-host', id: 'anydev-any58.devcloud.woa.com', cwd: '/data/repo' }])
   assert.equal(state.current.length, 1)
-  await bindSessionToHost(ctx, session, { backend: 'local' })
+  assert.equal(state.current[0].agent, agent)
+  await bindSessionToHost(ctx, agent, { backend: 'local' })
   assert.equal(state.allowed.length, 1)
+})
+
+test('bindSessionToHost also accepts a bare Session (no setCurrentHost call)', async () => {
+  const { ctx, state } = mockCtx()
+  const session = { id: 's1' }
+  await bindSessionToHost(ctx, session, { backend: 'anydev', execHandle: 'h1', cwd: '/x' })
+  assert.equal(state.allowed.length, 1)
+  assert.equal(state.current.length, 0)
 })
 
 test('bindSessionToHost fails clearly when execHostPolicy is missing', async () => {

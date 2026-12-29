@@ -248,7 +248,7 @@ async function startWorkerSession(
   const agent = resolved.agent
   if (execution && execution.backend === 'anydev') {
     try {
-      await bindSessionToHost(ctx, agent.session, execution)
+      await bindSessionToHost(ctx, agent, execution)
     } catch (error: any) {
       throw new PlatformError(
         'unavailable',

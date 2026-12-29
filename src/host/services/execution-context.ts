@@ -67,7 +67,7 @@ export async function resolveExecution(ctx: any, ticket: any): Promise<ResolvedE
   if (placement.cwd) hostCwd = placement.cwd
   let placeholderDir: string | undefined
   try {
-    const ws = await execHostOption.createWorkspace(handle, hostCwd)
+    const ws = await execHostOption.createWorkspace(handle, hostCwd, new AbortController().signal)
     placeholderDir = typeof ws === 'string' ? ws : (ws?.path ?? ws?.directory ?? undefined)
     if (!placeholderDir) throw new PlatformError('unavailable', 'execHostOption.createWorkspace returned no local workspace path')
   } catch (error: any) {
@@ -84,7 +84,7 @@ export async function resolveExecution(ctx: any, ticket: any): Promise<ResolvedE
  * Bind a freshly created worker session to the resolved execution host. The session must already
  * exist (created in the placeholder workspace / remote cwd). For local, this is a no-op.
  */
-export async function bindSessionToHost(ctx: any, session: any, resolved: ResolvedExecution): Promise<void> {
+export async function bindSessionToHost(ctx: any, agentOrSession: any, resolved: ResolvedExecution): Promise<void> {
   if (resolved.backend !== 'anydev') return
   const policy = service(ctx, 'execHostPolicy')
   if (!policy || typeof policy.setAllowedHosts !== 'function') {
@@ -92,11 +92,13 @@ export async function bindSessionToHost(ctx: any, session: any, resolved: Resolv
   }
   const handle = resolved.execHandle as string
   const cwd = resolved.cwd || '/root'
+  // Accept either the Agent handle (setCurrentHost needs it) or a bare Session.
+  const agent = agentOrSession?.session ? agentOrSession : undefined
+  const session = agent ? agent.session : agentOrSession
+  if (!session) throw new PlatformError('invalid', 'bindSessionToHost needs an Agent or a Session')
   const hosts = [{ kind: 'exec-host' as const, id: handle, cwd }]
   policy.setAllowedHosts(session, hosts)
-  if (typeof policy.setCurrentHost === 'function') {
-    // setCurrentHost accepts the agent (or session with agent); pass the agent when we have it.
-    const agent = session?.agent ?? session
+  if (agent && typeof policy.setCurrentHost === 'function') {
     await policy.setCurrentHost(agent, { kind: 'exec-host', id: handle, cwd })
   }
 }
