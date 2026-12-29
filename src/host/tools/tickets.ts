@@ -88,9 +88,12 @@ export async function runTrackerTickets(
           (t.execution.backend === 'anydev'
             ? 'anydev' +
               (t.execution.envId ? ' · ' + t.execution.envId : '') +
-              (t.execution.execHandle ? ' · ' + t.execution.execHandle : '')
+              (t.execution.execHandle ? ' · ' + t.execution.execHandle : '') +
+              (t.execution.envStatus ? ' · 环境状态: ' + t.execution.envStatus : '') +
+              (t.execution.expectedStopTime ? ' · 休眠时间: ' + t.execution.expectedStopTime : '')
             : 'local')
         : '',
+      t.executionWarning ? '- 执行提醒: ' + t.executionWarning : '',
       t.worktree && t.worktree.branch ? '- 分支: ' + t.worktree.branch + '（' + t.worktree.path + '）' : '',
       t.prNumber ? '- PR: #' + t.prNumber + ' ' + (t.prUrl ?? '') : '',
       t.verification

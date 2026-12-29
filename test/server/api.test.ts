@@ -697,8 +697,8 @@ test('installRoutes registers all routes through the DSH connection and disposes
     }
   }
   const disposers = installRoutes(ctx, {}, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
-  assert.equal(registered.length, 48)
-  assert.equal(disposers.length, 48)
+  assert.equal(registered.length, 49)
+  assert.equal(disposers.length, 49)
   assert.ok(registered.some((r: any) => r.path === '/api/dsh-tracker/status'))
   assert.ok(registered.some((r: any) => r.path === '/api/dsh-tracker/audit'))
   assert.ok(registered.some((r: any) => r.path === '/api/dsh-tracker/settings' && r.methods.includes('GET') && r.methods.includes('POST')))

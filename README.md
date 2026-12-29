@@ -242,6 +242,8 @@ English: [README.en.md](./README.en.md)
 - **执行位置**：`ticket_create` 可带 `execution: { backend: 'local' | 'anydev', envId?, execHandle?, cwd? }`；默认 `local`。
   - `local`：现有行为——本地 `worktree` + 本地 session。
   - `anydev`：必须在 DSH 里注册了 `execHandle`（`anydev-<域名>`）；`envId`、`execHandle`、绝对 `cwd` 记录在 ticket 的 `execution` 字段。
+- **只读关联（anydev resolve）**：创建 anydev 工单时，tracker 通过 DSH connection 的进程内 Fetch 调用 dsh-anydev 的 `GET /api/dsh-anydev/resolve`（只读）：自动补全 `execHandle`（由 `envId`/domain 推导），并把 `envStatus`、`expectedStopTime`、`resolvedAt` 快照写入 `execution`。环境未运行/未注册 exec-host/anydev 不可用时只记录 `executionWarning` 与 history warning，**不阻塞创建**。运行前 `runTicket` 会再次解析：环境非 running 直接 `failed`（不回退本地），`expectedStopTime` 30 分钟内到期记录 warning。
+- **UI**：创建表单输入 envId 后可点「解析环境」显示环境名/状态/execHandle/预计休眠时间；工单详情显示环境状态与预计休眠时间，以及 `executionWarning`。
 - **`anydev` 执行语义**：模型、会话、inbox、Session 日志仍在本机 DSH；文件/命令工具通过 DSH `exec-host` 在 anydev 上执行。工单引擎在远端 `cwd` 下建 `.dsh-worktrees/<ticketId>` 与 `ticket/<ticketId>` 分支，远端 verify / commit / push；失败显式 `failed`，**不会回退到本地**。
 - **远端限制**：DSH 的 worktree 插件与 exec-host 互斥；本插件直接在远端用 git 建 worktree。远端仓库须已存在于 `execution.cwd` 并是 git checkout。
 - **运行中督导**：`ticket_message`（HTTP `POST /api/dsh-tracker/ticket/message`，UI 工单详情里的“发送 steer”）。

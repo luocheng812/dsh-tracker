@@ -8,6 +8,7 @@ import { TICKET_TRIGGERS, ticketPolicy, validTicketProject } from '../domain/tic
 import { dirWithinScanRoots } from './localgit.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import { normalizeTicketExecution } from '../domain/execution.ts'
+import { anydevResolve, type AnydevResolveResult } from './anydev-link.ts'
 
 export interface TicketHistoryEntry {
   at: string
@@ -157,6 +158,56 @@ function invalidPlatformMessage(): string {
   return 'ticket needs platform (' + PLATFORM_IDS.join('|') + ') and project (owner/repo)'
 }
 
+/**
+ * For an anydev placement, consult anydev's read-only resolve route and enrich the execution
+ * object: auto-fill execHandle from envId, capture envStatus/expectedStopTime/resolvedAt, and
+ * produce a non-blocking warning when the environment is not running / not registered /
+ * unknown. Returns the original execution untouched for local tickets.
+ */
+async function resolveAnydevPlacement(ctx: any, input: any): Promise<{ execution?: any; warning?: string }> {
+  if (!input || typeof input !== 'object') return {}
+  let exec: any
+  try {
+    exec = normalizeTicketExecution(input)
+  } catch {
+    return {}
+  }
+  if (exec.backend !== 'anydev') return { execution: exec }
+  const result: AnydevResolveResult = await anydevResolve(ctx, { envId: exec.envId, execHandle: exec.execHandle })
+  const now = new Date().toISOString()
+  if (!result.found || !result.env) {
+    return {
+      execution: { ...exec, resolvedAt: now },
+      warning:
+        'anydev resolve: ' + (result.reason || 'environment not found') + ' (ticket can still be created; it will be re-validated when run)'
+    }
+  }
+  const env = result.env
+  const next: any = { ...exec }
+  if (!next.execHandle && env.execHandle) next.execHandle = env.execHandle
+  if (!next.envId && env.envId) next.envId = env.envId
+  // Keep a locally supplied execHandle if it differs: surface it rather than silently overriding.
+  let warning: string | undefined
+  if (exec.execHandle && env.execHandle && exec.execHandle !== env.execHandle) {
+    warning = 'anydev resolve: execHandle ' + exec.execHandle + ' differs from the environment domain ' + env.execHandle
+  }
+  if (env.status && env.status !== 'running') {
+    warning = (warning ? warning + '; ' : '') + 'anydev environment ' + env.envId + ' is ' + env.status + ', not running'
+  }
+  if (env.execHost === false) {
+    warning =
+      (warning ? warning + '; ' : '') +
+      'anydev environment ' +
+      env.envId +
+      ' is not registered as a DSH execution host' +
+      (env.execHostError ? ' (' + env.execHostError + ')' : '')
+  }
+  next.envStatus = env.status || next.envStatus
+  if (env.expectedStopTime) next.expectedStopTime = env.expectedStopTime
+  next.resolvedAt = now
+  return { execution: next, ...(warning ? { warning } : {}) }
+}
+
 /** Record one new ticket (deduped by triggerKey). Returns { ticket, replayed }. */
 export async function createTicket(ctx: any, config: any = {}, input: any = {}): Promise<any> {
   const policy = ticketPolicy(config)
@@ -166,6 +217,17 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
       'ticket engine is disabled: set ticketsEnabled=true in the dsh-tracker config (DSH 设置 → 项目追踪 → 工单引擎)'
     )
   if (input.dryRun === true) return createTicketPlan(ctx, config, input)
+  // Read-only linkage: for anydev tickets, ask anydev's resolve route for the environment's
+  // live metadata (execHandle, status, auto-sleep deadline). Failure degrades to a warning and
+  // never blocks creation; the authoritative check is repeated again in runTicket.
+  const resolved = await resolveAnydevPlacement(ctx, input.execution)
+  if (resolved.warning) {
+    const execution = resolved.execution
+    input = { ...input, execution }
+    input.__anydevWarning = resolved.warning
+  } else if (resolved.execution) {
+    input = { ...input, execution: resolved.execution }
+  }
   const platform = String(input.platform ?? '')
   const project = String(input.project ?? '')
   if (!(PLATFORM_IDS as string[]).includes(platform) || !validTicketProject(project, platform)) {
@@ -215,12 +277,18 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
       attempts: 0,
       createdAt: now,
       updatedAt: now,
+      ...(typeof input.__anydevWarning === 'string' && input.__anydevWarning
+        ? { executionWarning: input.__anydevWarning.slice(0, 500) }
+        : {}),
       history: [
         {
           at: now,
           state: 'queued',
           note: trigger === 'mention' ? 'created (mention) — awaiting explicit approval' : 'created (' + trigger + ')'
-        }
+        },
+        ...(typeof input.__anydevWarning === 'string' && input.__anydevWarning
+          ? [{ at: now, state: 'queued', note: 'warning: ' + input.__anydevWarning.slice(0, 300) }]
+          : [])
       ]
     }
     data.tickets.push(ticket)

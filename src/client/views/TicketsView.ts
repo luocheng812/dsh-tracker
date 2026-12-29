@@ -53,6 +53,12 @@ export function TicketsView(props: any) {
   const execUnsbHook = React.useState<any>(false)
   const execUnsb = execUnsbHook[0]
   const setExecUnsb = execUnsbHook[1]
+  const execResolvedHook = React.useState<any>(null)
+  const execResolved = execResolvedHook[0]
+  const setExecResolved = execResolvedHook[1]
+  const execResolvingHook = React.useState<any>(false)
+  const execResolving = execResolvingHook[0]
+  const setExecResolving = execResolvingHook[1]
   const timerRef = React.useRef<any>(null)
   const listSeq = React.useRef<any>(0)
   const detailSeq = React.useRef<any>(0)
@@ -161,6 +167,26 @@ export function TicketsView(props: any) {
     if (onChanged) onChanged()
   }
 
+  function resolveExec() {
+    const envId = execEnvId.trim()
+    if (!envId) return
+    setExecResolving(true)
+    setExecResolved(null)
+    api('execution/resolve', { method: 'POST', body: { envId: envId } })
+      .then(function (value: any) {
+        setExecResolving(false)
+        setExecResolved(value || { found: false })
+        if (value && value.found && value.env && value.env.execHandle) {
+          // Auto-fill the handle in the field so the create payload carries it.
+          setExecEnvId(execEnvId)
+        }
+      })
+      .catch(function (err: any) {
+        setExecResolving(false)
+        setExecResolved({ found: false, reason: String(err && err.message ? err.message : err) })
+      })
+  }
+
   function create(runNow: any) {
     if (busy) return
     if (!newTitle.trim() || !newProject.trim()) {
@@ -178,7 +204,14 @@ export function TicketsView(props: any) {
         body: newBody,
         number: newNumber.trim() || undefined,
         execution: execEnvId.trim()
-          ? { backend: 'anydev', envId: execEnvId.trim(), ...(execUnsb ? { unsandboxed: true } : {}) }
+          ? {
+              backend: 'anydev',
+              envId: execEnvId.trim(),
+              ...(execResolved && execResolved.found && execResolved.env && execResolved.env.execHandle
+                ? { execHandle: execResolved.env.execHandle }
+                : {}),
+              ...(execUnsb ? { unsandboxed: true } : {})
+            }
           : { backend: 'local' }
       }
     })
@@ -189,6 +222,7 @@ export function TicketsView(props: any) {
         setNewNumber('')
         setExecEnvId('')
         setExecUnsb(false)
+        setExecResolved(null)
         if (runNow) return api('ticket/run', { method: 'POST', body: { id: value.id } })
         return null
       })
@@ -444,8 +478,38 @@ export function TicketsView(props: any) {
                 placeholder: 'evnIns-... (可选)',
                 onChange: function (e: any) {
                   setExecEnvId(fieldValue(e))
+                  setExecResolved(null)
                 }
-              })
+              }),
+              execEnvId.trim()
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dtr-btn sm',
+                      disabled: execResolving === true,
+                      onClick: resolveExec
+                    },
+                    execResolving ? '…' : t('tickets.new.resolve')
+                  )
+                : null,
+              execResolved
+                ? h(
+                    'small',
+                    { className: 'dtr-set-hint' },
+                    execResolved.found && execResolved.env
+                      ? t('tickets.new.execResolved') +
+                          ' · ' +
+                          (execResolved.env.name || execResolved.env.envId || '') +
+                          ' · ' +
+                          (execResolved.env.status || '?') +
+                          (execResolved.env.execHandle ? ' · ' + execResolved.env.execHandle : '') +
+                          (execResolved.env.expectedStopTime
+                            ? ' · ' + t('tickets.new.execStopTime') + ' ' + execResolved.env.expectedStopTime
+                            : '')
+                      : execResolved.reason || t('tickets.new.execResolveFailed')
+                  )
+                : null
             )
           ),
           execEnvId.trim()
@@ -670,9 +734,18 @@ export function TicketsView(props: any) {
                             (detail.execution.backend === 'anydev'
                               ? 'anydev' +
                                 (detail.execution.envId ? ' · ' + detail.execution.envId : '') +
-                                (detail.execution.execHandle ? ' · ' + detail.execution.execHandle : '')
+                                (detail.execution.execHandle ? ' · ' + detail.execution.execHandle : '') +
+                                (detail.execution.envStatus
+                                  ? ' · ' + t('tickets.detail.envStatus') + ': ' + detail.execution.envStatus
+                                  : '') +
+                                (detail.execution.expectedStopTime
+                                  ? ' · ' + t('tickets.detail.stopTime') + ': ' + detail.execution.expectedStopTime
+                                  : '')
                               : 'local')
                         )
+                      : null,
+                    detail.executionWarning
+                      ? h('div', { className: 'dtr-note' }, t('tickets.detail.warning') + ': ' + detail.executionWarning)
                       : null,
                     detail.sessionId ? h('div', null, t('tickets.detail.session') + ': ' + detail.sessionId) : null,
                     detail.worktree && detail.worktree.branch

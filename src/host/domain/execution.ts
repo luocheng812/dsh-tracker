@@ -17,6 +17,12 @@ export interface TicketExecution {
    * that refuse user namespaces (bwrap fails with Operation not permitted). Default false.
    */
   unsandboxed?: boolean
+  /** Read-only snapshot from dsh-anydev's resolve route at create/run time (never authoritative; refreshed on each run). */
+  envStatus?: string
+  /** anydev auto-sleep deadline (ISO-ish string as reported by anydev), for display/warning only. */
+  expectedStopTime?: string
+  /** When the read-only resolve snapshot last succeeded. */
+  resolvedAt?: string
 }
 
 export interface ExecutionInput {
@@ -25,6 +31,9 @@ export interface ExecutionInput {
   execHandle?: unknown
   cwd?: unknown
   unsandboxed?: unknown
+  envStatus?: unknown
+  expectedStopTime?: unknown
+  resolvedAt?: unknown
 }
 
 /** Normalize untrusted ticket input into a bounded execution object; invalid values are rejected. */
@@ -52,7 +61,10 @@ export function normalizeTicketExecution(input: unknown): TicketExecution {
     ...(envId ? { envId } : {}),
     ...(execHandle ? { execHandle } : {}),
     ...(cwd ? { cwd } : {}),
-    ...(raw.unsandboxed === true ? { unsandboxed: true } : {})
+    ...(raw.unsandboxed === true ? { unsandboxed: true } : {}),
+    ...(raw.envStatus ? { envStatus: String(raw.envStatus).slice(0, 40) } : {}),
+    ...(raw.expectedStopTime ? { expectedStopTime: String(raw.expectedStopTime).slice(0, 60) } : {}),
+    ...(raw.resolvedAt ? { resolvedAt: String(raw.resolvedAt).slice(0, 40) } : {})
   }
 }
 
@@ -65,6 +77,9 @@ export function executionOf(ticket: any): TicketExecution & { sessionId?: string
     ...(raw.execHandle ? { execHandle: String(raw.execHandle) } : {}),
     ...(raw.cwd ? { cwd: String(raw.cwd) } : {}),
     ...(raw.unsandboxed === true ? { unsandboxed: true } : {}),
+    ...(raw.envStatus ? { envStatus: String(raw.envStatus) } : {}),
+    ...(raw.expectedStopTime ? { expectedStopTime: String(raw.expectedStopTime) } : {}),
+    ...(raw.resolvedAt ? { resolvedAt: String(raw.resolvedAt) } : {}),
     ...(ticket && ticket.sessionId ? { sessionId: String(ticket.sessionId) } : {}),
     ...(ticket && ticket.worktree && ticket.worktree.path ? { worktreePath: String(ticket.worktree.path) } : {})
   }

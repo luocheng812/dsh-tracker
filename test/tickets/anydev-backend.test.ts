@@ -270,3 +270,50 @@ test('unsandboxed anydev ticket runs the worker with danger-full-access preset (
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('runTicket refuses to start an anydev ticket when the environment is no longer running (never falls back to local)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-anydev-notrun-'))
+  try {
+    const remoteRepo = makeRepo(root, 'remote-notrun')
+    const exec = fakeExecHost()
+    const { ctx } = remoteCtx(exec)
+    const anyCtx: any = ctx
+    const originalGet = anyCtx.get.bind(anyCtx)
+    anyCtx.get = (name: string) => {
+      if (name === 'connection') {
+        return {
+          browserPeer: { kind: 'owner' },
+          createSharedFetchHandler: () => ({
+            fetch: async () =>
+              new Response(
+                JSON.stringify({
+                  ok: true,
+                  value: { found: true, auth: 'authenticated', envId: 'e1', status: 'stopped', execHandle: 'anydev-test', execHost: false }
+                }),
+                { status: 200 }
+              )
+          })
+        }
+      }
+      return originalGet(name)
+    }
+    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, ticketRepos: ['github:alice/demo'], localRoots: [root] }
+    const { ticket } = await createTicket(ctx, config, {
+      platform: 'github',
+      project: 'alice/demo',
+      title: 'stopped env',
+      instruction: 'fix',
+      execution: { backend: 'anydev', envId: 'e1', execHandle: 'anydev-test', cwd: remoteRepo }
+    })
+    assert.match(String(ticket.executionWarning), /stopped/)
+    await runTicket(ctx, config, ticket.id, {
+      loadAccounts: async () => [{ platform: 'github', token: 't' }],
+      fetchImpl: async () => new Response('{}')
+    })
+    const after = await (await import('../../src/host/services/tickets.ts')).getTicket(ctx, config, ticket.id)
+    assert.equal(after.state, 'failed')
+    assert.match(String(after.error), /stopped, not running/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

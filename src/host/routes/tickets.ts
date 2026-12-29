@@ -18,6 +18,7 @@ import { validTicketProject } from '../domain/ticket-policy.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import { PREFIX, jsonResponse, type RouteContext } from './context.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
+import { anydevResolve } from '../services/anydev-link.ts'
 
 /**
  * Register the /ticket* routes on the shared route list. Every route needs ticketsEnabled;
@@ -71,6 +72,22 @@ export function registerTicketRoutes(r: RouteContext): void {
       const id = String(url.searchParams.get('id') ?? '')
       if (!id) throw new PlatformError('invalid', 'id is required')
       return jsonResponse({ ok: true, value: await getTicket(ctx, config, id) })
+    })
+  })
+
+  // Read-only lookup for the ticket create form: resolve envId/execHandle through dsh-anydev's
+  // resolve route so the UI can auto-fill execHandle and show status / auto-sleep countdown.
+  routes.push({
+    path: `${PREFIX}/execution/resolve`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      const body = await readJson(request)
+      const envId = body?.envId === undefined || body?.envId === null ? '' : String(body.envId).trim().slice(0, 200)
+      const execHandle = body?.execHandle === undefined || body?.execHandle === null ? '' : String(body.execHandle).trim().slice(0, 300)
+      if (!envId && !execHandle) throw new PlatformError('invalid', 'envId or execHandle is required')
+      const result = await anydevResolve(ctx, { envId, execHandle })
+      return jsonResponse({ ok: true, value: result })
     })
   })
 

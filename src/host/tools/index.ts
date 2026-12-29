@@ -181,7 +181,7 @@ export const TRACKER_TOOL = {
       execution: {
         type: 'object',
         description:
-          'Tickets: ticket_create — execution placement: { backend: "local" | "anydev", envId?, execHandle?, cwd?, unsandboxed? }. Defaults to local. anydev requires envId or execHandle. unsandboxed=true (anydev only) runs the worker with danger-full-access: the disposable container is the isolation boundary and DSH workspace-write is unusable where user namespaces are refused.',
+          'Tickets: ticket_create — execution placement: { backend: "local" | "anydev", envId?, execHandle?, cwd?, unsandboxed? }. Defaults to local. anydev requires envId or execHandle; on create, dsh-anydev is asked (read-only resolve) to auto-fill execHandle and record envStatus/expectedStopTime (missing/not-running only warns; it is re-validated when the ticket runs). unsandboxed=true (anydev only) runs the worker with danger-full-access: the disposable container is the isolation boundary and DSH workspace-write is unusable where user namespaces are refused.',
         properties: {
           backend: { type: 'string', enum: ['local', 'anydev'] },
           envId: { type: 'string' },

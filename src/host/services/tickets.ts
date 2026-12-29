@@ -26,6 +26,7 @@ import type { PlatformAdapter } from '../../shared/contracts.ts'
 import { commentOnIssueAction, createPullAction } from './platform-actions.ts'
 import { resolveExecution, bindSessionToHost, type ResolvedExecution } from './execution-context.ts'
 import { execOnHost } from './remote-command.ts'
+import { anydevResolve } from './anydev-link.ts'
 
 export { ticketsFile, listTickets, getTicket, createTicket, triggerKeyOf, patchTicket, addHistory } from './ticket-store.ts'
 export { TICKET_STATES, TICKET_TRIGGERS, ticketPolicy, ticketRepoList, validTicketProject } from '../domain/ticket-policy.ts'
@@ -35,6 +36,15 @@ const execAsync = promisify(exec)
 const GIT_TIMEOUT = 30000
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Parse anydev's expectedStopTime ('YYYY-MM-DD HH:MM:SS' in Asia/Shanghai, or ISO) to epoch ms; null when absent/invalid. */
+function stopTimeMs(value: string | undefined): number | null {
+  if (!value) return null
+  const text = String(value).trim()
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text) ? text.replace(' ', 'T') + '+08:00' : text
+  const t = Date.parse(normalized)
+  return Number.isFinite(t) ? t : null
+}
 
 /** Run one git command inside dir; throws PlatformError('unavailable') with a bounded message. */
 async function runGit(dir: string, args: string[], { timeout = GIT_TIMEOUT }: { timeout?: number } = {}): Promise<string> {
@@ -615,6 +625,25 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
     let baseBranch: string
     let baseFetchWarning: string | null = null
     if (resolvedExecution.backend === 'anydev') {
+      // Re-validate the anydev environment right before starting: the resolve snapshot taken at
+      // create time may be stale. A missing/stopped environment fails explicitly (never local).
+      const check = await anydevResolve(ctx, { envId: resolvedExecution.envId, execHandle: resolvedExecution.execHandle })
+      const now = new Date().toISOString()
+      let liveWarning: string | undefined
+      if (check.found && check.env) {
+        if (check.env.status && check.env.status !== 'running') {
+          throw new PlatformError(
+            'conflict',
+            'anydev environment ' + check.env.envId + ' is ' + check.env.status + ', not running (ticket will not fall back to local)'
+          )
+        }
+        const stop = stopTimeMs(check.env.expectedStopTime)
+        if (stop !== null && stop - Date.now() < 30 * 60 * 1000) {
+          liveWarning = 'anydev environment ' + check.env.envId + ' auto-sleep deadline is near (' + check.env.expectedStopTime + ')'
+        }
+      } else if (check.reason && !/not found|not installed|unavailable|not authenticated/i.test(check.reason)) {
+        liveWarning = 'anydev resolve: ' + check.reason
+      }
       // Remote execution: the worker runs its file/shell tools on the anydev host. The local
       // machine keeps ticket state, session control and model calls only.
       worktree = await prepareRemoteWorktree(ctx, resolvedExecution, ticket, signal)
@@ -626,7 +655,14 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
           backend: 'anydev',
           execHandle: resolvedExecution.execHandle,
           envId: resolvedExecution.envId,
-          cwd: resolvedExecution.cwd
+          cwd: resolvedExecution.cwd,
+          ...(check.found && check.env
+            ? {
+                envStatus: check.env.status || undefined,
+                ...(check.env.expectedStopTime ? { expectedStopTime: check.env.expectedStopTime } : {}),
+                resolvedAt: now
+              }
+            : { resolvedAt: now })
         },
         history: addHistory(
           ticket,
@@ -634,6 +670,11 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
           'remote worktree ' + worktree.branch + ' @ ' + String(worktree.baseSha).slice(0, 10) + ' on ' + resolvedExecution.execHandle
         )
       })
+      if (liveWarning) {
+        ticket = await patchTicket(ctx, config, ticket.id, {
+          history: addHistory(ticket, 'running', 'warning: ' + liveWarning.slice(0, 300))
+        })
+      }
     } else {
       const repo = await resolveTicketRepo(ctx, config, ticket)
       baseBranch = await defaultBranchOf(repo.dir)
