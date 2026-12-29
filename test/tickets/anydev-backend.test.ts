@@ -56,6 +56,7 @@ function remoteCtx(exec: any, opts: { hosts?: any[] } = {}) {
   const sessions = new Map()
   const allowed: any[] = []
   const current: any[] = []
+  const presets: string[] = []
   const controller = {
     async create(req: any) {
       sessions.set(req.sessionId, { cwd: req.cwd, events: [], remoteWorktree: null })
@@ -104,12 +105,18 @@ function remoteCtx(exec: any, opts: { hosts?: any[] } = {}) {
           setAllowedHosts: (_s: any, hosts: any[]) => allowed.push(hosts),
           setCurrentHost: async (_a: any, host: any) => current.push(host)
         }
-      if (name === 'permissionPresets') return { setPreset: async (r: any) => ({ currentValue: r.preset }) }
+      if (name === 'permissionPresets')
+        return {
+          setPreset: async (r: any) => {
+            presets.push(r.preset)
+            return { currentValue: r.preset }
+          }
+        }
       return undefined
     },
     __stateDir: state
   }
-  return { ctx, sessions, allowed, current }
+  return { ctx, sessions, allowed, current, presets }
 }
 
 /** Track the remote worktree the backend creates so the mock worker can edit there. */
@@ -221,6 +228,44 @@ test('anydev backend fails explicitly when the host is not registered (never fal
     assert.match(String(settled.error), /not registered/)
     assert.equal(fs.existsSync(path.join(state, 'worktrees', ticket.id)), false, 'no local fallback worktree')
     assert.equal(exec.calls.length, 0, 'no remote git call either')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('unsandboxed anydev ticket runs the worker with danger-full-access preset (default stays workspace-write)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-anydev-unsb-'))
+  try {
+    const remoteRepo = makeRepo(root, 'remote-unsb')
+    const exec = fakeExecHost()
+    const { ctx, presets } = remoteCtx(exec)
+    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, ticketRepos: ['github:alice/demo'], localRoots: [root] }
+    const mk = (id: string, unsandboxed?: boolean) =>
+      createTicket(ctx, config, {
+        platform: 'github',
+        project: 'alice/demo',
+        title: 'unsb ' + id,
+        instruction: 'fix',
+        execution: {
+          backend: 'anydev',
+          envId: 'e1',
+          execHandle: 'anydev-test',
+          cwd: remoteRepo,
+          ...(unsandboxed ? { unsandboxed: true } : {})
+        }
+      })
+    const { ticket: plain } = await mk('plain')
+    await runTicket(ctx, config, plain.id, {
+      loadAccounts: async () => [{ platform: 'github', token: 't' }],
+      fetchImpl: async () => new Response('{}')
+    })
+    assert.ok(presets.includes('workspace-write'), 'default anydev worker uses workspace-write')
+    const { ticket: unsb } = await mk('unsb', true)
+    await runTicket(ctx, config, unsb.id, {
+      loadAccounts: async () => [{ platform: 'github', token: 't' }],
+      fetchImpl: async () => new Response('{}')
+    })
+    assert.ok(presets.includes('danger-full-access'), 'unsandboxed anydev worker uses danger-full-access')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

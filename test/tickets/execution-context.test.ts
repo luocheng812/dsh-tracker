@@ -120,3 +120,20 @@ test('executionOf reads placement and recorded session/worktree', () => {
   assert.equal(out.worktreePath, '/wt')
   assert.equal(executionOf({}).backend, 'local')
 })
+
+test('normalizeTicketExecution accepts unsandboxed only as boolean true and keeps it on anydev', () => {
+  const exec = normalizeTicketExecution({ backend: 'anydev', envId: 'e1', unsandboxed: true })
+  assert.equal(exec.unsandboxed, true)
+  assert.equal(normalizeTicketExecution({ backend: 'anydev', envId: 'e1', unsandboxed: 'yes' }).unsandboxed, undefined)
+  assert.equal(normalizeTicketExecution({ backend: 'anydev', envId: 'e1' }).unsandboxed, undefined)
+  assert.equal(executionOf({ execution: { backend: 'anydev', envId: 'e1', unsandboxed: true } }).unsandboxed, true)
+})
+
+test('resolveExecution passes unsandboxed through to the resolved placement', async () => {
+  const { ctx } = mockCtx()
+  const res = await resolveExecution(ctx, {
+    id: 't1',
+    execution: { backend: 'anydev', envId: 'e1', execHandle: 'anydev-any58.devcloud.woa.com', cwd: '/data/repo', unsandboxed: true }
+  })
+  assert.equal(res.unsandboxed, true)
+})

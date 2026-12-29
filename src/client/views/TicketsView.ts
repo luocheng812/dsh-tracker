@@ -50,6 +50,9 @@ export function TicketsView(props: any) {
   const execEnvHook = React.useState<any>('')
   const execEnvId = execEnvHook[0]
   const setExecEnvId = execEnvHook[1]
+  const execUnsbHook = React.useState<any>(false)
+  const execUnsb = execUnsbHook[0]
+  const setExecUnsb = execUnsbHook[1]
   const timerRef = React.useRef<any>(null)
   const listSeq = React.useRef<any>(0)
   const detailSeq = React.useRef<any>(0)
@@ -174,7 +177,9 @@ export function TicketsView(props: any) {
         title: newTitle.trim(),
         body: newBody,
         number: newNumber.trim() || undefined,
-        execution: execEnvId.trim() ? { backend: 'anydev', envId: execEnvId.trim() } : { backend: 'local' }
+        execution: execEnvId.trim()
+          ? { backend: 'anydev', envId: execEnvId.trim(), ...(execUnsb ? { unsandboxed: true } : {}) }
+          : { backend: 'local' }
       }
     })
       .then(function (value: any) {
@@ -182,6 +187,8 @@ export function TicketsView(props: any) {
         setNewTitle('')
         setNewBody('')
         setNewNumber('')
+        setExecEnvId('')
+        setExecUnsb(false)
         if (runNow) return api('ticket/run', { method: 'POST', body: { id: value.id } })
         return null
       })
@@ -441,6 +448,26 @@ export function TicketsView(props: any) {
               })
             )
           ),
+          execEnvId.trim()
+            ? h(
+                'label',
+                { className: 'dtr-field' },
+                h(
+                  'span',
+                  null,
+                  h('input', {
+                    type: 'checkbox',
+                    checked: execUnsb === true,
+                    onChange: function (e: any) {
+                      setExecUnsb(!!e.target.checked)
+                    }
+                  }),
+                  ' ',
+                  t('tickets.new.unsandboxed')
+                ),
+                h('small', { className: 'dtr-set-hint' }, t('tickets.new.unsandboxed.hint'))
+              )
+            : null,
           h(
             'label',
             { className: 'dtr-field' },

@@ -24,6 +24,8 @@ export interface ResolvedExecution {
   cwd?: string
   /** Local placeholder directory that represents the remote workspace to the DSH workspace registry. */
   placeholderDir?: string
+  /** anydev + explicit unsandboxed: run the worker with danger-full-access (disposable container is the isolation boundary). */
+  unsandboxed?: boolean
 }
 
 function service(ctx: any, name: string): any {
@@ -77,7 +79,14 @@ export async function resolveExecution(ctx: any, ticket: any): Promise<ResolvedE
       'could not prepare workspace on ' + handle + ': ' + String(error?.message ?? error).slice(0, 300)
     )
   }
-  return { backend: 'anydev', envId: placement.envId, execHandle: handle, cwd: hostCwd, placeholderDir }
+  return {
+    backend: 'anydev',
+    envId: placement.envId,
+    execHandle: handle,
+    cwd: hostCwd,
+    placeholderDir,
+    ...(placement.unsandboxed === true ? { unsandboxed: true } : {})
+  }
 }
 
 /**

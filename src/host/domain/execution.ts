@@ -11,6 +11,12 @@ export interface TicketExecution {
   execHandle?: string
   /** Absolute working directory on the execution host (for anydev) or local worktree path (managed by tracker). */
   cwd?: string
+  /**
+   * anydev only: run the worker without DSH's process sandbox (permission preset danger-full-access).
+   * The disposable cloud container is the isolation boundary; workspace-write is unusable on kernels
+   * that refuse user namespaces (bwrap fails with Operation not permitted). Default false.
+   */
+  unsandboxed?: boolean
 }
 
 export interface ExecutionInput {
@@ -18,6 +24,7 @@ export interface ExecutionInput {
   envId?: unknown
   execHandle?: unknown
   cwd?: unknown
+  unsandboxed?: unknown
 }
 
 /** Normalize untrusted ticket input into a bounded execution object; invalid values are rejected. */
@@ -44,7 +51,8 @@ export function normalizeTicketExecution(input: unknown): TicketExecution {
     backend: backend as ExecutionBackendKind,
     ...(envId ? { envId } : {}),
     ...(execHandle ? { execHandle } : {}),
-    ...(cwd ? { cwd } : {})
+    ...(cwd ? { cwd } : {}),
+    ...(raw.unsandboxed === true ? { unsandboxed: true } : {})
   }
 }
 
@@ -56,6 +64,7 @@ export function executionOf(ticket: any): TicketExecution & { sessionId?: string
     ...(raw.envId ? { envId: String(raw.envId) } : {}),
     ...(raw.execHandle ? { execHandle: String(raw.execHandle) } : {}),
     ...(raw.cwd ? { cwd: String(raw.cwd) } : {}),
+    ...(raw.unsandboxed === true ? { unsandboxed: true } : {}),
     ...(ticket && ticket.sessionId ? { sessionId: String(ticket.sessionId) } : {}),
     ...(ticket && ticket.worktree && ticket.worktree.path ? { worktreePath: String(ticket.worktree.path) } : {})
   }

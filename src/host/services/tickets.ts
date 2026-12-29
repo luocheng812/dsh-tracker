@@ -264,8 +264,19 @@ async function startWorkerSession(
   try {
     const presets = typeof ctx?.get === 'function' ? ctx.get('permissionPresets') : null
     if (presets && typeof presets.setPreset === 'function') {
-      const applied = await presets.setPreset({ sessionId: actualId, preset: 'workspace-write' })
-      if (applied?.currentValue === 'workspace-write') workerSandbox = 'workspace-write'
+      // anydev backend + explicit unsandboxed: the disposable container is the isolation boundary;
+      // DSH's workspace-write needs a bwrap/Landlock runner the container kernel refuses.
+      const preset =
+        execution && execution.backend === 'anydev' && execution.unsandboxed === true ? 'danger-full-access' : 'workspace-write'
+      const applied = await presets.setPreset({ sessionId: actualId, preset })
+      if (applied?.currentValue === preset) {
+        workerSandbox = preset
+        if (preset === 'danger-full-access') {
+          ticket = await patchTicket(ctx, config, ticket.id, {
+            history: addHistory(ticket, 'running', 'worker sandbox: danger-full-access (unsandboxed on disposable anydev container)')
+          })
+        }
+      }
     }
   } catch {}
   try {
@@ -685,7 +696,13 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       history: addHistory(
         ticket,
         'running',
-        'worker session ' + worker.sessionId + (worker.workerSandbox === 'workspace-write' ? ' (workspace-write sandbox)' : '')
+        'worker session ' +
+          worker.sessionId +
+          (worker.workerSandbox === 'workspace-write'
+            ? ' (workspace-write sandbox)'
+            : worker.workerSandbox === 'danger-full-access'
+              ? ' (danger-full-access, unsandboxed container)'
+              : '')
       )
     })
     const waited = await waitForTurnEnd(worker.agent, worker.startSeq, {
