@@ -253,6 +253,12 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
     const data = await readState(ctx, config)
     const dup = key ? data.tickets.find((t) => t.triggerKey === key) : null
     if (dup) return { ticket: dup, replayed: true }
+    const dependsOn = Array.isArray(input.dependsOn)
+      ? [...new Set(input.dependsOn.map((d: any) => String(d ?? '').trim()).filter((d: string) => /^tkt-[A-Za-z0-9_-]+$/.test(d)))].slice(
+          0,
+          20
+        )
+      : []
     const now = new Date().toISOString()
     const ticket: Ticket = {
       id: 'tkt-' + Date.now().toString(36) + '-' + randomUUID().slice(0, 8),
@@ -267,6 +273,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
       ...(input.instructionSource ? { instructionSource: String(input.instructionSource).slice(0, 40) } : {}),
       ...(input.dir && path.isAbsolute(String(input.dir)) ? { dir: String(input.dir) } : {}),
       execution,
+      ...(dependsOn.length ? { dependsOn } : {}),
       author: String(input.author ?? '').slice(0, 100),
       dryRun: input.dryRun === true,
       // Mention-triggered tickets come from comment text written by anyone who can comment on

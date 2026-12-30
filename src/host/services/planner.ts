@@ -71,6 +71,7 @@ export function plannerPrompt(input: {
     '3. Do not run ticket_run yourself and do not execute any code changes. Just create the tickets (queued), then reply with a short list of created ticket ids and why each exists.',
     '4. If a target repo is not writable/allowlisted, say so instead of retrying endlessly.',
     '5. Keep tickets small enough for one worker session.',
+    '6. If one ticket must finish before another starts (e.g. a shared API change before a frontend change), pass dependsOn: [ticketId, ...] when creating the later ticket. Dependencies are enforced by the queue pump (a ticket auto-starts only when all its dependencies are done).',
     ''
   ].join('\n')
 }

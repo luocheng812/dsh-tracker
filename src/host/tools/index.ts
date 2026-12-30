@@ -197,6 +197,11 @@ export const TRACKER_TOOL = {
         description: 'Tickets: ticket_create/ticket_retry/ticket_poll — start the queued worker in the background immediately.'
       },
       issueUrl: { type: 'string', description: 'Tickets: source issue/comment URL to link on the ticket.' },
+      dependsOn: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Tickets: ticket_create — optional ticket ids (tkt-...) that must be done before this ticket can auto-start.'
+      },
       execution: {
         type: 'object',
         description:

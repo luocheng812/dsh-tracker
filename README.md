@@ -262,3 +262,8 @@ English: [README.en.md](./README.en.md)
 - **状态**：新增 `waiting_input`（worker 求助、等待回答）；`ticket_help` 记录 `help: {question, options, blocking, status, answer, routerSessionId}`；`ticket_answer` 记录 answer，runTicket 等待循环检测到后 steer 回 worker 并恢复 `running`。DSH 重启时 `waiting_input` 与 `running` 一样被 recover 为 `failed`（可 retry）。
 - **规划 agent**：`ticket_plan`（或 `POST /api/dsh-tracker/ticket/plan`）提交需求（`requirement`、可选 `targets: [{platform, project}]`）到**按项目区分的 planner session**（`~/.dsh-tracker/planners.json`）。planner 是普通 DSH session（有 tracker 工具），按提示把需求拆成若干 ticket 并调用 `ticket_create`；跨 repo 需求由 planner 为每个 repo 创建 ticket。
 - **工具/路由**：`ticket_help`、`ticket_answer`、`ticket_router`、`ticket_plan`；`POST /api/dsh-tracker/ticket/help|answer|plan`、`GET /api/dsh-tracker/router`。
+
+- **依赖（dependsOn）**：`ticket_create` 可带 `dependsOn: ['tkt-...']`；`pumpTickets` 只启动所有依赖工单都已 `done` 的 queued 工单。依赖未满足时工单保持 queued；缺失/失败的依赖不会触发启动。`ticket_plan` 的 planner 也会被提示用 dependsOn 表达顺序。
+- **求助超时**：`ticketHelpTimeoutSec`（默认 3600，60–86400）独立于 worker turn 超时；`ticketHelpTimeoutAction`：`failed`（默认）/ `cancel` / `stay`。
+- **非阻塞求助**：`ticket_help` 传 `blocking: false` 只记 `help.status='noted'`（工单保持 running，不进入等待）；Router 可读后决定是否 steer。
+- **UI**：工单列表/筛选/统计含 `waiting_input`；详情显示求助问题/选项/回答，waiting_input 时有回答输入框（调用 `ticket/answer`）与取消。

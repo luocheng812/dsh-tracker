@@ -616,7 +616,8 @@ export async function requestHelp(
     blocking,
     ...(input.context ? { context: String(input.context).slice(0, 800) } : {}),
     at: new Date().toISOString(),
-    status: 'waiting'
+    // A non-blocking request is only noted: the worker keeps going and the ticket stays running.
+    status: blocking ? 'waiting' : 'noted'
   }
   const now = new Date().toISOString()
   await patchTicket(ctx, config, ticket.id, {
@@ -926,16 +927,34 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       if (pendingCur.state !== 'waiting_input') {
         await patchTicket(ctx, config, ticket.id, { state: 'waiting_input', waitingSince: new Date().toISOString() })
       }
-      const ans = await waitForHelpAnswer(ctx, config, ticket.id, { timeoutMs: policy.timeoutMs, signal })
+      // Wait for an answer using the help timeout (independent of the worker turn timeout).
+      let ans: any
+      for (;;) {
+        ans = await waitForHelpAnswer(ctx, config, ticket.id, { timeoutMs: policy.helpTimeoutSec * 1000, signal })
+        if (!ans.timedOut || policy.helpTimeoutAction === 'stay') {
+          if (ans.timedOut) {
+            // 'stay': keep waiting (refresh the ticket history once per timeout window).
+            await patchTicket(ctx, config, ticket.id, {
+              history: addHistory(pendingCur, 'waiting_input', 'help still waiting after ' + policy.helpTimeoutSec + 's')
+            })
+            continue
+          }
+          break
+        }
+        if (policy.helpTimeoutAction === 'cancel') {
+          const current: any = await getTicket(ctx, config, ticket.id)
+          await patchTicket(ctx, config, ticket.id, {
+            state: 'cancelled',
+            help: { ...(current.help || {}), status: 'timed_out' },
+            history: addHistory(current, 'cancelled', 'help answer timed out after ' + policy.helpTimeoutSec + 's')
+          })
+          return getTicket(ctx, config, ticket.id)
+        }
+        throw new PlatformError('unavailable', 'worker waiting for help answer timed out after ' + policy.helpTimeoutSec + 's')
+      }
       if (ans.cancelled) {
         waited = { ...waited, cancelled: true }
         break
-      }
-      if (ans.timedOut) {
-        throw new PlatformError(
-          'unavailable',
-          'worker waiting for help answer timed out after ' + Math.round(policy.timeoutMs / 1000) + 's'
-        )
       }
       if (ans.offline) {
         // The ticket was settled elsewhere (e.g. DSH reload recovery marked it failed); do not overwrite.
@@ -1405,9 +1424,17 @@ export async function pumpTickets(ctx: any, config: any = {}): Promise<{ started
   const data = await readState(ctx, config)
   // Do not hand a ticket to a worker when the write gate is closed: it would only fail at
   // runTicket. Leave it queued until writes are enabled and allowRepos permits the repo.
+  const byId = new Map(data.tickets.map((t) => [t.id, t]))
+  const depsMet = (t: any): boolean => !Array.isArray(t.dependsOn) || t.dependsOn.every((id: string) => byId.get(id)?.state === 'done')
   const queued = data.tickets
     .filter(
-      (t) => t.state === 'queued' && t.dryRun !== true && !scheduledIds.has(t.id) && writeAllowed(gov, t.project) && !needsApproval(t)
+      (t) =>
+        t.state === 'queued' &&
+        t.dryRun !== true &&
+        !scheduledIds.has(t.id) &&
+        writeAllowed(gov, t.project) &&
+        !needsApproval(t) &&
+        depsMet(t)
     )
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
   const started: string[] = []

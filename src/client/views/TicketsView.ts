@@ -47,6 +47,9 @@ export function TicketsView(props: any) {
   const steerHook = React.useState<any>('')
   const steerText = steerHook[0]
   const setSteerText = steerHook[1]
+  const answerHook = React.useState<any>('')
+  const answerText = answerHook[0]
+  const setAnswerText = answerHook[1]
   const execEnvHook = React.useState<any>('')
   const execEnvId = execEnvHook[0]
   const setExecEnvId = execEnvHook[1]
@@ -251,6 +254,25 @@ export function TicketsView(props: any) {
       })
   }
 
+  function sendAnswer(id: any) {
+    if (busy || !answerText.trim()) return
+    setBusy(true)
+    setNotice(null)
+    api('ticket/answer', { method: 'POST', body: { id: id, answer: answerText } })
+      .then(function () {
+        setAnswerText('')
+        setBusy(false)
+        setNotice({ kind: 'ok', text: t('tickets.help.answered') })
+        loadDetail()
+        load()
+        if (onChanged) onChanged()
+      })
+      .catch(function (err: any) {
+        setBusy(false)
+        setNotice({ kind: 'err', text: String(err && err.message ? err.message : err) })
+      })
+  }
+
   function sendSteer(id: any) {
     if (busy || !steerText.trim()) return
     setBusy(true)
@@ -291,7 +313,7 @@ export function TicketsView(props: any) {
     return h('div', { className: 'dtr-card dtr-main' }, h(Empty, { icon: 'inbox' }, t('tickets.engine.off')))
   }
   const items = (list && list.items) || []
-  const counts: Record<string, number> = { queued: 0, running: 0, done: 0, failed: 0 }
+  const counts: Record<string, number> = { queued: 0, running: 0, waiting_input: 0, done: 0, failed: 0 }
   for (let i = 0; i < items.length; i++) if (counts[items[i].state] != null) counts[items[i].state]++
 
   return h(
@@ -311,6 +333,12 @@ export function TicketsView(props: any) {
         { className: 'dtr-stat' + (counts.running > 0 ? ' alert' : '') },
         h('div', { className: 'dtr-stat-num' }, counts.running),
         h('div', { className: 'dtr-stat-label' }, t('tickets.state.running'))
+      ),
+      h(
+        'div',
+        { className: 'dtr-stat' + (counts.waiting_input > 0 ? ' alert' : '') },
+        h('div', { className: 'dtr-stat-num' }, counts.waiting_input),
+        h('div', { className: 'dtr-stat-label' }, t('tickets.state.waiting_input'))
       ),
       h(
         'div',
@@ -340,6 +368,7 @@ export function TicketsView(props: any) {
             { value: '', label: t('local.filter.all'), active: stateFilter === '' },
             { value: 'queued', label: t('tickets.state.queued'), active: stateFilter === 'queued' },
             { value: 'running', label: t('tickets.state.running'), active: stateFilter === 'running' },
+            { value: 'waiting_input', label: t('tickets.state.waiting_input'), active: stateFilter === 'waiting_input' },
             { value: 'failed', label: t('tickets.state.failed'), active: stateFilter === 'failed' },
             { value: 'done', label: t('tickets.state.done'), active: stateFilter === 'done' }
           ],
@@ -388,6 +417,7 @@ export function TicketsView(props: any) {
                     item.state === 'queued' && item.requiresApproval && item.approved !== true
                       ? h('span', { className: 'dtr-badge' }, t('tickets.approval.badge'))
                       : null,
+                    item.help && item.state === 'waiting_input' ? h('span', { className: 'dtr-badge' }, t('tickets.detail.help')) : null,
                     h('span', null, item.platform + ':' + item.project + (item.number ? ' #' + item.number : '')),
                     h('span', null, t('tickets.trigger.' + item.trigger))
                   )
@@ -709,6 +739,75 @@ export function TicketsView(props: any) {
                             t('tickets.message.send')
                           ),
                           h('span', { className: 'dtr-set-hint' }, t('tickets.message.hint'))
+                        )
+                      )
+                    : null,
+                  detail.help
+                    ? h(
+                        'div',
+                        { className: 'dtr-note' },
+                        h('h4', null, t('tickets.detail.help')),
+                        h('div', null, t('tickets.help.question') + ': ' + String(detail.help.question ?? '')),
+                        detail.help.options && detail.help.options.length
+                          ? h('div', null, t('tickets.help.options') + ': ' + detail.help.options.join(' / '))
+                          : null,
+                        h('div', null, t('tickets.help.blocking') + ': ' + (detail.help.blocking === false ? 'false' : 'true')),
+                        detail.help.answer && detail.help.answer.text
+                          ? h(
+                              'div',
+                              null,
+                              t('tickets.help.answered') +
+                                ': ' +
+                                String(detail.help.answer.text).slice(0, 1000) +
+                                ' (' +
+                                String(detail.help.answer.by ?? '') +
+                                ')'
+                            )
+                          : null
+                      )
+                    : null,
+                  detail.state === 'waiting_input'
+                    ? h(
+                        'div',
+                        { className: 'dtr-note' },
+                        h('h4', null, t('tickets.help.title')),
+                        h('p', { className: 'dtr-set-hint' }, t('tickets.help.waiting')),
+                        h('textarea', {
+                          className: 'dtr-input',
+                          rows: 2,
+                          placeholder: t('tickets.help.answerPlaceholder'),
+                          value: answerText,
+                          onChange: function (e: any) {
+                            setAnswerText(e.target.value)
+                          }
+                        }),
+                        h(
+                          'div',
+                          { className: 'dtr-row-actions' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'dtr-btn primary',
+                              disabled: busy || !answerText.trim(),
+                              onClick: function () {
+                                sendAnswer(detail.id)
+                              }
+                            },
+                            t('tickets.help.send')
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'dtr-btn danger',
+                              disabled: busy,
+                              onClick: function () {
+                                act('ticket/cancel', detail.id)
+                              }
+                            },
+                            t('tickets.cancel')
+                          )
                         )
                       )
                     : null,

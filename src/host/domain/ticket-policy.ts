@@ -39,6 +39,10 @@ export interface TicketPolicyConfig {
   timeoutMs: number
   /** Max workers running at once (>=1). */
   maxConcurrentTickets: number
+  /** Seconds a blocking help request may wait for an answer before applying helpTimeoutAction (60..86400). */
+  helpTimeoutSec: number
+  /** What to do when a blocking help request times out: failed | cancel | stay. */
+  helpTimeoutAction: 'failed' | 'cancel' | 'stay'
   /** Router / supervisor session config. */
   router: TicketRouterConfig
 }
@@ -70,6 +74,13 @@ export function ticketPolicy(config: any = {}): TicketPolicyConfig {
       Number.isFinite(Number(config.ticketMaxConcurrent)) && Number(config.ticketMaxConcurrent) > 0
         ? Math.min(32, Math.max(1, Math.floor(Number(config.ticketMaxConcurrent))))
         : 1,
+    helpTimeoutSec:
+      Number.isFinite(Number(config.ticketHelpTimeoutSec)) && Number(config.ticketHelpTimeoutSec) > 0
+        ? Math.min(86400, Math.max(60, Math.floor(Number(config.ticketHelpTimeoutSec))))
+        : 3600,
+    helpTimeoutAction: (['failed', 'cancel', 'stay'] as const).includes(config.ticketHelpTimeoutAction)
+      ? config.ticketHelpTimeoutAction
+      : 'failed',
     router: {
       enabled: config.ticketRouterEnabled === true,
       sessionId: typeof config.ticketRouterSessionId === 'string' ? config.ticketRouterSessionId.trim() : '',

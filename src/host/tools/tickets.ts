@@ -97,6 +97,7 @@ export async function runTrackerTickets(
             : 'local')
         : '',
       t.executionWarning ? '- 执行提醒: ' + t.executionWarning : '',
+      Array.isArray(t.dependsOn) && t.dependsOn.length ? '- 依赖: ' + t.dependsOn.join(', ') : '',
       t.help
         ? '- 求助: [' +
           (t.help.status || '') +
@@ -208,6 +209,7 @@ export async function runTrackerTickets(
       trigger: 'manual',
       issueUrl: args.issueUrl ?? '',
       execution: args.execution,
+      dependsOn: args.dependsOn,
       dryRun: isDry
     })
     if (created.dryRun === true) {

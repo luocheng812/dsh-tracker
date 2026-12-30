@@ -16,6 +16,7 @@ import { ticketHost } from './ticket-policy.ts'
 export const FLOW_STAGES = [
   'queued',
   'running',
+  'waiting_input',
   'verification-failed',
   'awaiting-pr',
   'pr-open',
@@ -33,6 +34,7 @@ export const FLOW_STAGES = [
 export function stageOfTicket(ticket: any): string {
   if (!ticket) return 'missing'
   if (ticket.state === 'queued') return 'queued'
+  if (ticket.state === 'waiting_input') return 'waiting_input'
   if (ticket.state === 'running') return ticket.verification && ticket.verification.ok === false ? 'verification-failed' : 'running'
   if (ticket.state === 'failed') return 'failed'
   if (ticket.state === 'cancelled') return 'cancelled'
@@ -61,6 +63,11 @@ export function nextStepsFor(ticket: any, readiness: any = null, pull: any = nul
   if (ticket.state === 'running') {
     steps.push('等待 worker 结束；用 ticket 或 flow 查看状态/总结')
     steps.push('可随时 ticket_cancel')
+    return steps
+  }
+  if (ticket.state === 'waiting_input') {
+    steps.push('worker 正在等待回答：用 ticket_answer（ticketId + answer）回答；若启用 Router，Router 可能自动回答')
+    steps.push('用 ticket 查看求助问题与选项；可随时 ticket_cancel')
     return steps
   }
   if (ticket.state === 'failed') {
