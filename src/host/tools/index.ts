@@ -223,7 +223,11 @@ export const TRACKER_TOOL = {
     schema: { type: 'string' },
     render: (_args: unknown, value: unknown) => [{ type: 'text', text: String(value) }]
   },
-  timeoutMs: 60000
+  timeoutMs: 60000,
+  // The tracker tool talks to the local tracker service / GitHub / Gitee / Gongfeng — it does
+  // not touch the machine a call targets. Declaring it independent lets a worker session placed
+  // on a remote exec host (anydev) still call ticket_help / ticket_answer (and other actions).
+  host: 'independent'
 }
 
 /** Bind the tool definition to the live plugin context/config; the registry calls execute(args, exec). */
