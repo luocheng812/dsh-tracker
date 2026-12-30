@@ -7,6 +7,7 @@ import { PlatformError } from '../platforms/errors.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
 import { requestHelp, answerHelp } from '../services/tickets.ts'
 import { readRouterState, ensureRouter } from '../services/router.ts'
+import { requireHumanAction, requireTicketWorker, requireAnswerer, requireCancelAllowed } from '../services/caller.ts'
 import { submitPlan } from '../services/planner.ts'
 import { loadFlow } from '../domain/flows.ts'
 import { buildRegistry } from '../services/policy.ts'
@@ -14,6 +15,7 @@ import { resolveAccountsWithCli } from '../services/config.ts'
 import {
   ticketPolicy,
   ticketRepoList,
+  unmetDependencies,
   listTickets,
   getTicket,
   createTicket,
@@ -139,6 +141,7 @@ export async function runTrackerTickets(
   if (action === 'ticket_cancel') {
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_cancel')
+    await requireCancelAllowed(ctx, config, exec, id)
     const current = await getTicket(ctx, config, id)
     if (isDry) {
       return (
@@ -160,6 +163,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'flow_start') {
+    await requireHumanAction(ctx, config, exec, action)
     const number = String(args.number ?? '')
     if (!/^\d+$/.test(number)) throw new PlatformError('invalid', 'number (issue number) is required for flow_start')
     const actor = { agent: exec?.agent?.id ? String(exec.agent.id) : undefined, callId: exec?.callId ? String(exec.callId) : undefined }
@@ -199,6 +203,7 @@ export async function runTrackerTickets(
     ].join('\n')
   }
   if (action === 'ticket_create') {
+    await requireHumanAction(ctx, config, exec, action)
     assertWritePolicy(gov, String(args.platform ?? ''), String(args.project ?? ''))
     const created = await createTicket(ctx, config, {
       platform: args.platform,
@@ -251,11 +256,20 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_run') {
+    await requireHumanAction(ctx, config, exec, action)
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_run')
     const t = await getTicket(ctx, config, id)
     assertWritePolicy(gov, String(t.platform ?? ''), String(t.project ?? ''))
     if (t.state !== 'queued') throw new PlatformError('conflict', 'ticket ' + id + ' is ' + t.state + ', not queued')
+    if (args.force !== true) {
+      const unmet = await unmetDependencies(ctx, config, id)
+      if (unmet.length)
+        throw new PlatformError(
+          'conflict',
+          'ticket ' + id + ' depends on incomplete ticket(s): ' + unmet.join(', ') + ' (use force: true to run anyway)'
+        )
+    }
     if (isDry) {
       return (
         '# ticket_run · dry-run（未启动 worker）\n\n- ticketId: ' +
@@ -278,6 +292,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_plan') {
+    await requireHumanAction(ctx, config, exec, action)
     const requirement = String(args.requirement ?? args.body ?? args.message ?? '').trim()
     if (!requirement) throw new PlatformError('invalid', 'requirement is required for action=ticket_plan')
     const targets = Array.isArray(args.targets) ? args.targets : []
@@ -299,6 +314,7 @@ export async function runTrackerTickets(
   if (action === 'ticket_help') {
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_help')
+    await requireTicketWorker(ctx, config, exec, id)
     const t = await getTicket(ctx, config, id)
     assertWritePolicy(gov, String(t.platform ?? ''), String(t.project ?? ''))
     if (isDry) {
@@ -323,6 +339,7 @@ export async function runTrackerTickets(
   if (action === 'ticket_answer') {
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_answer')
+    await requireAnswerer(ctx, config, exec)
     const t = await getTicket(ctx, config, id)
     assertWritePolicy(gov, String(t.platform ?? ''), String(t.project ?? ''))
     if (isDry) {
@@ -354,10 +371,13 @@ export async function runTrackerTickets(
       '\n- leadSessionId: ' +
       (policy.router.leadSessionId || '（未配置）') +
       '\n- cwd: ' +
-      (state?.cwd || policy.router.cwd || '（默认）')
+      (state?.cwd || policy.router.cwd || '（默认）') +
+      (state?.previousSessionId ? '\n- 旧 Router 会话已被替换: ' + state.previousSessionId + '（' + (state.replacedAt || '') + '）' : '') +
+      (policy.router.leadSessionId ? '' : '\n- 未配置 ticketLeadSessionId：Router 升级给人会失败，只记录')
     )
   }
   if (action === 'ticket_message') {
+    await requireHumanAction(ctx, config, exec, action)
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_message')
     const t = await getTicket(ctx, config, id)
@@ -381,6 +401,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_retry') {
+    await requireHumanAction(ctx, config, exec, action)
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_retry')
     const current = await getTicket(ctx, config, id)
@@ -404,6 +425,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_poll') {
+    await requireHumanAction(ctx, config, exec, action)
     if (args.platform && args.project) {
       assertWritePolicy(gov, String(args.platform), String(args.project))
     } else {

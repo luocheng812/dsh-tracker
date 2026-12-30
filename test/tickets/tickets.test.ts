@@ -1448,3 +1448,110 @@ test('ticketVerifyCommand: a passing gate records verification, allows the commi
     clearScanCache()
   }
 })
+
+test('M1: a blocking help request switches to waiting_input without waiting for the worker turn to end, and the answer is steered back', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-help-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  try {
+    const repo = makeRepo(root, 'demo')
+    clearScanCache()
+    const sessions = new Map<string, any>()
+    let promptCalls = 0
+    let ticketId = ''
+    let workerSessionId = ''
+    const { requestHelp, answerHelp, getTicket } = await import('../../src/host/services/tickets.ts')
+    const config: any = {
+      ticketsEnabled: true,
+      writeEnabled: true,
+      agentWrites: true,
+      localRoots: [root],
+      ticketTimeoutSec: 30,
+      ticketHelpTimeoutSec: 30
+    }
+    const ctx: any = {
+      __stateDir: state,
+      get(name: string) {
+        if (name !== 'sessionController') return null
+        return {
+          async create(request: any) {
+            sessions.set(request.sessionId, { cwd: request.cwd, events: [], seq: 0 })
+            return { sessionId: request.sessionId }
+          },
+          async resolveAgent(sessionId: string) {
+            const rec = sessions.get(sessionId)
+            const session = {
+              get seq() {
+                return rec.seq
+              },
+              async readEvents(fromSeq = 0) {
+                return rec.events.filter((e: any) => e.seq >= fromSeq)
+              }
+            }
+            return { agent: { id: sessionId, session, cancel() {} } }
+          },
+          async prompt(request: any) {
+            const rec = sessions.get(request.sessionId)
+            promptCalls++
+            if (promptCalls === 1) {
+              // The worker calls ticket_help mid-turn and keeps running: it never emits turn/end.
+              workerSessionId = request.sessionId
+              void (async () => {
+                for (let i = 0; i < 100; i++) {
+                  await new Promise((r) => setTimeout(r, 20))
+                  if ((await getTicket(ctx, config, ticketId)).sessionId === workerSessionId) break
+                }
+                await requestHelp(ctx, config, ticketId, { question: 'Which option?', options: ['A', 'B'], blocking: true })
+              })()
+            } else {
+              // The steered answer triggers the worker's next turn asynchronously (like DSH),
+              // which ends normally.
+              setTimeout(() => {
+                rec.events.push({
+                  type: 'assistant/message',
+                  seq: rec.seq + 1,
+                  data: { message: { content: [{ type: 'text', text: 'Answered and finished' }] } }
+                })
+                rec.seq += 1
+                rec.events.push({ type: 'turn/end', seq: rec.seq + 1, data: { reason: { kind: 'completed' } } })
+                rec.seq += 1
+              }, 30)
+            }
+            return { accepted: true }
+          }
+        }
+      }
+    }
+    const { ticket } = await createTicket(ctx, config, {
+      platform: 'github',
+      project: 'alice/demo',
+      title: 'Help mid-turn',
+      instruction: 'do',
+      dir: repo
+    })
+    ticketId = ticket.id
+    const running = runTicket(ctx, config, ticket.id, { loadAccounts: async () => [], fetchImpl: async () => json({}) })
+    // wait until the help request is recorded while the worker turn is still open
+    let waiting: any = null
+    for (let i = 0; i < 150; i++) {
+      await new Promise((r) => setTimeout(r, 40))
+      const cur = await getTicket(ctx, config, ticket.id)
+      if (cur.state === 'waiting_input') {
+        waiting = cur
+        break
+      }
+      if (cur.state === 'failed') break
+    }
+    assert.ok(waiting, 'ticket should reach waiting_input before any turn/end is emitted')
+    assert.equal(sessions.get(workerSessionId).events.length, 0, 'no turn/end was emitted yet')
+    await answerHelp(ctx, config, ticket.id, 'Use A')
+    const done = await running
+    assert.equal(done.state, 'done', 'error: ' + (done.error || ''))
+    assert.equal(done.summary, 'Answered and finished')
+    assert.equal(promptCalls, 2, 'the first prompt ran the worker; the second steered the answer')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})

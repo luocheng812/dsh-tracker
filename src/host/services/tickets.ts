@@ -192,8 +192,18 @@ export function lastAssistantText(events: any[] = []): string {
 async function waitForTurnEnd(
   agent: any,
   startSeq: number,
-  { timeoutMs, signal, isCancelled }: { timeoutMs: number; signal?: AbortSignal; isCancelled?: () => Promise<boolean> }
-): Promise<{ events: any[]; cancelled: boolean; turnEnd?: any }> {
+  {
+    timeoutMs,
+    signal,
+    isCancelled,
+    isWaitingHelp
+  }: {
+    timeoutMs: number
+    signal?: AbortSignal
+    isCancelled?: () => Promise<boolean>
+    isWaitingHelp?: () => Promise<boolean>
+  }
+): Promise<{ events: any[]; cancelled: boolean; turnEnd?: any; waitingHelp?: boolean; timedOut?: boolean }> {
   const deadline = Date.now() + timeoutMs
   let lastEvents: any[] = []
   while (Date.now() < deadline) {
@@ -206,6 +216,10 @@ async function waitForTurnEnd(
     if (isCancelled && (await isCancelled())) return { events: lastEvents, cancelled: true }
     const end = lastEvents.find((event: any) => event && event.type === 'turn/end')
     if (end) return { events: lastEvents, turnEnd: end.data?.reason ?? null, cancelled: false }
+    // A blocking help request was recorded while the worker turn is still running: stop waiting for
+    // the turn and let the help-answer loop take over (the worker keeps running; the answer is
+    // steered into its inbox for the next step).
+    if (isWaitingHelp && (await isWaitingHelp())) return { events: lastEvents, cancelled: false, waitingHelp: true }
     if (signal?.aborted) return { events: lastEvents, cancelled: true }
     await sleep(500)
   }
@@ -910,11 +924,19 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
           } catch {
             return false
           }
+        },
+        isWaitingHelp: async () => {
+          try {
+            const current = await getTicket(ctx, config, ticket.id)
+            return current.state === 'waiting_input' && current.help && current.help.status === 'waiting' && current.help.blocking !== false
+          } catch {
+            return false
+          }
         }
       })
       if (waited.cancelled) break
       const reasonKind = String(waited.turnEnd?.kind ?? 'completed')
-      if (reasonKind !== 'completed') {
+      if (!waited.waitingHelp && reasonKind !== 'completed') {
         const detail = String(waited.turnEnd?.message ?? waited.turnEnd?.error ?? '').slice(0, 300)
         throw new PlatformError('unavailable', 'worker turn ended with ' + reasonKind + (detail ? ': ' + detail : ''))
       }
@@ -1321,6 +1343,14 @@ const runningTickets = new Set<string>()
 /** Tickets queued to run in this process (prevents the pump from double-scheduling). */
 const scheduledIds = new Set<string>()
 
+/** Ticket ids a ticket depends on that are not in the `done` state (empty when none / unknown). */
+export async function unmetDependencies(ctx: any, config: any = {}, id: string): Promise<string[]> {
+  const data = await readState(ctx, config)
+  const byId = new Map((data.tickets || []).map((t: any) => [String(t.id), t]))
+  const ticket: any = byId.get(String(id))
+  if (!ticket || !Array.isArray(ticket.dependsOn)) return []
+  return ticket.dependsOn.filter((dep: string) => byId.get(String(dep))?.state !== 'done')
+}
 /** Start a ticket run in the background; returns immediately with the ticket. */
 export function queueTicketRun(
   ctx: any,

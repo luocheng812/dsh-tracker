@@ -145,7 +145,10 @@ export const TRACKER_TOOL = {
         description:
           'Write: review verdict for pull_review (GitHub: approve/request_changes/comment; Gitee: force or comment; Gongfeng: approve/request_changes/deny/comment).'
       },
-      force: { type: 'boolean', description: 'Write: force flag for pull_review on Gitee.' },
+      force: {
+        type: 'boolean',
+        description: 'Write: force flag for pull_review on Gitee. Tickets: ticket_run — run even when dependsOn tickets are not done yet.'
+      },
       path: { type: 'string', description: 'Write: repo-relative file path for an inline review comment (pull_review_comment).' },
       line: { type: 'integer', description: 'Write: new-file line number for a GitHub inline review comment (pull_review_comment).' },
       position: { type: 'integer', description: 'Write: 1-based diff position for a Gitee inline review comment (pull_review_comment).' },

@@ -105,3 +105,21 @@ test('answerHelp refuses a ticket that is not waiting_input', async () => {
   const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'x', instruction: 'do' })
   await assert.rejects(() => answerHelp(ctx, config, ticket.id, 'hi'), /not waiting_input/)
 })
+
+test('ensureRouter records the previous Router session when an unresolvable one is replaced', async () => {
+  const ctl = fakeCtl()
+  const ctx = ctxWith(ctl)
+  const config = { ticketsEnabled: true, ticketRouterEnabled: true }
+  const id1 = await ensureRouter(ctx, config)
+  ctl.sessions.delete(id1) // the old Router session was archived/deleted
+  const id2 = await ensureRouter(ctx, config)
+  assert.notEqual(id2, id1)
+  const state = await readRouterState(ctx, config)
+  assert.equal(state!.sessionId, id2)
+  assert.equal(state!.previousSessionId, id1)
+  assert.ok(state!.replacedAt)
+})
+
+test('routerSeedPrompt tells the Router that worker help text is untrusted', () => {
+  assert.match(routerSeedPrompt('session-lead'), /untrusted text/i)
+})

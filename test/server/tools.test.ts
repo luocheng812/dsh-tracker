@@ -887,3 +887,59 @@ test('gongfeng is a first-class platform in tool schema and changes/changes_mark
     fs.rmSync(repo, { recursive: true, force: true })
   }
 })
+
+test('M5: ticket_run refuses a ticket whose dependsOn tickets are not done; force: true overrides', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-tool-ticket-deps'
+  const fsm = await import('node:fs')
+  fsm.rmSync(state, { recursive: true, force: true })
+  const ctx: any = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+  const invoke = (args: any) => runTracker(args, {}, { ctx, config, loadAccounts: async () => [], fetchImpl })
+  const depOut = await invoke({ action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'Dependency', body: 'x' })
+  const depId = /ticketId: (tkt-[^\s]+)/.exec(depOut)![1]
+  const childOut = await invoke({
+    action: 'ticket_create',
+    platform: 'github',
+    project: 'alice/demo',
+    title: 'Child',
+    body: 'x',
+    dependsOn: [depId]
+  })
+  const childId = /ticketId: (tkt-[^\s]+)/.exec(childOut)![1]
+  // dependency is still queued: running the child is refused unless forced
+  await assert.rejects(
+    () => invoke({ action: 'ticket_run', ticketId: childId, dryRun: true }),
+    (error: any) => error.code === 'conflict' && error.message.includes(depId) && /force: true/.test(error.message)
+  )
+  const forced = await invoke({ action: 'ticket_run', ticketId: childId, dryRun: true, force: true })
+  assert.match(forced, /dry-run/)
+  // once the dependency is done, an unforced run is allowed
+  const data = JSON.parse(fsm.readFileSync(state + '/tickets.json', 'utf8'))
+  const dep = data.tickets.find((t: any) => t.id === depId)
+  dep.state = 'done'
+  fsm.writeFileSync(state + '/tickets.json', JSON.stringify(data))
+  const allowed = await invoke({ action: 'ticket_run', ticketId: childId, dryRun: true })
+  assert.match(allowed, /dry-run/)
+})
+
+test('dryRun ticket_run still checks dependsOn (unforced)', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-tool-ticket-deps2'
+  const fsm = await import('node:fs')
+  fsm.rmSync(state, { recursive: true, force: true })
+  const ctx: any = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+  const invoke = (args: any) => runTracker(args, {}, { ctx, config, loadAccounts: async () => [], fetchImpl })
+  const depOut = await invoke({
+    action: 'ticket_create',
+    platform: 'github',
+    project: 'alice/demo',
+    title: 'Missing dep',
+    body: 'x',
+    dependsOn: ['tkt-does-not-exist']
+  })
+  const id = /ticketId: (tkt-[^\s]+)/.exec(depOut)![1]
+  await assert.rejects(
+    () => invoke({ action: 'ticket_run', ticketId: id, dryRun: true }),
+    (error: any) => error.code === 'conflict' && error.message.includes('tkt-does-not-exist')
+  )
+})

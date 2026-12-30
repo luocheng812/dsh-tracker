@@ -12,7 +12,8 @@ import {
   pollTicketRepo,
   pollTicketTriggers,
   needsApproval,
-  approveTicket
+  approveTicket,
+  unmetDependencies
 } from '../services/tickets.ts'
 import { validTicketProject } from '../domain/ticket-policy.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
@@ -149,6 +150,14 @@ export function registerTicketRoutes(r: RouteContext): void {
       const ticket = await getTicket(ctx, config, id)
       gate(ticket.platform, ticket.project)
       if (ticket.state !== 'queued') throw new PlatformError('conflict', 'ticket ' + id + ' is ' + ticket.state + ', not queued')
+      if (body.force !== true) {
+        const unmet = await unmetDependencies(ctx, config, id)
+        if (unmet.length)
+          throw new PlatformError(
+            'conflict',
+            'ticket ' + id + ' depends on incomplete ticket(s): ' + unmet.join(', ') + ' (use force: true to run anyway)'
+          )
+      }
       if (gateway.isDryRun(body)) {
         return jsonResponse({
           ok: true,
