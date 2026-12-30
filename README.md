@@ -267,3 +267,7 @@ English: [README.en.md](./README.en.md)
 - **求助超时**：`ticketHelpTimeoutSec`（默认 3600，60–86400）独立于 worker turn 超时；`ticketHelpTimeoutAction`：`failed`（默认）/ `cancel` / `stay`。
 - **非阻塞求助**：`ticket_help` 传 `blocking: false` 只记 `help.status='noted'`（工单保持 running，不进入等待）；Router 可读后决定是否 steer。
 - **UI**：工单列表/筛选/统计含 `waiting_input`；详情显示求助问题/选项/回答，waiting_input 时有回答输入框（调用 `ticket/answer`）与取消。
+
+- **配置项（Router/并行/超时/基线分支）**：`ticketMaxConcurrent`（默认 1，1–32）、`ticketRouterEnabled`（默认 false）、`ticketRouterSessionId`、`ticketRouterCwd`、`ticketRouterPreset`、`ticketLeadSessionId`、`ticketHelpTimeoutSec`（默认 3600，60–86400）、`ticketHelpTimeoutAction`（failed/cancel/stay）。这些都能在 DSH 设置 →「项目追踪」里编辑（`settings.ts` 的 EDITABLE_KEYS）。
+- **Router 会话**：首次 `ticket_router` 或打开「工单」页的 Router 栏（`GET /router`）时会懒创建，标题设为「任务路由 / Router」；工单页有「打开 Router 会话」按钮（`ctx.uiWorkspace.openSession`）。
+- **基线分支**：`execution.baseBranch` 可指定工单 worktree 的起点分支；默认取该 checkout 当前分支。主检出的未提交改动**不会**进入工单 worktree（工单从分支 HEAD 建），如有会在 ticket history 记一条 info。
