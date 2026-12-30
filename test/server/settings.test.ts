@@ -443,3 +443,56 @@ test('settings accept nested Gongfeng project paths in allowRepos and ticketRepo
     assert.equal(bad.status, 400, JSON.stringify(body))
   }
 })
+
+test('POST settings saves router/concurrency/help-timeout keys and validates them', async () => {
+  const edits: any[] = []
+  const editor = {
+    async edit(entry: any, change: any) {
+      edits.push({ entry, next: change({ ticketTimeoutSec: 1200, preserved: 'yes' }, {}) })
+    }
+  }
+  const route = setup({ config: {}, editor })
+  const res = await route.fetch(
+    new Request(BASE, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ticketMaxConcurrent: 4,
+        ticketRouterEnabled: true,
+        ticketRouterSessionId: '',
+        ticketRouterCwd: '',
+        ticketRouterPreset: 'standard',
+        ticketLeadSessionId: 'session-lead',
+        ticketHelpTimeoutSec: 1800,
+        ticketHelpTimeoutAction: 'cancel'
+      })
+    })
+  )
+  assert.equal(res.status, 200)
+  const { value } = await res.json()
+  assert.equal(value.saved, true)
+  const next = edits[0].next
+  assert.equal(next.ticketMaxConcurrent, 4)
+  assert.equal(next.ticketRouterEnabled, true)
+  assert.equal(next.ticketLeadSessionId, 'session-lead')
+  assert.equal(next.ticketHelpTimeoutSec, 1800)
+  assert.equal(next.ticketHelpTimeoutAction, 'cancel')
+  assert.equal(next.preserved, 'yes')
+
+  const bad = await route.fetch(
+    new Request(BASE, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ticketMaxConcurrent: 99 })
+    })
+  )
+  assert.equal(bad.status, 400)
+  const bad2 = await route.fetch(
+    new Request(BASE, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ticketHelpTimeoutAction: 'bogus' })
+    })
+  )
+  assert.equal(bad2.status, 400)
+})

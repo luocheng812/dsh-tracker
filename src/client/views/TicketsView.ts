@@ -4,6 +4,7 @@ import { api } from '../api.ts'
 import { t } from '../i18n.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import { platformName, Empty, ErrorBanner, Segmented, fieldValue } from '../components/common.ts'
+import { openSession } from '../ui-nav.ts'
 
 export function TicketsView(props: any) {
   const onChanged = props.onChanged
@@ -50,6 +51,9 @@ export function TicketsView(props: any) {
   const answerHook = React.useState<any>('')
   const answerText = answerHook[0]
   const setAnswerText = answerHook[1]
+  const routerHook = React.useState<any>(null)
+  const router = routerHook[0]
+  const setRouter = routerHook[1]
   const execEnvHook = React.useState<any>('')
   const execEnvId = execEnvHook[0]
   const setExecEnvId = execEnvHook[1]
@@ -110,6 +114,18 @@ export function TicketsView(props: any) {
     },
     [selected]
   )
+
+  React.useEffect(function () {
+    let cancelled = false
+    api('router')
+      .then(function (value: any) {
+        if (!cancelled) setRouter(value || null)
+      })
+      .catch(function () {})
+    return function () {
+      cancelled = true
+    }
+  }, [])
 
   React.useEffect(
     function () {
@@ -354,6 +370,30 @@ export function TicketsView(props: any) {
       )
     ),
     h('p', { className: 'dtr-set-hint' }, t('tickets.hint')),
+    router && (router.sessionId || router.enabled)
+      ? h(
+          'div',
+          { className: 'dtr-note' },
+          h('span', null, t('tickets.router.label') + ': ' + (router.sessionId || t('tickets.router.notCreated')) + ' '),
+          router.sessionId
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dtr-btn sm',
+                  onClick: function () {
+                    openSession(String(router.sessionId))
+                  }
+                },
+                t('tickets.router.open')
+              )
+            : null,
+          router.leadSessionId
+            ? h('span', { className: 'dtr-set-hint' }, ' · ' + t('tickets.router.lead') + ': ' + router.leadSessionId)
+            : null
+        )
+      : null,
+
     error ? h(ErrorBanner, { error: error }) : null,
     notice ? h('div', { className: 'dtr-note' }, notice.text) : null,
     h(

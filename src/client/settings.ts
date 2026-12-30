@@ -58,6 +58,14 @@ export function settingsFormOf(data: any) {
     ticketRepos: (values.ticketRepos || []).join('\n'),
     ticketPreset: values.ticketPreset || 'standard',
     ticketTimeoutSec: String(values.ticketTimeoutSec || 1200),
+    ticketMaxConcurrent: String(values.ticketMaxConcurrent || 1),
+    ticketRouterEnabled: values.ticketRouterEnabled === true,
+    ticketRouterSessionId: values.ticketRouterSessionId || '',
+    ticketRouterCwd: values.ticketRouterCwd || '',
+    ticketRouterPreset: values.ticketRouterPreset || 'standard',
+    ticketLeadSessionId: values.ticketLeadSessionId || '',
+    ticketHelpTimeoutSec: String(values.ticketHelpTimeoutSec || 3600),
+    ticketHelpTimeoutAction: values.ticketHelpTimeoutAction || 'failed',
     ...platformsOf(values)
   }
 }
@@ -186,6 +194,14 @@ export function TrackerSettingsSection(_props: any) {
       ticketRepos: settingsList(form.ticketRepos),
       ticketPreset: String(form.ticketPreset || 'standard').trim(),
       ticketTimeoutSec: Number(form.ticketTimeoutSec || 1200),
+      ticketMaxConcurrent: Number(form.ticketMaxConcurrent || 1),
+      ticketRouterEnabled: form.ticketRouterEnabled === true,
+      ticketRouterSessionId: String(form.ticketRouterSessionId || '').trim(),
+      ticketRouterCwd: String(form.ticketRouterCwd || '').trim(),
+      ticketRouterPreset: String(form.ticketRouterPreset || 'standard').trim(),
+      ticketLeadSessionId: String(form.ticketLeadSessionId || '').trim(),
+      ticketHelpTimeoutSec: Number(form.ticketHelpTimeoutSec || 3600),
+      ticketHelpTimeoutAction: String(form.ticketHelpTimeoutAction || 'failed').trim(),
       ...platformPayload
     }
     setSaving('policy')
@@ -856,6 +872,92 @@ export function TrackerSettingsSection(_props: any) {
                 }
               }),
               h('span', { className: 'dtr-set-hint' }, t('settings.ticketTimeoutSec.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketMaxConcurrent')),
+              h('input', {
+                className: 'dtr-input dtr-set-input',
+                type: 'number',
+                min: 1,
+                max: 32,
+                value: form.ticketMaxConcurrent,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketMaxConcurrent: fieldValue(e) }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketMaxConcurrent.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketRouterEnabled')),
+              h('input', {
+                type: 'checkbox',
+                checked: form.ticketRouterEnabled === true,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketRouterEnabled: !!e.target.checked }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketRouterEnabled.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketLeadSessionId')),
+              h('input', {
+                className: 'dtr-input dtr-set-input',
+                value: form.ticketLeadSessionId,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketLeadSessionId: fieldValue(e) }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketLeadSessionId.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketHelpTimeoutSec')),
+              h('input', {
+                className: 'dtr-input dtr-set-input',
+                type: 'number',
+                min: 60,
+                max: 86400,
+                value: form.ticketHelpTimeoutSec,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketHelpTimeoutSec: fieldValue(e) }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketHelpTimeoutSec.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketHelpTimeoutAction')),
+              h('input', {
+                className: 'dtr-input dtr-set-input',
+                value: form.ticketHelpTimeoutAction,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketHelpTimeoutAction: fieldValue(e) }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketHelpTimeoutAction.hint'))
             )
           ),
           h(

@@ -9,6 +9,7 @@ import { IssuesView } from './views/IssuesView.ts'
 import { MilestonesView } from './views/MilestonesView.ts'
 import { PullsView } from './views/PullsView.ts'
 import { TicketsView } from './views/TicketsView.ts'
+import { setSessionOpener } from './ui-nav.ts'
 import { InboxView } from './views/InboxView.ts'
 import { MilestoneProgressView } from './views/MilestoneProgressView.ts'
 import { WeeklyDigestView } from './views/WeeklyDigestView.ts'
@@ -541,6 +542,27 @@ export function factory(_require: any) {
                       setLocalDesktopOpener(null)
                     }
                   }, 'dsh-tracker: desktop opener')
+              }
+            } catch (err) {}
+          })
+        }
+      } catch (err) {}
+      // Optional: DSH client workspace navigation (openSession) for jumping to the Router session.
+      try {
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['uiWorkspace'], function (child: any) {
+            try {
+              const svc = child && child.uiWorkspace
+              if (svc && typeof svc.openSession === 'function') {
+                setSessionOpener(function (id: string) {
+                  return svc.openSession(id)
+                })
+                if (typeof child.effect === 'function')
+                  child.effect(function () {
+                    return function () {
+                      setSessionOpener(null)
+                    }
+                  }, 'dsh-tracker: session opener')
               }
             } catch (err) {}
           })

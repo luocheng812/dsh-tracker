@@ -97,6 +97,7 @@ export async function runTrackerTickets(
             : 'local')
         : '',
       t.executionWarning ? '- 执行提醒: ' + t.executionWarning : '',
+      t.execution && t.execution.baseBranch ? '- 基线分支: ' + t.execution.baseBranch : '',
       Array.isArray(t.dependsOn) && t.dependsOn.length ? '- 依赖: ' + t.dependsOn.join(', ') : '',
       t.help
         ? '- 求助: [' +

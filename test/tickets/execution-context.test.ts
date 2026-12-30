@@ -139,3 +139,11 @@ test('resolveExecution passes unsandboxed through to the resolved placement', as
   })
   assert.equal(res.unsandboxed, true)
 })
+
+test('normalizeTicketExecution keeps an optional baseBranch and executionOf preserves it', () => {
+  const e = normalizeTicketExecution({ backend: 'anydev', envId: 'e1', cwd: '/root/repo', baseBranch: 'release/1.0' })
+  assert.equal(e.baseBranch, 'release/1.0')
+  const out = executionOf({ execution: e })
+  assert.equal(out.baseBranch, 'release/1.0')
+  assert.equal(normalizeTicketExecution({ backend: 'local' }).baseBranch, undefined)
+})

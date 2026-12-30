@@ -11,6 +11,8 @@ export interface TicketExecution {
   execHandle?: string
   /** Absolute working directory on the execution host (for anydev) or local worktree path (managed by tracker). */
   cwd?: string
+  /** Optional base branch to start the ticket worktree from; default = the checkout's current branch. */
+  baseBranch?: string
   /**
    * anydev only: run the worker without DSH's process sandbox (permission preset danger-full-access).
    * The disposable cloud container is the isolation boundary; workspace-write is unusable on kernels
@@ -30,6 +32,7 @@ export interface ExecutionInput {
   envId?: unknown
   execHandle?: unknown
   cwd?: unknown
+  baseBranch?: unknown
   unsandboxed?: unknown
   envStatus?: unknown
   expectedStopTime?: unknown
@@ -61,6 +64,7 @@ export function normalizeTicketExecution(input: unknown): TicketExecution {
     ...(envId ? { envId } : {}),
     ...(execHandle ? { execHandle } : {}),
     ...(cwd ? { cwd } : {}),
+    ...(typeof raw.baseBranch === 'string' && raw.baseBranch.trim() ? { baseBranch: raw.baseBranch.trim().slice(0, 200) } : {}),
     ...(raw.unsandboxed === true ? { unsandboxed: true } : {}),
     ...(raw.envStatus ? { envStatus: String(raw.envStatus).slice(0, 40) } : {}),
     ...(raw.expectedStopTime ? { expectedStopTime: String(raw.expectedStopTime).slice(0, 60) } : {}),
@@ -76,6 +80,7 @@ export function executionOf(ticket: any): TicketExecution & { sessionId?: string
     ...(raw.envId ? { envId: String(raw.envId) } : {}),
     ...(raw.execHandle ? { execHandle: String(raw.execHandle) } : {}),
     ...(raw.cwd ? { cwd: String(raw.cwd) } : {}),
+    ...(raw.baseBranch ? { baseBranch: String(raw.baseBranch) } : {}),
     ...(raw.unsandboxed === true ? { unsandboxed: true } : {}),
     ...(raw.envStatus ? { envStatus: String(raw.envStatus) } : {}),
     ...(raw.expectedStopTime ? { expectedStopTime: String(raw.expectedStopTime) } : {}),

@@ -137,6 +137,14 @@ export async function ensureRouter(ctx: any, config: any = {}): Promise<string> 
     throw new PlatformError('unavailable', 'could not create Router session: ' + String(error?.message ?? error).slice(0, 200))
   }
   await writeRouterState(ctx, config, { sessionId: newId, cwd })
+  // Give the Router session a visible title so it is easy to find in the session list.
+  try {
+    const title = typeof ctx?.get === 'function' ? ctx.get('sessionTitle') : ctx?.sessionTitle
+    if (title && typeof title.rename === 'function' && typeof controller.resolveAgent === 'function') {
+      const resolved = await controller.resolveAgent(newId)
+      if (resolved && resolved.agent) title.rename(resolved.agent.session, '任务路由 / Router')
+    }
+  } catch {}
   // Seed the Router with its instructions (mode queue so it is accepted without blocking).
   try {
     await controller.prompt(

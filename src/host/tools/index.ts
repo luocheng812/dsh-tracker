@@ -211,6 +211,7 @@ export const TRACKER_TOOL = {
           envId: { type: 'string' },
           execHandle: { type: 'string' },
           cwd: { type: 'string' },
+          baseBranch: { type: 'string' },
           unsandboxed: { type: 'boolean' }
         }
       }

@@ -29,6 +29,14 @@ export const EDITABLE_KEYS = [
   'ticketRepos',
   'ticketPreset',
   'ticketTimeoutSec',
+  'ticketMaxConcurrent',
+  'ticketRouterEnabled',
+  'ticketRouterSessionId',
+  'ticketRouterCwd',
+  'ticketRouterPreset',
+  'ticketLeadSessionId',
+  'ticketHelpTimeoutSec',
+  'ticketHelpTimeoutAction',
   ...PLATFORM_IDS
 ]
 
@@ -132,6 +140,23 @@ export async function describeSettings(ctx: any, config: any = {}) {
       ticketPreset: typeof config.ticketPreset === 'string' && config.ticketPreset ? config.ticketPreset : 'standard',
       ticketTimeoutSec:
         Number.isFinite(Number(config.ticketTimeoutSec)) && Number(config.ticketTimeoutSec) > 0 ? Number(config.ticketTimeoutSec) : 1200,
+      ticketMaxConcurrent:
+        Number.isFinite(Number(config.ticketMaxConcurrent)) && Number(config.ticketMaxConcurrent) > 0
+          ? Number(config.ticketMaxConcurrent)
+          : 1,
+      ticketRouterEnabled: config.ticketRouterEnabled === true,
+      ticketRouterSessionId: typeof config.ticketRouterSessionId === 'string' ? config.ticketRouterSessionId : '',
+      ticketRouterCwd: typeof config.ticketRouterCwd === 'string' ? config.ticketRouterCwd : '',
+      ticketRouterPreset:
+        typeof config.ticketRouterPreset === 'string' && config.ticketRouterPreset ? config.ticketRouterPreset : 'standard',
+      ticketLeadSessionId: typeof config.ticketLeadSessionId === 'string' ? config.ticketLeadSessionId : '',
+      ticketHelpTimeoutSec:
+        Number.isFinite(Number(config.ticketHelpTimeoutSec)) && Number(config.ticketHelpTimeoutSec) > 0
+          ? Number(config.ticketHelpTimeoutSec)
+          : 3600,
+      ticketHelpTimeoutAction: ['failed', 'cancel', 'stay'].includes(config.ticketHelpTimeoutAction)
+        ? config.ticketHelpTimeoutAction
+        : 'failed',
       ...platformValues
     },
     tokens: tokenViews,
@@ -191,6 +216,37 @@ export function parseSettingsUpdate(body: any): { patch: Record<string, any>; to
     const preset = String(body.ticketPreset ?? '').trim()
     if (!preset) invalid('ticketPreset must be a preset id like standard')
     patch.ticketPreset = preset.slice(0, 60)
+  }
+  if (body.ticketMaxConcurrent !== undefined) {
+    const n = Number(body.ticketMaxConcurrent)
+    if (!Number.isFinite(n) || n < 1 || n > 32) invalid('ticketMaxConcurrent must be a number between 1 and 32')
+    patch.ticketMaxConcurrent = Math.floor(n)
+  }
+  for (const key of [
+    'ticketRouterEnabled',
+    'ticketRouterSessionId',
+    'ticketRouterCwd',
+    'ticketRouterPreset',
+    'ticketLeadSessionId',
+    'ticketHelpTimeoutAction'
+  ]) {
+    if (body[key] === undefined) continue
+    if (key === 'ticketRouterEnabled') {
+      if (typeof body[key] !== 'boolean') invalid(key + ' must be a boolean')
+      patch[key] = body[key]
+    } else if (key === 'ticketHelpTimeoutAction') {
+      if (!['failed', 'cancel', 'stay'].includes(body[key])) invalid('ticketHelpTimeoutAction must be failed, cancel or stay')
+      patch[key] = body[key]
+    } else {
+      patch[key] = String(body[key] ?? '')
+        .trim()
+        .slice(0, 200)
+    }
+  }
+  if (body.ticketHelpTimeoutSec !== undefined) {
+    const seconds = Number(body.ticketHelpTimeoutSec)
+    if (!Number.isFinite(seconds) || seconds < 60 || seconds > 86400) invalid('ticketHelpTimeoutSec must be a number between 60 and 86400')
+    patch.ticketHelpTimeoutSec = Math.floor(seconds)
   }
   for (const key of ['ticketLabels', 'ticketMentions', 'ticketRepos']) {
     if (body[key] === undefined) continue
@@ -368,7 +424,15 @@ export async function saveSettings(ctx: any, config: any, body: any) {
           'ticketMentions',
           'ticketRepos',
           'ticketPreset',
-          'ticketTimeoutSec'
+          'ticketTimeoutSec',
+          'ticketMaxConcurrent',
+          'ticketRouterEnabled',
+          'ticketRouterSessionId',
+          'ticketRouterCwd',
+          'ticketRouterPreset',
+          'ticketLeadSessionId',
+          'ticketHelpTimeoutSec',
+          'ticketHelpTimeoutAction'
         ]) {
           if (patch[key] !== undefined) next[key] = patch[key]
         }

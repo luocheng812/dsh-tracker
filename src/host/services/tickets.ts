@@ -426,7 +426,7 @@ async function runShellOnHost(
 }
 
 /** Prepare a worktree on the anydev execution host. The git repo there must already contain the project. */
-async function prepareRemoteWorktree(ctx: any, resolved: ResolvedExecution, ticket: any, signal?: AbortSignal): Promise<any> {
+async function prepareRemoteWorktree(ctx: any, config: any, resolved: ResolvedExecution, ticket: any, signal?: AbortSignal): Promise<any> {
   const repoDir = ticket.execution?.cwd || resolved.cwd || '/root'
   // Make sure the repo exists and is a git checkout on the host.
   const isRepo = await runGitOnHost(ctx, resolved, repoDir, ['rev-parse', '--is-inside-work-tree'], { signal }).catch(() => '')
@@ -436,7 +436,27 @@ async function prepareRemoteWorktree(ctx: any, resolved: ResolvedExecution, tick
       'remote directory ' + repoDir + ' is not a git worktree on ' + resolved.execHandle + '; clone or checkout the project there first'
     )
   }
-  const baseBranch = (await runGitOnHost(ctx, resolved, repoDir, ['branch', '--show-current'], { signal }).catch(() => '')).trim() || 'main'
+  const overrideBranch = typeof ticket.execution?.baseBranch === 'string' ? ticket.execution.baseBranch : ''
+  const baseBranch =
+    overrideBranch ||
+    (await runGitOnHost(ctx, resolved, repoDir, ['branch', '--show-current'], { signal }).catch(() => '')).trim() ||
+    'main'
+  // Informational: uncommitted work in the main checkout is NOT included in the worktree (it starts from the branch HEAD).
+  const dirtyMd = (await runGitOnHost(ctx, resolved, repoDir, ['status', '--porcelain'], { signal }).catch(() => '')).trim()
+  if (dirtyMd) {
+    const dirtyCount = dirtyMd.split('\n').filter(Boolean).length
+    await patchTicket(ctx, config, ticket.id, {
+      history: addHistory(
+        ticket,
+        ticket.state,
+        'info: main checkout has ' +
+          dirtyCount +
+          ' uncommitted file(s); the ticket worktree starts from ' +
+          baseBranch +
+          ' HEAD and excludes them'
+      )
+    })
+  }
   try {
     await runGitOnHost(ctx, resolved, repoDir, ['fetch', 'origin', baseBranch], { timeout: 120000, signal })
   } catch {}
@@ -776,7 +796,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       }
       // Remote execution: the worker runs its file/shell tools on the anydev host. The local
       // machine keeps ticket state, session control and model calls only.
-      worktree = await prepareRemoteWorktree(ctx, resolvedExecution, ticket, signal)
+      worktree = await prepareRemoteWorktree(ctx, config, resolvedExecution, ticket, signal)
       baseBranch = worktree.baseBranch
       ticket = await patchTicket(ctx, config, ticket.id, {
         worktree,
