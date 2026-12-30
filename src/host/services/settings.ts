@@ -46,6 +46,10 @@ export const EDITABLE_KEYS = [
   'ticketResumeOnRestart',
   'ticketWorkerPreset',
   'ticketPlannerPreset',
+  'ticketAutoRework',
+  'ticketMaxReworkRounds',
+  'ticketAutoReady',
+  'ticketOrchestratorSessionId',
   ...PLATFORM_IDS
 ]
 

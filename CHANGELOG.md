@@ -25,6 +25,12 @@ dsh-tracker 的重要变更，遵循 [Keep a Changelog](https://keepachangelog.c
 - 新增执行面配置：`ticketWorkerPreset` / `ticketPlannerPreset`；planner 调用者权限收窄为仅 `ticket_create` / `ticket_run`。
 - 新增可观测：`/health` 与 `ticket_health`（卡住工单、租约归属、队列计数、blocked 依赖、评审态分布、warnings）；UI 工单页新增「待我处理」条。
 
+- Agent-first 编排：Router 会话（启用时）或 `ticketOrchestratorSessionId` 成为 orchestrator，可调用 `ticket_rework` / `ticket_refresh` / `ticket_retry` / `ticket_run` / `ticket_create` / `ticket_message` 与只读 action；worker 仍只改代码，merge 仍归人。
+- 自治策略 `ticketAutonomy`：`ticketAutoRework`（默认关）、`ticketMaxReworkRounds`（1–5，默认 2）、`ticketAutoReady`（默认关）、`autoMerge` 恒为 false。
+- L3 自动修复循环：PR 刷新发现 checks 失败 / 评审要求修改时，受策略与轮次约束自动 `rework` 并把结构化反馈（评审意见、失败检查、冲突、上一轮总结）注入 worker prompt；超轮次通知人。
+- 返工复用已有 PR（已有 `prNumber` 时只 push 分支并刷新 head，不重复开 PR）；`worktree.headSha` 随 commit 写回，`stale` 判定修正。
+- 人三触点补齐：审批、可合并、CI 失败、failed、求助超时都会通知 lead（签名去重）；epic 记忆（`decisions[]`）注入 worker/planner prompt。
+
 ### Changed
 
 - **破坏性**：`allowRepos` 为空不再表示“全部允许”，而是拒绝所有写入（显式 `'*'` 才放行全部）；如需允许全部写入请配置 `allowRepos: ['*']` 或列出具体仓库。

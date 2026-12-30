@@ -89,8 +89,29 @@ export async function refreshTicketPr(ctx: any, config: any = {}, ticketId: stri
       reviews = Array.isArray(r) ? r : (r?.items ?? [])
     }
   } catch {}
+  let reviewComments: any[] = []
+  try {
+    if (typeof adapter.listReviewComments === 'function') {
+      const rc = await adapter.listReviewComments(ref, ticket.prNumber)
+      reviewComments = Array.isArray(rc) ? rc : (rc?.items ?? [])
+    }
+  } catch {}
+  const failedChecks = (checks?.checks ?? [])
+    .filter((c: any) => c && /fail|error|cancel|timeout/i.test(String(c.conclusion ?? c.status ?? '')))
+    .map((c: any) => (c.name || 'check') + (c.conclusion ? ': ' + c.conclusion : c.status ? ': ' + c.status : ''))
+    .slice(0, 8)
+  const feedback = {
+    reviewComments: reviewComments
+      .filter((c: any) => c && c.body && !c.resolved)
+      .map((c: any) => (c.author?.login || c.user?.login || 'reviewer') + ': ' + String(c.body).slice(0, 300))
+      .slice(0, 8),
+    failedChecks,
+    conflictFiles: [],
+    previousSummary: String(ticket.summary || '').slice(0, 1200)
+  }
   const next = {
     number: ticket.prNumber,
+    feedback,
     url: ticket.prUrl ?? pull.webUrl ?? null,
     headSha: pull.head?.sha ?? ticket.pr?.headSha ?? null,
     state: pull.state ?? 'open',
@@ -142,6 +163,29 @@ export async function refreshTicketPr(ctx: any, config: any = {}, ticketId: stri
       changed
     }
   )
+  if (changed && (rs.stage === 'mergeable' || rs.stage === 'checks-failed' || rs.stage === 'review-ready')) {
+    try {
+      const { notifyHuman } = await import('./notify.ts')
+      const texts: Record<string, string> = {
+        mergeable: 'PR #' + ticket.prNumber + ' 已可合并（checks/评审通过），等待人工合并决策',
+        'review-ready': 'PR #' + ticket.prNumber + ' 已通过 checks，等待人工评审/合并',
+        'checks-failed':
+          'PR #' +
+          ticket.prNumber +
+          ' 的 CI 未通过（' +
+          (ticket.pr?.feedback?.failedChecks || []).join('; ') +
+          '），' +
+          (policyOf(config) && ticketPolicy(config).autonomy.autoRework ? '将自动返工' : '需要处理')
+      }
+      await notifyHuman(ctx, config, {
+        kind: rs.stage,
+        ticketId: ticket.id,
+        title: ticket.title,
+        text: '工单 ' + ticket.id + '：' + (texts[rs.stage] || rs.stage),
+        signature: ticket.id + ':' + String(next.headSha || ticket.prNumber) + ':' + rs.stage
+      })
+    } catch {}
+  }
   return { ticketId: ticket.id, changed, stage: rs.stage, stale: rs.stale, ticket: updated }
 }
 
@@ -170,4 +214,106 @@ export async function refreshOpenPrs(
     }
   }
   return { refreshed, changed, errors }
+}
+
+/** Whether a ticket's PR feedback warrants an automatic rework round (feature-gated by autonomy). */
+export function shouldAutoRework(_ticket: any, stage: string, reasons: string[]): boolean {
+  if (!['checks-failed', 'checks-waiting'].includes(stage) && !reasons.some((r) => /changes requested/i.test(r))) return false
+  if (stage === 'checks-waiting') return false // wait for CI to settle before reworking
+  return true
+}
+
+export interface AutoReworkResult {
+  queued: boolean
+  rounds: number
+  escalated: boolean
+  reason?: string
+}
+
+/**
+ * L3 auto-repair loop: when autonomy.autoRework is on and the PR feedback requires changes, queue a
+ * rework round with structured feedback. Bounded by maxReworkRounds; over the limit escalates to the
+ * human (notification) instead of looping forever. Deduped by PR head + stage.
+ */
+export async function maybeAutoRework(ctx: any, config: any, ticketId: string): Promise<AutoReworkResult> {
+  const policy = ticketPolicy(config)
+  const auto = policy.autonomy
+  const ticket = await getTicket(ctx, config, ticketId)
+  if (!auto.autoRework) return { queued: false, rounds: 0, escalated: false, reason: 'autoRework disabled' }
+  const rs = reviewStateOf(ticket)
+  if (!shouldAutoRework(ticket, rs.stage, rs.reasons))
+    return { queued: false, rounds: 0, escalated: false, reason: 'no actionable feedback (stage ' + rs.stage + ')' }
+  const rounds = Number(ticket.rework?.context?.rounds ?? 0)
+  if (rounds >= auto.maxReworkRounds) {
+    try {
+      const { notifyHuman } = await import('./notify.ts')
+      await notifyHuman(ctx, config, {
+        kind: 'escalate',
+        ticketId: ticket.id,
+        title: ticket.title,
+        text:
+          '工单 ' +
+          ticket.id +
+          ' 已自动返工 ' +
+          rounds +
+          ' 轮仍未通过（' +
+          (rs.reasons.join('; ') || rs.stage) +
+          '），达到 ticketMaxReworkRounds=' +
+          auto.maxReworkRounds +
+          '，请人工裁决',
+        signature: ticket.id + ':' + String(ticket.pr?.headSha || ticket.prNumber) + ':escalate'
+      })
+    } catch {}
+    return { queued: false, rounds, escalated: true, reason: 'maxReworkRounds reached' }
+  }
+  const signature = String(ticket.pr?.headSha || '') + ':' + rs.stage
+  if (ticket.rework?.context?.signature === signature)
+    return { queued: false, rounds, escalated: false, reason: 'already auto-reworked for this head/stage' }
+  const reason = '自动返工：PR 反馈需要修改（' + (rs.reasons.join('; ') || rs.stage) + '）'
+  const withContext = {
+    active: true,
+    at: new Date().toISOString(),
+    reason,
+    context: {
+      ...(ticket.pr?.feedback || {}),
+      signature,
+      rounds: rounds + 1
+    }
+  }
+  // Reuse reworkTicket's state transition, then attach structured context.
+  const { reworkTicket, patchTicketEvent } = await import('./ticket-store.ts')
+  await reworkTicket(ctx, config, ticketId, { reason })
+  await patchTicketEvent(ctx, config, ticketId, { rework: withContext }, 'auto_rework_queued', { stage: rs.stage, rounds: rounds + 1 })
+  try {
+    const { queueTicketRun } = await import('./tickets.ts')
+    queueTicketRun(ctx, config, ticketId)
+  } catch {}
+  // Record the decision on the parent epic when present.
+  if (ticket.parent) {
+    try {
+      const { recordEpicDecision } = await import('./ticket-store.ts')
+      await recordEpicDecision(ctx, config, ticket.parent, 'auto rework ' + ticket.id + ': ' + reason.slice(0, 160))
+    } catch {}
+  }
+  return { queued: true, rounds: rounds + 1, escalated: false, reason }
+}
+
+/** Refresh all open PRs, then run the auto-repair decision for tickets that need it. */
+export async function refreshAndAutoRework(
+  ctx: any,
+  config: any = {},
+  deps: any = {}
+): Promise<{ refreshed: number; changed: number; errors: number; reworked: number; escalated: number }> {
+  const base = await refreshOpenPrs(ctx, config, deps)
+  let reworked = 0
+  let escalated = 0
+  const data = await readState(ctx, config)
+  for (const t of data.tickets.filter((x: any) => x.state === 'done' && x.prNumber)) {
+    try {
+      const res = await maybeAutoRework(ctx, config, t.id)
+      if (res.queued) reworked++
+      if (res.escalated) escalated++
+    } catch {}
+  }
+  return { ...base, reworked, escalated }
 }

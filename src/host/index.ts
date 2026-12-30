@@ -11,7 +11,7 @@ import { installRoutes } from './routes/index.ts'
 import { createTrackerTool } from './tools/index.ts'
 import { registerTrackerSkill } from './services/skill.ts'
 import { ticketPolicy, pollTicketTriggers, queueTicketRun, recoverTickets, pumpTickets } from './services/tickets.ts'
-import { refreshOpenPrs } from './services/pr-reflow.ts'
+import { refreshAndAutoRework } from './services/pr-reflow.ts'
 import { heartbeatInstanceLease, releaseInstanceLease } from './services/state-lease.ts'
 
 export { Config } from './config.ts'
@@ -27,7 +27,7 @@ export function apply(ctx: any, config: any = {}): void {
   if (ticketCfg.enabled && typeof ctx.effect === 'function') {
     ctx.effect(() => {
       const timer = setInterval(() => {
-        void refreshOpenPrs(ctx, cfg).catch(() => {})
+        void refreshAndAutoRework(ctx, cfg).catch(() => {})
       }, 60000)
       if (typeof timer.unref === 'function') timer.unref()
       return () => clearInterval(timer)

@@ -34,9 +34,16 @@ export async function callerInfo(
   ctx: any,
   config: any,
   exec: any
-): Promise<{ sessionId: string; workerOf: string | null; isRouter: boolean; isLead: boolean; isPlanner: boolean }> {
+): Promise<{
+  sessionId: string
+  workerOf: string | null
+  isRouter: boolean
+  isLead: boolean
+  isPlanner: boolean
+  isOrchestrator: boolean
+}> {
   const sessionId = callerSessionId(exec)
-  if (!sessionId) return { sessionId: '', workerOf: null, isRouter: false, isLead: false, isPlanner: false }
+  if (!sessionId) return { sessionId: '', workerOf: null, isRouter: false, isLead: false, isPlanner: false, isOrchestrator: false }
   let workerOf: string | null = null
   try {
     const data = await readState(ctx, config)
@@ -57,7 +64,10 @@ export async function callerInfo(
     isPlanner = Object.values(planners).some((p: any) => p && p.sessionId === sessionId)
   } catch {}
   const isLead = !!routerCfg.leadSessionId && routerCfg.leadSessionId === sessionId
-  return { sessionId, workerOf, isRouter, isLead, isPlanner }
+  // Orchestrator: an explicit orchestrator session, or the Router session when Router is enabled.
+  const orchCfg = typeof config?.ticketOrchestratorSessionId === 'string' ? config.ticketOrchestratorSessionId.trim() : ''
+  const isOrchestrator = (!!orchCfg && orchCfg === sessionId) || (routerCfg.enabled && isRouter)
+  return { sessionId, workerOf, isRouter, isLead, isPlanner, isOrchestrator }
 }
 
 /** Throw forbidden when a worker or Router session tries a human-only ticket action. */
@@ -67,6 +77,46 @@ export async function requireHumanAction(ctx: any, config: any, exec: any, actio
   if (info.workerOf || info.isRouter) {
     throw new PlatformError('forbidden', 'action ' + action + ' is not allowed from a ticket worker/Router session')
   }
+  if (info.isPlanner && !['ticket_create', 'ticket_run'].includes(action)) {
+    throw new PlatformError(
+      'forbidden',
+      'action ' + action + ' is not allowed from the planner session (planner may only create/run tickets)'
+    )
+  }
+}
+
+/** Actions an orchestrator agent may perform (Router or explicit orchestrator session). */
+export const ORCHESTRATOR_ACTIONS = [
+  'ticket_answer',
+  'ticket_rework',
+  'ticket_refresh',
+  'ticket_retry',
+  'ticket_run',
+  'ticket_create',
+  'ticket_message',
+  'ticket_router',
+  'ticket_epic',
+  'ticket_inbox',
+  'ticket_health',
+  'ticket',
+  'tickets',
+  'flow'
+]
+
+/** Allow human-only actions for humans, lead, planner (restricted) and orchestrator (allowlist). */
+export async function requireOrchestratorOrHuman(ctx: any, config: any, exec: any, action: string): Promise<void> {
+  const info = await callerInfo(ctx, config, exec)
+  if (!info.sessionId) return // owner / HTTP route
+  if (info.workerOf) throw new PlatformError('forbidden', 'action ' + action + ' is not allowed from a ticket worker session')
+  if (info.isOrchestrator) {
+    if (ORCHESTRATOR_ACTIONS.includes(action)) return
+    throw new PlatformError('forbidden', 'action ' + action + ' is not allowed from the orchestrator (not in its allowlist)')
+  }
+  if (info.isRouter)
+    throw new PlatformError(
+      'forbidden',
+      'action ' + action + ' is not allowed from the Router session (enable ticketRouterEnabled as orchestrator or use ticket_answer)'
+    )
   if (info.isPlanner && !['ticket_create', 'ticket_run'].includes(action)) {
     throw new PlatformError(
       'forbidden',
@@ -102,7 +152,7 @@ export async function requireCancelAllowed(ctx: any, config: any, exec: any, tic
 
 export { service as _callerService }
 
-export type CallerRole = 'owner' | 'lead' | 'planner' | 'router' | 'worker' | 'session'
+export type CallerRole = 'owner' | 'lead' | 'orchestrator' | 'planner' | 'router' | 'worker' | 'session'
 
 /** Coarse role used by the permission matrix (A worker wins over Router/planner/lead). */
 export function roleOf(info: {

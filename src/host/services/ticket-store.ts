@@ -89,6 +89,8 @@ export interface Epic {
   title: string
   requirement: string
   targets?: Array<{ platform: string; project: string }>
+  /** Append-only project memory: decisions / rework reasons / key notes (bounded). */
+  decisions?: Array<{ at: string; note: string }>
   createdAt: string
   updatedAt: string
 }
@@ -600,4 +602,34 @@ export async function epicProgress(ctx: any, config: any = {}, id: unknown): Pro
     skipped: count('skipped'),
     children: children.map((t) => ({ id: t.id, title: t.title, state: t.state, dependsOn: t.dependsOn || [] }))
   }
+}
+
+/** Append one decision/note to an epic's project memory (bounded, serialized). */
+export async function recordEpicDecision(ctx: any, config: any = {}, epicId: unknown, note: unknown): Promise<Epic | null> {
+  return serialize(async () => {
+    const data = await readState(ctx, config)
+    const epics = data.epics || []
+    const index = epics.findIndex((e) => e.id === epicId)
+    if (index < 0) return null
+    const epic = epics[index]
+    const decisions = [...(epic.decisions || []), { at: new Date().toISOString(), note: String(note ?? '').slice(0, 500) }].slice(-30)
+    epics[index] = { ...epic, decisions, updatedAt: new Date().toISOString() }
+    data.epics = epics
+    await writeState(ctx, config, data)
+    return epics[index]
+  })
+}
+
+/** Compact epic summary for prompts (requirement + recent decisions, bounded). */
+export async function epicSummary(ctx: any, config: any = {}, epicId: unknown): Promise<string> {
+  if (!epicId) return ''
+  const epic = await getEpic(ctx, config, epicId)
+  if (!epic) return ''
+  const lines = ['## 项目记忆（Epic）', '- 标题: ' + epic.title, '- 需求: ' + String(epic.requirement || '').slice(0, 800)]
+  const decisions = epic.decisions || []
+  if (decisions.length) {
+    lines.push('- 近期决策/返工原因:')
+    for (const d of decisions.slice(-5)) lines.push('  - ' + d.at.slice(0, 19).replace('T', ' ') + ' ' + String(d.note).slice(0, 200))
+  }
+  return lines.join('\n')
 }

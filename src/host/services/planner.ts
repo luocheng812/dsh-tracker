@@ -52,6 +52,7 @@ export function plannerPrompt(input: {
   targets: Array<{ platform: string; project: string }>
   baseBranch?: string
   epicId?: string
+  epicSummary?: string
 }): string {
   const targets = input.targets.map((t) => '- ' + t.platform + ':' + t.project).join('\n')
   return [

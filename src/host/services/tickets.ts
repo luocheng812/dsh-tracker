@@ -49,7 +49,9 @@ export {
   createEpic,
   listEpics,
   getEpic,
-  epicProgress
+  epicProgress,
+  recordEpicDecision,
+  epicSummary
 } from './ticket-store.ts'
 export { TICKET_STATES, TICKET_TRIGGERS, ticketPolicy, ticketRepoList, validTicketProject } from '../domain/ticket-policy.ts'
 
@@ -399,7 +401,7 @@ async function runVerifyCommand(cwd: string, command: string, timeoutSec = 600):
   }
 }
 
-async function commitWorktree(worktree: any, ticket: any): Promise<{ changes: boolean; commits: number; stat: string }> {
+async function commitWorktree(worktree: any, ticket: any): Promise<{ changes: boolean; commits: number; stat: string; headSha?: string }> {
   const status = await runGit(worktree.path, ['status', '--porcelain'])
   if (status.trim()) {
     await runGit(worktree.path, ['add', '-A'])
@@ -409,7 +411,11 @@ async function commitWorktree(worktree: any, ticket: any): Promise<{ changes: bo
   const countText = await runGit(worktree.path, ['rev-list', '--count', worktree.baseSha + '..HEAD'])
   const count = Number(countText.trim()) || 0
   const stat = (await runGit(worktree.path, ['diff', '--stat', worktree.baseSha + '..HEAD'])).trim()
-  return { changes: status.trim() !== '', commits: count, stat: stat.slice(-2000) }
+  let headSha: string | undefined
+  try {
+    headSha = (await runGit(worktree.path, ['rev-parse', 'HEAD'])).trim()
+  } catch {}
+  return { changes: status.trim() !== '', commits: count, stat: stat.slice(-2000), ...(headSha ? { headSha } : {}) }
 }
 
 /** Dependencies for the shared platform-action services (same write gateway as the HTTP routes). */
@@ -515,7 +521,7 @@ async function commitWorktreeOnHost(
   worktree: any,
   ticket: any,
   signal?: AbortSignal
-): Promise<{ changes: boolean; commits: number; stat: string }> {
+): Promise<{ changes: boolean; commits: number; stat: string; headSha?: string }> {
   const status = await runGitOnHost(ctx, resolved, worktree.path, ['status', '--porcelain'], { signal })
   if (status.trim()) {
     await runGitOnHost(ctx, resolved, worktree.path, ['add', '-A'], { signal })
@@ -531,7 +537,11 @@ async function commitWorktreeOnHost(
   const countText = await runGitOnHost(ctx, resolved, worktree.path, ['rev-list', '--count', worktree.baseSha + '..HEAD'], { signal })
   const count = Number(countText.trim()) || 0
   const stat = (await runGitOnHost(ctx, resolved, worktree.path, ['diff', '--stat', worktree.baseSha + '..HEAD'], { signal })).trim()
-  return { changes: status.trim() !== '', commits: count, stat: stat.slice(-2000) }
+  let headSha: string | undefined
+  try {
+    headSha = (await runGitOnHost(ctx, resolved, worktree.path, ['rev-parse', 'HEAD'], { signal })).trim()
+  } catch {}
+  return { changes: status.trim() !== '', commits: count, stat: stat.slice(-2000), ...(headSha ? { headSha } : {}) }
 }
 
 async function removeRemoteWorktree(ctx: any, resolved: ResolvedExecution, worktree: any): Promise<void> {
@@ -1260,12 +1270,21 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       resolvedExecution && resolvedExecution.backend === 'anydev'
         ? await commitWorktreeOnHost(ctx, resolvedExecution, worktree, ticket, signal)
         : await commitWorktree(worktree, ticket)
-    ticket = await patchTicket(ctx, config, ticket.id, {
-      changes: work.changes,
-      commits: work.commits,
-      diffStat: work.stat,
-      history: addHistory(ticket, 'running', 'worker finished: ' + work.commits + ' commit(s)')
-    })
+    if (work.headSha) worktree = { ...(worktree || {}), headSha: work.headSha }
+    ticket = await patchTicketEvent(
+      ctx,
+      config,
+      ticket.id,
+      {
+        ...(work.headSha ? { worktree } : {}),
+        changes: work.changes,
+        commits: work.commits,
+        diffStat: work.stat,
+        history: addHistory(ticket, 'running', 'worker finished: ' + work.commits + ' commit(s)')
+      },
+      'worker_committed',
+      { commits: work.commits, headSha: work.headSha ?? null }
+    )
     if (await isCancelled()) return await settleCancelled('cancelled before push/PR; worktree discarded')
 
     let pr: any = null
@@ -1273,7 +1292,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
     // dryRun: no upstream writes at all — autoPr must not push or open a PR, and the result
     // comment must not be posted. Local worktree/commit still happen; nothing leaves the machine.
     const canWrite = writeAllowed(gov, ticket.project) && gov.dryRun !== true
-    if (work.commits > 0 && policy.autoPr) {
+    if (work.commits > 0 && policy.autoPr && !ticket.prNumber) {
       if (!canWrite) {
         prWarning =
           gov.dryRun === true
@@ -1387,6 +1406,49 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       }
     }
 
+    // Rework on an existing PR: push the new commits to the same branch and refresh the PR head;
+    // never open a duplicate PR.
+    if (work.commits > 0 && policy.autoPr && ticket.prNumber && canWrite) {
+      try {
+        if (resolvedExecution && resolvedExecution.backend === 'anydev')
+          await runGitOnHost(ctx, resolvedExecution, worktree.path, ['push', 'origin', worktree.branch], { timeout: 120000, signal })
+        else await runGit(worktree.path, ['push', 'origin', worktree.branch], { timeout: 120000 })
+        await appendAudit(ctx, config, {
+          action: 'ticket.push',
+          platform: ticket.platform,
+          project: ticket.project,
+          number: ticket.number ?? null,
+          outcome: 'ok',
+          summary: 'pushed rework to ' + worktree.branch,
+          via: 'agent',
+          agent: ticket.id,
+          callId: actor.callId
+        }).catch(() => {})
+        pr = {
+          number: ticket.prNumber,
+          webUrl: ticket.prUrl ?? null,
+          head: { sha: work.headSha ?? null },
+          isDraft: ticket.pr?.isDraft === true
+        }
+        ticket = await patchTicketEvent(
+          ctx,
+          config,
+          ticket.id,
+          {
+            pr: {
+              ...(ticket.pr || {}),
+              number: ticket.prNumber,
+              headSha: work.headSha ?? ticket.pr?.headSha ?? null,
+              state: ticket.pr?.state ?? 'open'
+            }
+          },
+          'pr_pushed',
+          { headSha: work.headSha ?? null }
+        )
+      } catch (error: any) {
+        prWarning = 'rework push failed: ' + String(error?.message ?? error).slice(0, 300)
+      }
+    }
     // CI wait gate (#7): after autoPr opened a PR, poll its head checks read-only until they settle.
     // Failure/timeout/error only add a warning; the ticket is still finalized as done and never merged.
     let checksWarning: string | null = null
@@ -1925,7 +1987,19 @@ export async function pollTicketRepo(
             author: comment.author?.login ?? '',
             triggerKey: key
           })
-          if (!result.replayed) created.push(result.ticket)
+          if (!result.replayed) {
+            created.push(result.ticket)
+            try {
+              const { notifyHuman } = await import('./notify.ts')
+              await notifyHuman(ctx, config, {
+                kind: 'approval',
+                ticketId: result.ticket.id,
+                title: result.ticket.title,
+                text: '工单 ' + result.ticket.id + ' 来自外部 @提及，需要人工确认后才会运行',
+                signature: result.ticket.id + ':approval'
+              })
+            } catch {}
+          }
           seen[key] = new Date().toISOString()
         }
       } catch {}

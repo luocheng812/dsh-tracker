@@ -41,6 +41,17 @@ export function safeBaseRef(ref: unknown): string | null {
   return text
 }
 
+export interface TicketAutonomy {
+  /** Automatically queue a rework round when PR feedback requires changes. Default false. */
+  autoRework: boolean
+  /** Max automatic rework rounds per ticket before escalating to a human. 1..5, default 2. */
+  maxReworkRounds: number
+  /** Let the orchestrator mark a draft PR ready when checks pass. Default false. */
+  autoReady: boolean
+  /** Never auto-merge: merge is always a human decision. */
+  autoMerge: false
+}
+
 export interface TicketPolicyConfig {
   enabled: boolean
   autoPr: boolean
@@ -66,6 +77,8 @@ export interface TicketPolicyConfig {
   /** Worker/Router/Planner preset overrides (empty = policy.preset / 'standard'). */
   workerPreset: string
   plannerPreset: string
+  /** Agent autonomy policy: what the orchestrator may do automatically. Conservative by default. */
+  autonomy: TicketAutonomy
   /** Seconds a blocking help request may wait for an answer before applying helpTimeoutAction (60..86400). */
   helpTimeoutSec: number
   /** What to do when a blocking help request times out: failed | cancel | stay. */
@@ -121,6 +134,15 @@ export function ticketPolicy(config: any = {}): TicketPolicyConfig {
     rebaseBeforeRun: config.ticketRebaseBeforeRun === true,
     workerPreset: typeof config.ticketWorkerPreset === 'string' ? config.ticketWorkerPreset.trim() : '',
     plannerPreset: typeof config.ticketPlannerPreset === 'string' ? config.ticketPlannerPreset.trim() : '',
+    autonomy: {
+      autoRework: config.ticketAutoRework === true,
+      maxReworkRounds:
+        Number.isFinite(Number(config.ticketMaxReworkRounds)) && Number(config.ticketMaxReworkRounds) >= 1
+          ? Math.min(5, Math.max(1, Math.floor(Number(config.ticketMaxReworkRounds))))
+          : 2,
+      autoReady: config.ticketAutoReady === true,
+      autoMerge: false
+    },
     helpTimeoutSec:
       Number.isFinite(Number(config.ticketHelpTimeoutSec)) && Number(config.ticketHelpTimeoutSec) > 0
         ? Math.min(86400, Math.max(60, Math.floor(Number(config.ticketHelpTimeoutSec))))

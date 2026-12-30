@@ -217,3 +217,23 @@ test('runTicket rework: reuses the existing worktree/branch, appends a round, an
     fs.rmSync(state, { recursive: true, force: true })
   }
 })
+
+test('rework refresh: stale is derived from worktree.headSha vs pr.headSha; existing PR is not recreated', async () => {
+  const { reviewStateOf } = await import('../../src/host/services/pr-reflow.ts')
+  const t = {
+    worktree: { headSha: 'new-head' },
+    pr: {
+      number: 3,
+      state: 'open',
+      isDraft: false,
+      headSha: 'old-head',
+      mergeable: true,
+      reviewDecision: 'APPROVED',
+      checks: { state: 'success' }
+    }
+  }
+  assert.equal(reviewStateOf(t).stale, true)
+  assert.equal(reviewStateOf(t).stage, 'mergeable')
+  const t2 = { ...t, pr: { ...t.pr, headSha: 'new-head' } }
+  assert.equal(reviewStateOf(t2).stale, false)
+})

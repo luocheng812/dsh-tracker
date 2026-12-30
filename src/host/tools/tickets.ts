@@ -10,7 +10,14 @@ import { readRouterState, ensureRouter } from '../services/router.ts'
 import { refreshTicketPr } from '../services/pr-reflow.ts'
 import { buildHealth } from '../services/health.ts'
 import { buildAttentionInbox } from '../services/inbox.ts'
-import { requireHumanAction, requireTicketWorker, requireAnswerer, requireCancelAllowed, resolveLeadTarget } from '../services/caller.ts'
+import {
+  requireHumanAction,
+  requireTicketWorker,
+  requireAnswerer,
+  requireCancelAllowed,
+  resolveLeadTarget,
+  requireOrchestratorOrHuman
+} from '../services/caller.ts'
 import { submitPlan } from '../services/planner.ts'
 import { safeBaseRef } from '../domain/ticket-policy.ts'
 import { loadFlow } from '../domain/flows.ts'
@@ -39,6 +46,13 @@ import {
 } from '../services/tickets.ts'
 
 /** Ticket-engine tool actions: run through the same HTTP routes as the UI. */
+async function requireTicketAction(ctx: any, config: any, exec: any, action: string): Promise<void> {
+  if (['ticket_create', 'ticket_run', 'ticket_message', 'ticket_retry', 'ticket_rework', 'ticket_refresh'].includes(action)) {
+    return requireOrchestratorOrHuman(ctx, config, exec, action)
+  }
+  return requireHumanAction(ctx, config, exec, action)
+}
+
 export async function runTrackerTickets(
   action: string,
   args: any,
@@ -190,7 +204,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'flow_start') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     const number = String(args.number ?? '')
     if (!/^\d+$/.test(number)) throw new PlatformError('invalid', 'number (issue number) is required for flow_start')
     if (args.baseRef !== undefined && args.baseRef !== null && args.baseRef !== '' && !safeBaseRef(args.baseRef)) {
@@ -234,7 +248,7 @@ export async function runTrackerTickets(
     ].join('\n')
   }
   if (action === 'ticket_create') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     assertWritePolicy(gov, String(args.platform ?? ''), String(args.project ?? ''))
     if (args.baseRef !== undefined && args.baseRef !== null && args.baseRef !== '' && !safeBaseRef(args.baseRef)) {
       throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
@@ -293,7 +307,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_run') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_run')
     const t = await getTicket(ctx, config, id)
@@ -329,7 +343,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_plan') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     const requirement = String(args.requirement ?? args.body ?? args.message ?? '').trim()
     if (!requirement) throw new PlatformError('invalid', 'requirement is required for action=ticket_plan')
     const targets = Array.isArray(args.targets) ? args.targets : []
@@ -416,7 +430,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_message') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_message')
     const t = await getTicket(ctx, config, id)
@@ -440,7 +454,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_retry') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_retry')
     const current = await getTicket(ctx, config, id)
@@ -464,7 +478,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_poll') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     if (args.platform && args.project) {
       assertWritePolicy(gov, String(args.platform), String(args.project))
     } else {
@@ -496,7 +510,7 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_rework') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_rework')
     const current = await getTicket(ctx, config, id)
@@ -516,7 +530,7 @@ export async function runTrackerTickets(
   }
   if (action === 'ticket_epic') {
     if (args.requirement) {
-      await requireHumanAction(ctx, config, exec, action)
+      await requireTicketAction(ctx, config, exec, action)
       const created = await createEpic(ctx, config, { title: args.title, requirement: String(args.requirement), targets: args.targets })
       return '# epic · 已创建\n\n- epicId: ' + created.id + '\n- title: ' + created.title
     }
@@ -549,7 +563,7 @@ export async function runTrackerTickets(
     return '# epics\n\n' + epics.map((e: any) => '- ' + e.id + ' · ' + e.title).join('\n')
   }
   if (action === 'ticket_refresh') {
-    await requireHumanAction(ctx, config, exec, action)
+    await requireTicketAction(ctx, config, exec, action)
     const id = String(args.ticketId ?? '')
     if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_refresh')
     const current = await getTicket(ctx, config, id)
