@@ -51,6 +51,7 @@ export function plannerPrompt(input: {
   requirement: string
   targets: Array<{ platform: string; project: string }>
   baseBranch?: string
+  epicId?: string
 }): string {
   const targets = input.targets.map((t) => '- ' + t.platform + ':' + t.project).join('\n')
   return [
@@ -64,6 +65,14 @@ export function plannerPrompt(input: {
     '',
     '## Target repositories',
     targets || '- (none specified; choose from the requirement)',
+    '',
+    ...(input.epicId
+      ? [
+          '## Parent epic',
+          'Every ticket_create call MUST include parent: "' + input.epicId + '" so the requirement is grouped under this epic.',
+          ''
+        ]
+      : []),
     '',
     '## Rules',
     '1. Prefer one ticket per target repo when the change spans repos; for a single-repo requirement, one ticket per independent task.',
@@ -99,7 +108,7 @@ export async function ensurePlanner(ctx: any, config: any, projectKey: string): 
   } catch {}
   const newId = 'session-planner-' + randomUUID().slice(0, 8)
   const policy = ticketPolicy(config)
-  await controller.create({ sessionId: newId, cwd, agentPreset: policy.preset })
+  await controller.create({ sessionId: newId, cwd, agentPreset: policy.plannerPreset || policy.preset })
   const now = new Date().toISOString()
   planners[projectKey] = { sessionId: newId, cwd, createdAt: now, updatedAt: now }
   await writePlanners(ctx, config, planners)
@@ -113,8 +122,8 @@ export async function ensurePlanner(ctx: any, config: any, projectKey: string): 
 export async function submitPlan(
   ctx: any,
   config: any = {},
-  input: { requirement?: string; targets?: Array<{ platform: string; project: string }> } = {}
-): Promise<{ plannerSessionId: string; requestId: string; targetCount: number }> {
+  input: { requirement?: string; targets?: Array<{ platform: string; project: string }>; epicId?: string } = {}
+): Promise<{ plannerSessionId: string; requestId: string; targetCount: number; epicId?: string }> {
   const requirement = String(input.requirement ?? '')
     .trim()
     .slice(0, 8000)
@@ -127,8 +136,13 @@ export async function submitPlan(
   const controller = ctrl(ctx)
   const requestId = 'plan-' + Date.now()
   await controller.prompt(
-    { requestId, sessionId: plannerSessionId, mode: 'queue', content: [{ type: 'text', text: plannerPrompt({ requirement, targets }) }] },
+    {
+      requestId,
+      sessionId: plannerSessionId,
+      mode: 'queue',
+      content: [{ type: 'text', text: plannerPrompt({ requirement, targets, epicId: input.epicId }) }]
+    },
     new AbortController().signal
   )
-  return { plannerSessionId, requestId, targetCount: targets.length }
+  return { plannerSessionId, requestId, targetCount: targets.length, ...(input.epicId ? { epicId: input.epicId } : {}) }
 }

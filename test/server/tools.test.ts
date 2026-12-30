@@ -256,7 +256,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn: any) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 54)
+  assert.equal(routes.length, 61)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -941,18 +941,20 @@ test('dryRun ticket_run still checks dependsOn (unforced)', async () => {
   const ctx: any = { get: () => null, __stateDir: state }
   const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, allowRepos: ['*'] }
   const invoke = (args: any) => runTracker(args, {}, { ctx, config, loadAccounts: async () => [], fetchImpl })
-  const depOut = await invoke({
+  const depOut = await invoke({ action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'Dep', body: 'x' })
+  const depId = /ticketId: (tkt-[^\s]+)/.exec(depOut)![1]
+  const childOut = await invoke({
     action: 'ticket_create',
     platform: 'github',
     project: 'alice/demo',
-    title: 'Missing dep',
+    title: 'Child',
     body: 'x',
-    dependsOn: ['tkt-does-not-exist']
+    dependsOn: [depId]
   })
-  const id = /ticketId: (tkt-[^\s]+)/.exec(depOut)![1]
+  const id = /ticketId: (tkt-[^\s]+)/.exec(childOut)![1]
   await assert.rejects(
     () => invoke({ action: 'ticket_run', ticketId: id, dryRun: true }),
-    (error: any) => error.code === 'conflict' && error.message.includes('tkt-does-not-exist')
+    (error: any) => error.code === 'conflict' && error.message.includes(depId)
   )
 })
 

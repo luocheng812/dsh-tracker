@@ -7,7 +7,10 @@ import { PlatformError } from '../platforms/errors.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
 import { requestHelp, answerHelp } from '../services/tickets.ts'
 import { readRouterState, ensureRouter } from '../services/router.ts'
-import { requireHumanAction, requireTicketWorker, requireAnswerer, requireCancelAllowed } from '../services/caller.ts'
+import { refreshTicketPr } from '../services/pr-reflow.ts'
+import { buildHealth } from '../services/health.ts'
+import { buildAttentionInbox } from '../services/inbox.ts'
+import { requireHumanAction, requireTicketWorker, requireAnswerer, requireCancelAllowed, resolveLeadTarget } from '../services/caller.ts'
 import { submitPlan } from '../services/planner.ts'
 import { safeBaseRef } from '../domain/ticket-policy.ts'
 import { loadFlow } from '../domain/flows.ts'
@@ -17,6 +20,10 @@ import {
   ticketPolicy,
   ticketRepoList,
   unmetDependencies,
+  reworkTicket,
+  createEpic,
+  listEpics,
+  epicProgress,
   listTickets,
   getTicket,
   createTicket,
@@ -244,6 +251,8 @@ export async function runTrackerTickets(
       issueUrl: args.issueUrl ?? '',
       execution: args.execution,
       dependsOn: args.dependsOn,
+      ...(args.parent ? { parent: args.parent } : {}),
+      ...(args.priority !== undefined ? { priority: args.priority } : {}),
       dryRun: isDry
     })
     if (created.dryRun === true) {
@@ -390,6 +399,7 @@ export async function runTrackerTickets(
       } catch {}
     }
     const state = await readRouterState(ctx, config)
+    const lead = await resolveLeadTarget(ctx, config)
     return (
       '# ticket_router' +
       '\n\n- enabled: ' +
@@ -401,7 +411,8 @@ export async function runTrackerTickets(
       '\n- cwd: ' +
       (state?.cwd || policy.router.cwd || '（默认）') +
       (state?.previousSessionId ? '\n- 旧 Router 会话已被替换: ' + state.previousSessionId + '（' + (state.replacedAt || '') + '）' : '') +
-      (policy.router.leadSessionId ? '' : '\n- 未配置 ticketLeadSessionId：Router 升级给人会失败，只记录')
+      (policy.router.leadSessionId ? '' : '\n- 未配置 ticketLeadSessionId：Router 升级给人会失败，只记录') +
+      (lead.configured && !lead.resolvable ? '\n- 警告：lead 会话当前不可解析（' + (lead.reason || 'unknown') + '）；升级会失败' : '')
     )
   }
   if (action === 'ticket_message') {
@@ -482,6 +493,111 @@ export async function runTrackerTickets(
       (args.run === true && tickets.length ? '\n- 后台 worker 已排队' : '') +
       '\n\n' +
       JSON.stringify(result, null, 2).slice(0, 3000)
+    )
+  }
+  if (action === 'ticket_rework') {
+    await requireHumanAction(ctx, config, exec, action)
+    const id = String(args.ticketId ?? '')
+    if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_rework')
+    const current = await getTicket(ctx, config, id)
+    assertWritePolicy(gov, String(current.platform ?? ''), String(current.project ?? ''))
+    if (isDry) return '# ticket_rework · dry-run（未重新入队）\n\n- ticketId: ' + id + '\n- state: ' + current.state
+    const t = await reworkTicket(ctx, config, id, { reason: args.reason ? String(args.reason) : '' })
+    let started = false
+    if (args.run === true) started = queueTicketRun(ctx, config, t.id).scheduled === true
+    return (
+      '# ticket_rework · ' +
+      t.id +
+      '\n\n- state: ' +
+      t.state +
+      '\n- 将在原 worktree/分支上继续；' +
+      (started ? '后台 worker 已排队' : '用 ticket_run(ticketId) 启动 worker')
+    )
+  }
+  if (action === 'ticket_epic') {
+    if (args.requirement) {
+      await requireHumanAction(ctx, config, exec, action)
+      const created = await createEpic(ctx, config, { title: args.title, requirement: String(args.requirement), targets: args.targets })
+      return '# epic · 已创建\n\n- epicId: ' + created.id + '\n- title: ' + created.title
+    }
+    const id = String(args.epicId ?? '')
+    if (id) {
+      const progress = await epicProgress(ctx, config, id)
+      if (!progress) throw new PlatformError('not_found', 'epic not found: ' + id)
+      return (
+        '# epic ' +
+        id +
+        ' · ' +
+        progress.epic.title +
+        '\n\n- total: ' +
+        progress.total +
+        ' · done: ' +
+        progress.done +
+        ' · failed: ' +
+        progress.failed +
+        ' · running: ' +
+        progress.running +
+        ' · waiting_input: ' +
+        progress.waitingInput +
+        ' · queued: ' +
+        progress.queued +
+        (progress.children.length ? '\n' + progress.children.map((c: any) => '- ' + c.id + ' [' + c.state + '] ' + c.title).join('\n') : '')
+      )
+    }
+    const epics = await listEpics(ctx, config)
+    if (!epics.length) return '# epics\n\n(空)'
+    return '# epics\n\n' + epics.map((e: any) => '- ' + e.id + ' · ' + e.title).join('\n')
+  }
+  if (action === 'ticket_refresh') {
+    await requireHumanAction(ctx, config, exec, action)
+    const id = String(args.ticketId ?? '')
+    if (!id) throw new PlatformError('invalid', 'ticketId is required for action=ticket_refresh')
+    const current = await getTicket(ctx, config, id)
+    assertWritePolicy(gov, String(current.platform ?? ''), String(current.project ?? ''))
+    if (isDry) return '# ticket_refresh · dry-run（未刷新）\n\n- ticketId: ' + id
+    const res = await refreshTicketPr(ctx, config, id, { loadAccounts, fetchImpl })
+    return (
+      '# ticket_refresh · ' +
+      id +
+      '\n\n- stage: ' +
+      res.stage +
+      '\n- stale: ' +
+      (res.stale ? 'true' : 'false') +
+      '\n- changed: ' +
+      (res.changed ? 'true' : 'false')
+    )
+  }
+  if (action === 'ticket_health') {
+    const report = await buildHealth(ctx, config)
+    return (
+      '# ticket_health\n\n- enabled: ' +
+      (report.enabled ? 'true' : 'false') +
+      '\n- instanceId: ' +
+      report.instanceId +
+      ' · lease: ' +
+      report.leaseOwner +
+      ' · stateDirWritable: ' +
+      report.stateDirWritable +
+      '\n- tickets: ' +
+      report.total +
+      ' · running: ' +
+      (report.running.join(', ') || 'none') +
+      '\n- stuck: ' +
+      (report.stuck.length ? report.stuck.map((x: any) => x.id + ' (' + x.reason + ')').join('; ') : 'none') +
+      '\n- warnings: ' +
+      (report.warnings.length ? '\n' + report.warnings.map((w: string) => '- ' + w).join('\n') : 'none')
+    )
+  }
+  if (action === 'ticket_inbox') {
+    const inbox = await buildAttentionInbox(ctx, config)
+    return (
+      '# ticket_inbox\n\n- unread: ' +
+      inbox.unread +
+      ' · total: ' +
+      inbox.items.length +
+      (inbox.items.length
+        ? '\n' + inbox.items.map((it: any) => '- [' + it.kind + '] ' + it.ticketId + ' · ' + it.title + ' — ' + it.detail).join('\n')
+        : '\n(空)')
     )
   }
   throw new PlatformError('invalid', 'unknown ticket action: ' + action)

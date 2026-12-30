@@ -11,6 +11,8 @@ import { installRoutes } from './routes/index.ts'
 import { createTrackerTool } from './tools/index.ts'
 import { registerTrackerSkill } from './services/skill.ts'
 import { ticketPolicy, pollTicketTriggers, queueTicketRun, recoverTickets, pumpTickets } from './services/tickets.ts'
+import { refreshOpenPrs } from './services/pr-reflow.ts'
+import { heartbeatInstanceLease, releaseInstanceLease } from './services/state-lease.ts'
 
 export { Config } from './config.ts'
 
@@ -20,8 +22,18 @@ export const inject = ['connection']
 export function apply(ctx: any, config: any = {}): void {
   installRoutes(ctx, config ?? {})
   const cfg = config ?? {}
-  // Optional M2 ticket poller: only when enabled + ticketRepos configured; 60s cadence.
   const ticketCfg = ticketPolicy(cfg)
+  // Background maintenance (60s): refresh open PR facts for settled tickets (read-only platform calls).
+  if (ticketCfg.enabled && typeof ctx.effect === 'function') {
+    ctx.effect(() => {
+      const timer = setInterval(() => {
+        void refreshOpenPrs(ctx, cfg).catch(() => {})
+      }, 60000)
+      if (typeof timer.unref === 'function') timer.unref()
+      return () => clearInterval(timer)
+    }, 'dsh-tracker: pr reflow')
+  }
+  // Optional M2 ticket poller: only when enabled + ticketRepos configured; 60s cadence.
   if (ticketCfg.enabled && ticketCfg.repos.length && typeof ctx.effect === 'function') {
     ctx.effect(() => {
       const timer = setInterval(() => {
@@ -42,9 +54,10 @@ export function apply(ctx: any, config: any = {}): void {
       let disposed = false
       const tick = () => {
         if (disposed) return
+        void heartbeatInstanceLease(ctx, cfg).catch(() => {})
         void pumpTickets(ctx, cfg).catch(() => {})
       }
-      void recoverTickets(ctx, cfg)
+      void recoverTickets(ctx, cfg, { resume: cfg.ticketResumeOnRestart === true })
         .then((result: any) => {
           if (!disposed && Array.isArray(result?.recovered) && result.recovered.length > 0) tick()
         })
@@ -54,6 +67,7 @@ export function apply(ctx: any, config: any = {}): void {
       return () => {
         disposed = true
         clearInterval(timer)
+        void releaseInstanceLease(ctx, cfg).catch(() => {})
       }
     }, 'dsh-tracker: ticket engine')
   }

@@ -514,5 +514,14 @@ export const ZH: Dict = {
   'settings.ticketHelpTimeoutSec': '求助等待超时（秒，ticketHelpTimeoutSec）',
   'settings.ticketHelpTimeoutSec.hint': 'worker 等待求助回答的最长时间，60–86400，默认 3600。',
   'settings.ticketHelpTimeoutAction': '求助超时动作（ticketHelpTimeoutAction）',
-  'settings.ticketHelpTimeoutAction.hint': 'failed（默认）/ cancel / stay。'
+  'settings.ticketHelpTimeoutAction.hint': 'failed（默认）/ cancel / stay。',
+
+  'tickets.inbox.title': '待我处理',
+  'tickets.inbox.unread': '条未读',
+  'tickets.inbox.markRead': '全部标为已读',
+  'tickets.inbox.kind.help': '待回答',
+  'tickets.inbox.kind.approval': '待审批',
+  'tickets.inbox.kind.review': '待评审',
+  'tickets.inbox.kind.merge-ready': '可合并',
+  'tickets.inbox.kind.stuck': '卡住'
 }

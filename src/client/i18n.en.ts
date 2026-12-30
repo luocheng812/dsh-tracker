@@ -529,5 +529,14 @@ export const EN: Dict = {
   'settings.ticketHelpTimeoutAction': 'Help timeout action (ticketHelpTimeoutAction)',
   'settings.ticketHelpTimeoutAction.hint': 'failed (default) / cancel / stay.',
   'settings.ticketLeadSessionId': 'Lead session id for escalation (ticketLeadSessionId)',
-  'settings.ticketLeadSessionId.hint': 'DSH session id the Router messages when a human decision is needed; empty = record only.'
+  'settings.ticketLeadSessionId.hint': 'DSH session id the Router messages when a human decision is needed; empty = record only.',
+
+  'tickets.inbox.title': 'Needs my attention',
+  'tickets.inbox.unread': 'unread',
+  'tickets.inbox.markRead': 'Mark all read',
+  'tickets.inbox.kind.help': 'Help',
+  'tickets.inbox.kind.approval': 'Approval',
+  'tickets.inbox.kind.review': 'Review',
+  'tickets.inbox.kind.merge-ready': 'Merge ready',
+  'tickets.inbox.kind.stuck': 'Stuck'
 }

@@ -25,6 +25,9 @@ export interface RouterState {
   /** Previous Router session that became unresolvable and was replaced (kept for visibility). */
   previousSessionId?: string
   replacedAt?: string
+  /** Last observed lead-session resolvability (diagnostics). */
+  leadResolvable?: boolean
+  leadReason?: string
 }
 
 export interface HelpRequest {

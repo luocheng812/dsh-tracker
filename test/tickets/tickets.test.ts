@@ -468,7 +468,7 @@ test('recoverTickets marks stale running tickets failed with a clear error, retu
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
   const config = { ticketsEnabled: true, ticketAutoRun: true }
-  assert.deepEqual(await recoverTickets(ctx, { ticketsEnabled: false }), { recovered: [] })
+  assert.deepEqual(await recoverTickets(ctx, { ticketsEnabled: false }), { recovered: [], skipped: [] })
   const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Was running' })
   // simulate a previous process that died mid-run
   const file = state + '/tickets.json'

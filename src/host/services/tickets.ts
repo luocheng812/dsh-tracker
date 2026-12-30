@@ -17,6 +17,8 @@ import {
   getTicket,
   createTicket,
   patchTicket,
+  patchTicketEvent,
+  appendEvent,
   triggerKeyOf,
   addHistory
 } from './ticket-store.ts'
@@ -28,9 +30,27 @@ import { resolveExecution, bindSessionToHost, type ResolvedExecution } from './e
 import { execOnHost } from './remote-command.ts'
 import { anydevResolve } from './anydev-link.ts'
 import { ensureRouter, formatHelpMessage, parseHelpMessage } from './router.ts'
+import { reviewStateOf } from './pr-reflow.ts'
+import { acquireInstanceLease, assertInstanceOwner, leaseIsStale, newWorkerLease, WORKER_LEASE_TTL_MS } from './state-lease.ts'
 import { archiveWorkerSession, waitForTicketChecks } from './ticket-runner.ts'
 
-export { ticketsFile, listTickets, getTicket, createTicket, triggerKeyOf, patchTicket, addHistory } from './ticket-store.ts'
+export {
+  ticketsFile,
+  listTickets,
+  getTicket,
+  createTicket,
+  triggerKeyOf,
+  patchTicket,
+  patchTicketEvent,
+  appendEvent,
+  addHistory,
+  validateDependsOn,
+  reworkTicket,
+  createEpic,
+  listEpics,
+  getEpic,
+  epicProgress
+} from './ticket-store.ts'
 export { TICKET_STATES, TICKET_TRIGGERS, ticketPolicy, ticketRepoList, validTicketProject } from '../domain/ticket-policy.ts'
 
 const execFileAsync = promisify(execFile)
@@ -165,12 +185,17 @@ export function buildWorkerPrompt(ticket: any, worktree: any): string {
     '2. 先读代码、找到根因；改动尽量小、聚焦这张工单，不顺手重构无关代码。',
     '3. 能跑测试就运行相关测试并确认通过；不能运行时在最终回答里说明原因。',
     '4. 不要执行 git commit、git push、gh pr create、创建/修改远程 issue 或评论——提交、开 PR、回帖由工单引擎负责。',
+    ticket.rework && ticket.rework.reason
+      ? '5. 本轮是在原分支上的返工（rework）：上一轮问题/反馈：' +
+        String(ticket.rework.reason).slice(0, 600) +
+        '。在现有 worktree 与分支上继续修改并追加提交，不要重建 worktree。'
+      : '',
     '5. 如果信息不足或任务不适合动手改代码，直接停下，在最终回答里写清楚需要什么，不要硬改。',
     '6. 最终回答用简短 Markdown 总结：做了什么、改了哪些文件、测试结果、遗留风险（引擎会把它贴到工单/issue）。',
     '7. 如果遇到必须人/上级决定才能继续的问题（需求歧义、需要改约定、跨项目取舍、不可逆操作），调用 tracker 工具的 ticket_help action（ticketId、question、可选 options、blocking=true），然后**结束本轮**并简短说明你在等待答复；不要自己猜着继续改。答案会以新消息的形式回到本会话，你收到后继续完成。',
     ''
   ]
-  return lines.join('\n')
+  return lines.filter((line) => line !== '').join('\n')
 }
 
 /** Extract the last non-empty assistant text from session events. */
@@ -282,7 +307,7 @@ async function startWorkerSession(
   let created: any = null
   const sessionCwd = execution && execution.backend === 'anydev' ? execution.placeholderDir || execution.cwd : worktree.path
   try {
-    created = await controller.create({ sessionId, cwd: sessionCwd, agentPreset: policy.preset })
+    created = await controller.create({ sessionId, cwd: sessionCwd, agentPreset: policy.workerPreset || policy.preset })
   } catch (error: any) {
     throw new PlatformError('unavailable', 'could not create worker session: ' + String(error?.message ?? error).slice(0, 300))
   }
@@ -655,11 +680,37 @@ export async function requestHelp(
     status: blocking ? 'waiting' : 'noted'
   }
   const now = new Date().toISOString()
-  await patchTicket(ctx, config, ticket.id, {
-    ...(blocking ? { state: 'waiting_input', waitingSince: now } : {}),
-    help,
-    history: addHistory(ticket, blocking ? 'waiting_input' : ticket.state, 'worker asked for help: ' + question.slice(0, 200))
-  })
+  await patchTicketEvent(
+    ctx,
+    config,
+    ticket.id,
+    {
+      ...(blocking ? { state: 'waiting_input', waitingSince: now } : {}),
+      help,
+      history: addHistory(ticket, blocking ? 'waiting_input' : ticket.state, 'worker asked for help: ' + question.slice(0, 200))
+    },
+    blocking ? 'help_requested' : 'help_noted',
+    { question: question.slice(0, 200), blocking }
+  )
+  // Human attention: notify the lead session (deduped, best-effort) before routing to the Router.
+  try {
+    const { notifyHuman } = await import('./notify.ts')
+    await notifyHuman(ctx, config, {
+      kind: 'help',
+      ticketId: ticket.id,
+      title: ticket.title,
+      text:
+        '工单 ' +
+        ticket.id +
+        '（' +
+        ticket.title +
+        '）请求帮助：' +
+        question +
+        (help.options ? '\n选项: ' + help.options.join(' / ') : '') +
+        (blocking ? '\n状态: waiting_input（阻塞）' : '\n状态: 仅记录（非阻塞）'),
+      signature: ticket.id + ':' + help.at
+    })
+  } catch {}
   // Route to the Router session when enabled (best-effort; help is still recorded if routing fails).
   let routed = false
   let routerSessionId: string | undefined
@@ -720,10 +771,17 @@ export async function answerHelp(
   const now = new Date().toISOString()
   // Keep status 'waiting' until the runTicket wait loop consumes the answer (it flips to 'answered').
   const help = { ...(ticket.help || {}), answer: { text: answer, by: opts.by || 'human', at: now } }
-  await patchTicket(ctx, config, ticket.id, {
-    help,
-    history: addHistory(ticket, 'waiting_input', 'help answered by ' + (opts.by || 'human') + ': ' + answer.slice(0, 200))
-  })
+  await patchTicketEvent(
+    ctx,
+    config,
+    ticket.id,
+    {
+      help,
+      history: addHistory(ticket, 'waiting_input', 'help answered by ' + (opts.by || 'human') + ': ' + answer.slice(0, 200))
+    },
+    'help_answered',
+    { by: opts.by || 'human' }
+  )
   return { ticket, steered: true }
 }
 
@@ -753,6 +811,8 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
       }
     )
   }
+  // Single-writer safety: refuse to start a worker when another live DSH instance owns this stateDir.
+  await assertInstanceOwner(ctx, config)
   // queued -> running must be one atomic compare-and-set: two callers racing on the same
   // ticket must not both start a worker; the loser gets conflict with no side effects.
   let ticket: any = await serialize(async () => {
@@ -788,7 +848,32 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
     let baseBranch: string
     let baseFetchWarning: string | null = null
     let localWorktreeWarning: string | null = null
-    if (resolvedExecution.backend === 'anydev') {
+    const reworkActive = !!(ticket.rework && ticket.rework.active === true)
+    if (reworkActive) {
+      // Rework: continue on the previous round's worktree/branch — never reset it.
+      if (!ticket.worktree || !ticket.worktree.path || !ticket.worktree.branch) {
+        throw new PlatformError('conflict', 'ticket ' + ticket.id + ' has no worktree to rework; create a new ticket instead')
+      }
+      worktree = ticket.worktree
+      baseBranch = worktree.baseBranch || ticket.execution?.baseBranch || 'main'
+      if (resolvedExecution.backend !== 'anydev') {
+        try {
+          await fs.stat(worktree.path)
+        } catch {
+          throw new PlatformError('conflict', 'worktree ' + worktree.path + ' no longer exists; cannot rework this ticket')
+        }
+      }
+      ticket = await patchTicketEvent(
+        ctx,
+        config,
+        ticket.id,
+        {
+          history: addHistory(ticket, 'running', 'rework round on existing worktree ' + worktree.path)
+        },
+        'rework_started',
+        { reason: ticket.rework?.reason ?? null }
+      )
+    } else if (resolvedExecution.backend === 'anydev') {
       // Re-validate the anydev environment right before starting: the resolve snapshot taken at
       // create time may be stale. A missing/stopped environment fails explicitly (never local).
       const check = await anydevResolve(ctx, { envId: resolvedExecution.envId, execHandle: resolvedExecution.execHandle })
@@ -904,6 +989,37 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         history: addHistory(ticket, 'running', 'worktree ' + branch + ' @ ' + baseSha.slice(0, 10) + ' (' + baseSource + baseRef + ')')
       })
     } // end local placement branch
+    // Optional: rebase the fresh worktree onto the latest base before the worker starts. Off by
+    // default; a conflict aborts the rebase and only records a warning (never fails the ticket).
+    if (policy.rebaseBeforeRun && worktree && !reworkActive) {
+      const target = worktree.baseRef || 'origin/' + (worktree.baseBranch || baseBranch || 'main')
+      try {
+        if (resolvedExecution.backend === 'anydev')
+          await runGitOnHost(ctx, resolvedExecution, worktree.path, ['rebase', target], { signal })
+        else await runGit(worktree.path, ['rebase', target])
+        ticket = await patchTicketEvent(
+          ctx,
+          config,
+          ticket.id,
+          { history: addHistory(ticket, 'running', 'rebased onto ' + target) },
+          'rebased',
+          { target }
+        )
+      } catch (error: any) {
+        try {
+          if (resolvedExecution.backend === 'anydev')
+            await runGitOnHost(ctx, resolvedExecution, worktree.path, ['rebase', '--abort'], { signal }).catch(() => {})
+          else await runGit(worktree.path, ['rebase', '--abort']).catch(() => {})
+        } catch {}
+        ticket = await patchTicket(ctx, config, ticket.id, {
+          history: addHistory(
+            ticket,
+            'running',
+            'rebase onto ' + target + ' skipped (conflict): ' + String(error?.message ?? error).slice(0, 160)
+          )
+        })
+      }
+    }
     // A cancel can land after queued->running but before the worker session exists.
     if (await isTicketCancelled(ctx, config, ticket.id)) {
       try {
@@ -917,21 +1033,40 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
 
     worker = await startWorkerSession(ctx, config, ticket, worktree, signal, resolvedExecution ?? undefined)
     activeWorkers.set(ticket.id, worker.agent)
-    ticket = await patchTicket(ctx, config, ticket.id, {
-      sessionId: worker.sessionId,
-      workerSandbox: worker.workerSandbox,
-      history: addHistory(
-        ticket,
-        'running',
-        'worker session ' +
-          worker.sessionId +
-          (worker.workerSandbox === 'workspace-write'
-            ? ' (workspace-write sandbox)'
-            : worker.workerSandbox === 'danger-full-access'
-              ? ' (danger-full-access, unsandboxed container)'
-              : '')
-      )
-    })
+    ticket = await patchTicketEvent(
+      ctx,
+      config,
+      ticket.id,
+      {
+        sessionId: worker.sessionId,
+        workerSandbox: worker.workerSandbox,
+        lease: newWorkerLease(),
+        ...(reworkActive ? { rework: { ...(ticket.rework || {}), active: false } } : {}),
+        rounds: [
+          ...(Array.isArray(ticket.rounds) ? ticket.rounds : []),
+          {
+            at: new Date().toISOString(),
+            attempt: ticket.attempts,
+            kind: reworkActive ? 'rework' : 'initial',
+            worktreePath: worktree?.path ?? null,
+            reason: reworkActive ? (ticket.rework?.reason ?? null) : null
+          }
+        ],
+        history: addHistory(
+          ticket,
+          'running',
+          'worker session ' +
+            worker.sessionId +
+            (worker.workerSandbox === 'workspace-write'
+              ? ' (workspace-write sandbox)'
+              : worker.workerSandbox === 'danger-full-access'
+                ? ' (danger-full-access, unsandboxed container)'
+                : '')
+        )
+      },
+      reworkActive ? 'rework_worker_started' : 'worker_started',
+      { sessionId: worker.sessionId, sandbox: worker.workerSandbox }
+    )
     const sessionCtrl = typeof ctx?.get === 'function' ? ctx.get('sessionController') : ctx?.sessionController
     let waited: any = null
     let startSeq = worker.startSeq
@@ -942,6 +1077,12 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         isCancelled: async () => {
           try {
             const current = await getTicket(ctx, config, ticket.id)
+            // Keep the worker lease fresh while the turn is alive.
+            if (current.lease && current.lease.instanceId === newWorkerLease().instanceId) {
+              await patchTicket(ctx, config, ticket.id, { lease: { ...current.lease, heartbeatAt: new Date().toISOString() } }).catch(
+                () => {}
+              )
+            }
             return current.state === 'cancelled'
           } catch {
             return false
@@ -1080,7 +1221,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         await cleanupTicketWorktree(ctx, resolvedExecution, worktree)
       } catch {}
       const current: any = await getTicket(ctx, config, ticket.id)
-      return patchTicket(ctx, config, ticket.id, { state: 'cancelled', history: addHistory(current, 'cancelled', note) })
+      return patchTicket(ctx, config, ticket.id, { state: 'cancelled', lease: null, history: addHistory(current, 'cancelled', note) })
     }
     if (await isCancelled()) return await settleCancelled('cancelled while finalizing')
     let summary = lastAssistantText(waited.events)
@@ -1205,6 +1346,41 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
             })
           )
           pr = created
+          {
+            const rs = reviewStateOf({
+              ...ticket,
+              pr: {
+                number: created?.number,
+                url: created?.webUrl,
+                headSha: created?.head?.sha ?? null,
+                isDraft: true,
+                draft: true,
+                state: 'open',
+                mergeable: null,
+                reviewDecision: null
+              }
+            })
+            ticket = await patchTicketEvent(
+              ctx,
+              config,
+              ticket.id,
+              {
+                pr: {
+                  number: created?.number ?? null,
+                  url: created?.webUrl ?? null,
+                  headSha: created?.head?.sha ?? null,
+                  state: 'open',
+                  isDraft: created?.isDraft === true || created?.draft === true,
+                  draft: created?.isDraft === true || created?.draft === true,
+                  mergeable: created?.mergeable ?? null,
+                  reviewDecision: created?.reviewDecision ?? null,
+                  reviewState: rs
+                }
+              },
+              'pr_opened',
+              { number: created?.number ?? null, stage: rs.stage }
+            )
+          }
         } catch (error: any) {
           prWarning = 'autoPr failed: ' + String(error?.message ?? error).slice(0, 300)
         }
@@ -1305,6 +1481,7 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         state: 'done',
         finishedAt: now,
         updatedAt: now,
+        lease: null,
         prNumber: pr?.number ?? null,
         prUrl: pr?.webUrl ?? null,
         commentUrl,
@@ -1389,12 +1566,20 @@ export async function runTicket(ctx: any, config: any = {}, id: string, deps: an
         history: addHistory(current, 'cancelled', 'settled while cancelling: ' + message.slice(0, 200))
       })
     }
-    return patchTicket(ctx, config, ticket.id, {
-      state: 'failed',
-      finishedAt: new Date().toISOString(),
-      error: message,
-      history: addHistory(ticket, 'failed', message)
-    })
+    return patchTicketEvent(
+      ctx,
+      config,
+      ticket.id,
+      {
+        state: 'failed',
+        lease: null,
+        finishedAt: new Date().toISOString(),
+        error: message,
+        history: addHistory(ticket, 'failed', message)
+      },
+      'failed',
+      { error: message }
+    )
   } finally {
     activeWorkers.delete(ticket.id)
     // Always try to archive the worker session, whatever the settlement outcome (done / failed /
@@ -1532,13 +1717,22 @@ export function pruneSeen(seen: Record<string, string>, max = 2000): Record<stri
  * are still genuinely scheduled in this process (activeWorkers / runChain) are left alone.
  * Also bounds the seen dedupe map.
  */
-export async function recoverTickets(ctx: any, config: any = {}): Promise<{ recovered: string[] }> {
+export async function recoverTickets(
+  ctx: any,
+  config: any = {},
+  options: { resume?: boolean } = {}
+): Promise<{ recovered: string[]; resumed?: string[]; skipped: string[]; reason?: string }> {
   const policy = ticketPolicy(config)
-  if (!policy.enabled) return { recovered: [] }
+  if (!policy.enabled) return { recovered: [], skipped: [] }
+  // Single-writer safety: never recover/pump when another live DSH instance owns this stateDir.
+  const lease = await acquireInstanceLease(ctx, config)
+  if (!lease.acquired) return { recovered: [], resumed: [], skipped: [], reason: lease.reason }
+  const resume = options.resume === true && policy.autoRun
   return serialize(async () => {
     const data = await readState(ctx, config)
     const now = new Date().toISOString()
     const recovered: string[] = []
+    const resumed: string[] = []
     for (const t of data.tickets) {
       if (t.dryRun === true && t.state === 'queued') {
         t.state = 'skipped'
@@ -1550,16 +1744,32 @@ export async function recoverTickets(ctx: any, config: any = {}): Promise<{ reco
       }
       if (t.state !== 'running' && t.state !== 'waiting_input') continue
       if (activeWorkers.has(t.id) || runningTickets.has(t.id) || scheduledIds.has(t.id)) continue
+      const leaseExpired = t.lease ? leaseIsStale(t.lease, Date.parse(now), WORKER_LEASE_TTL_MS) : true
+      if (resume && leaseExpired) {
+        // Opt-in auto-resume (ticketAutoRun + recover resume): the interrupted run goes back to
+        // the queue with its lease cleared; the pump will pick it up like any queued ticket.
+        t.state = 'queued'
+        t.lease = null
+        if (t.help && t.help.status === 'waiting') t.help = { ...t.help, status: 'interrupted' }
+        t.updatedAt = now
+        t.history = addHistory(t, 'queued', 'interrupted by DSH restart; auto-resumed to the queue')
+        t.events = appendEvent(t, 'recovered', { action: 'resumed' })
+        resumed.push(t.id)
+        recovered.push(t.id)
+        continue
+      }
       t.state = 'failed'
+      t.lease = null
       t.error = 'worker interrupted by DSH restart/reload before finishing; use ticket_retry to run again'
       t.finishedAt = now
       t.updatedAt = now
       t.history = addHistory(t, 'failed', 'interrupted by DSH restart/reload')
+      t.events = appendEvent(t, 'recovered', { action: 'failed', leaseExpired })
       recovered.push(t.id)
     }
     data.seen = pruneSeen(data.seen, 2000)
     await writeState(ctx, config, data)
-    return { recovered }
+    return { recovered, resumed, skipped: [] }
   })
 }
 
@@ -1568,7 +1778,7 @@ export async function recoverTickets(ctx: any, config: any = {}): Promise<{ reco
  * 15s interval installed in apply(); also safe to call manually. Without ticketAutoRun,
  * queued tickets wait for ticket_run / the Run button.
  */
-export async function pumpTickets(ctx: any, config: any = {}): Promise<{ started: string[] }> {
+export async function pumpTickets(ctx: any, config: any = {}): Promise<{ started: string[]; reason?: string }> {
   const policy = ticketPolicy(config)
   if (!policy.enabled || !policy.autoRun) return { started: [] }
   const room = policy.maxConcurrentTickets - runningTickets.size - scheduledIds.size
@@ -1576,11 +1786,32 @@ export async function pumpTickets(ctx: any, config: any = {}): Promise<{ started
   const gov = policyOf(config)
   // dryRun is a preview mode: never start workers or mutate the queue automatically.
   if (gov.dryRun) return { started: [] }
+  // Single-writer safety: only the instance holding the stateDir lease may dispatch tickets.
+  const lease = await acquireInstanceLease(ctx, config)
+  if (!lease.acquired) return { started: [], reason: lease.reason }
   const data = await readState(ctx, config)
   // Do not hand a ticket to a worker when the write gate is closed: it would only fail at
   // runTicket. Leave it queued until writes are enabled and allowRepos permits the repo.
   const byId = new Map(data.tickets.map((t) => [t.id, t]))
   const depsMet = (t: any): boolean => !Array.isArray(t.dependsOn) || t.dependsOn.every((id: string) => byId.get(id)?.state === 'done')
+  // Per-repo cap (ticketRepoMaxConcurrent > 0): count running + scheduled tickets on the same project.
+  const repoLimit = policy.repoMaxConcurrent
+  const repoLoad = (project: string): number => {
+    let n = 0
+    for (const id of runningTickets) {
+      const t = byId.get(id)
+      if (t && t.project === project) n++
+    }
+    for (const id of scheduledIds) {
+      const t = byId.get(id)
+      if (t && t.project === project) n++
+    }
+    return n
+  }
+  const priorityOf = (t: any): number => {
+    const p = Number(t.priority)
+    return Number.isFinite(p) && p >= 1 && p <= 5 ? p : 3
+  }
   const queued = data.tickets
     .filter(
       (t) =>
@@ -1589,11 +1820,14 @@ export async function pumpTickets(ctx: any, config: any = {}): Promise<{ started
         !scheduledIds.has(t.id) &&
         writeAllowed(gov, t.project) &&
         !needsApproval(t) &&
-        depsMet(t)
+        depsMet(t) &&
+        !(t.execution && t.execution.backend === 'anydev' && t.execution.envStatus && t.execution.envStatus !== 'running')
     )
-    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .sort((a, b) => priorityOf(a) - priorityOf(b) || String(a.createdAt).localeCompare(String(b.createdAt)))
   const started: string[] = []
-  for (const next of queued.slice(0, room)) {
+  for (const next of queued) {
+    if (started.length >= room) break
+    if (repoLimit > 0 && repoLoad(String(next.project ?? '')) >= repoLimit) continue
     const res = queueTicketRun(ctx, config, next.id)
     if (res.scheduled) started.push(next.id)
   }

@@ -51,12 +51,52 @@ export interface Ticket {
   createdAt: string
   updatedAt: string
   history: TicketHistoryEntry[]
+  /** Append-only semantic event stream (bounded); history stays for legacy UI/human notes. */
+  events?: TicketEvent[]
+  /** Live worker lease while a run is in flight. */
+  lease?: { instanceId: string; pid: number; startedAt: string; heartbeatAt: string } | null
+  /** Iteration rounds (rework / retries that carried context forward). */
+  rounds?: TicketRound[]
+  /** Parent requirement/epic id (intent layer). */
+  parent?: string
+  /** Scheduling priority: 1 (highest) .. 5 (lowest), default 3. */
+  priority?: number
   [key: string]: any
+}
+
+export interface TicketEvent {
+  at: string
+  type: string
+  actor?: string
+  data?: Record<string, any>
+}
+
+export interface TicketRound {
+  at: string
+  attempt: number
+  kind?: 'initial' | 'retry' | 'rework'
+  worktreePath?: string | null
+  summary?: string | null
+  commits?: number | null
+  prNumber?: number | null
+  reason?: string | null
+}
+
+export const MAX_TICKET_EVENTS = 500
+
+export interface Epic {
+  id: string
+  title: string
+  requirement: string
+  targets?: Array<{ platform: string; project: string }>
+  createdAt: string
+  updatedAt: string
 }
 
 export interface TicketsState {
   tickets: Ticket[]
   seen: Record<string, string>
+  epics?: Epic[]
 }
 
 export function ticketsFile(ctx: any, config: any): string {
@@ -82,7 +122,11 @@ export async function readState(ctx: any, config: any): Promise<TicketsState> {
   try {
     const parsed = JSON.parse(await fs.readFile(ticketsFile(ctx, config), 'utf8'))
     if (parsed && Array.isArray(parsed.tickets)) {
-      return { tickets: parsed.tickets, seen: parsed.seen && typeof parsed.seen === 'object' ? parsed.seen : {} }
+      return {
+        tickets: parsed.tickets,
+        seen: parsed.seen && typeof parsed.seen === 'object' ? parsed.seen : {},
+        ...(Array.isArray(parsed.epics) ? { epics: parsed.epics } : {})
+      }
     }
   } catch (error: any) {
     // A missing file just means an empty queue; a corrupt one is archived next to the
@@ -118,7 +162,11 @@ export async function writeState(ctx: any, config: any, state: TicketsState): Pr
   const tmp = file + '.tmp-' + process.pid + '-' + Math.random().toString(16).slice(2)
   await fs.writeFile(
     tmp,
-    JSON.stringify({ v: 1, savedAt: new Date().toISOString(), tickets: state.tickets, seen: state.seen }, null, 2),
+    JSON.stringify(
+      { v: 1, savedAt: new Date().toISOString(), tickets: state.tickets, seen: state.seen, ...(state.epics ? { epics: state.epics } : {}) },
+      null,
+      2
+    ),
     'utf8'
   )
   await fs.rename(tmp, file)
@@ -258,8 +306,14 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
   const number = input.number === undefined || input.number === null || input.number === '' ? null : String(input.number)
   const execution = normalizeTicketExecution(input.execution)
   const key = triggerKeyOf({ ...input, trigger, platform, project, number })
+  const parent = input.parent ? String(input.parent).trim() : ''
+  const priorityRaw = Number(input.priority)
+  const priority = Number.isFinite(priorityRaw) && priorityRaw >= 1 && priorityRaw <= 5 ? Math.floor(priorityRaw) : 3
   return serialize(async () => {
     const data = await readState(ctx, config)
+    if (parent) {
+      if (!(data.epics || []).some((e) => e.id === parent)) throw new PlatformError('invalid', 'parent epic not found: ' + parent)
+    }
     const dup = key ? data.tickets.find((t) => t.triggerKey === key) : null
     if (dup) return { ticket: dup, replayed: true }
     const dependsOn = Array.isArray(input.dependsOn)
@@ -268,6 +322,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
           20
         )
       : []
+    await validateDependsOn(ctx, config, dependsOn as string[], null)
     const now = new Date().toISOString()
     const ticket: Ticket = {
       id: 'tkt-' + Date.now().toString(36) + '-' + randomUUID().slice(0, 8),
@@ -283,6 +338,8 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
       ...(input.dir && path.isAbsolute(String(input.dir)) ? { dir: String(input.dir) } : {}),
       execution,
       ...(dependsOn.length ? { dependsOn } : {}),
+      ...(parent ? { parent } : {}),
+      priority,
       ...(safeBaseRef(input.baseRef) ? { baseRef: safeBaseRef(input.baseRef) } : {}),
       author: String(input.author ?? '').slice(0, 100),
       dryRun: input.dryRun === true,
@@ -297,6 +354,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
       ...(typeof input.__anydevWarning === 'string' && input.__anydevWarning
         ? { executionWarning: input.__anydevWarning.slice(0, 500) }
         : {}),
+      events: [{ at: now, type: 'created', data: { trigger, platform, project, ...(parent ? { parent } : {}), priority } }],
       history: [
         {
           at: now,
@@ -384,4 +442,162 @@ export function addHistory(ticket: Partial<Ticket> | null | undefined, state: st
   const history = Array.isArray(ticket?.history) ? ticket.history.slice(-30) : []
   history.push({ at: new Date().toISOString(), state, note: String(note ?? '').slice(0, 300) })
   return history
+}
+
+/** Append one semantic event to the ticket's bounded event stream (does not touch history). */
+export function appendEvent(
+  ticket: Partial<Ticket> | null | undefined,
+  type: string,
+  data: Record<string, any> = {},
+  actor?: string
+): TicketEvent[] {
+  const events = Array.isArray(ticket?.events) ? ticket.events.slice(-(MAX_TICKET_EVENTS - 1)) : []
+  events.push({
+    at: new Date().toISOString(),
+    type: String(type).slice(0, 80),
+    ...(actor ? { actor: String(actor).slice(0, 80) } : {}),
+    ...(Object.keys(data).length ? { data } : {})
+  })
+  return events
+}
+
+/** Patch one ticket with an appended event in a single locked write. */
+export async function patchTicketEvent(
+  ctx: any,
+  config: any,
+  id: unknown,
+  patch: Partial<Ticket> & Record<string, any>,
+  type: string,
+  data: Record<string, any> = {},
+  actor?: string
+): Promise<Ticket> {
+  return serialize(async () => {
+    const dataState = await readState(ctx, config)
+    const index = dataState.tickets.findIndex((t) => t.id === id)
+    if (index < 0) throw new PlatformError('not_found', 'ticket not found: ' + id)
+    const current = dataState.tickets[index]
+    const next = { ...current, ...patch, events: appendEvent(current, type, data, actor), updatedAt: new Date().toISOString() }
+    dataState.tickets[index] = next
+    await writeState(ctx, config, dataState)
+    return next
+  })
+}
+
+/** Reject unknown dependency ids and dependency cycles (A→B→A) before a ticket is written. */
+export async function validateDependsOn(ctx: any, config: any, dependsOn: string[], selfId: string | null = null): Promise<void> {
+  const data = await readState(ctx, config)
+  const byId = new Map(data.tickets.map((t) => [t.id, t]))
+  for (const dep of dependsOn) {
+    if (selfId && dep === selfId) throw new PlatformError('invalid', 'ticket cannot depend on itself')
+    if (!byId.has(dep)) throw new PlatformError('invalid', 'dependsOn refers to unknown ticket ' + dep)
+  }
+  // Cycle detection: walk dependency edges; a cycle is any path that reaches selfId or repeats.
+  const seen = new Set<string>()
+  const visit = (id: string, stack: Set<string>): boolean => {
+    if (stack.has(id)) return true
+    if (seen.has(id)) return false
+    seen.add(id)
+    stack.add(id)
+    const t: any = byId.get(id)
+    for (const dep of Array.isArray(t?.dependsOn) ? t.dependsOn : []) if (visit(dep, stack)) return true
+    stack.delete(id)
+    return false
+  }
+  for (const dep of dependsOn) {
+    const stack = new Set<string>()
+    if (selfId) stack.add(selfId)
+    if (visit(dep, stack)) throw new PlatformError('invalid', 'dependsOn would create a dependency cycle')
+  }
+}
+
+/** Move a settled ticket into a rework round that continues on its existing worktree/PR. */
+export async function reworkTicket(ctx: any, config: any = {}, id: unknown, input: { reason?: string } = {}): Promise<Ticket> {
+  return serialize(async () => {
+    const data = await readState(ctx, config)
+    const index = data.tickets.findIndex((t) => t.id === id)
+    if (index < 0) throw new PlatformError('not_found', 'ticket not found: ' + id)
+    const ticket = data.tickets[index]
+    if (!['done', 'failed', 'cancelled'].includes(ticket.state)) {
+      throw new PlatformError('conflict', 'only done/failed/cancelled tickets can be reworked (state is ' + ticket.state + ')')
+    }
+    if (!ticket.worktree || !ticket.worktree.path || !ticket.worktree.branch) {
+      throw new PlatformError('conflict', 'ticket ' + ticket.id + ' has no worktree to rework')
+    }
+    const now = new Date().toISOString()
+    const next: Ticket = {
+      ...ticket,
+      state: 'queued',
+      rework: { active: true, at: now, reason: String(input.reason ?? '').slice(0, 500) || null },
+      error: null,
+      updatedAt: now,
+      finishedAt: null,
+      lease: null,
+      history: addHistory(ticket, 'queued', 'rework queued' + (input.reason ? ': ' + String(input.reason).slice(0, 160) : '')),
+      events: appendEvent(ticket, 'rework_queued', { reason: String(input.reason ?? '').slice(0, 500) || null })
+    }
+    data.tickets[index] = next
+    await writeState(ctx, config, data)
+    return next
+  })
+}
+
+/** Create a parent requirement/epic that groups tickets. */
+export async function createEpic(
+  ctx: any,
+  config: any = {},
+  input: { title?: string; requirement?: string; targets?: any[] } = {}
+): Promise<Epic> {
+  return serialize(async () => {
+    const data = await readState(ctx, config)
+    const now = new Date().toISOString()
+    const epic: Epic = {
+      id: 'req-' + Date.now().toString(36) + '-' + randomUUID().slice(0, 6),
+      title:
+        String(input.title ?? '')
+          .trim()
+          .slice(0, 200) ||
+        String(input.requirement ?? '')
+          .trim()
+          .slice(0, 60) ||
+        'Requirement',
+      requirement: String(input.requirement ?? '').slice(0, 8000),
+      ...(Array.isArray(input.targets) && input.targets.length ? { targets: input.targets } : {}),
+      createdAt: now,
+      updatedAt: now
+    }
+    data.epics = [...(data.epics || []), epic]
+    await writeState(ctx, config, data)
+    return epic
+  })
+}
+
+export async function listEpics(ctx: any, config: any = {}): Promise<Epic[]> {
+  const data = await readState(ctx, config)
+  return (data.epics || []).slice().reverse()
+}
+
+export async function getEpic(ctx: any, config: any = {}, id: unknown): Promise<Epic | null> {
+  const data = await readState(ctx, config)
+  return (data.epics || []).find((e) => e.id === id) || null
+}
+
+/** Aggregate progress of an epic's tickets (derived, never stored). */
+export async function epicProgress(ctx: any, config: any = {}, id: unknown): Promise<any> {
+  const data = await readState(ctx, config)
+  const epic = (data.epics || []).find((e) => e.id === id)
+  if (!epic) return null
+  const children = data.tickets.filter((t) => t.parent === id)
+  const count = (state: string) => children.filter((t) => t.state === state).length
+  return {
+    epic,
+    total: children.length,
+    done: count('done'),
+    failed: count('failed'),
+    running: count('running'),
+    waitingInput: count('waiting_input'),
+    queued: count('queued'),
+    cancelled: count('cancelled'),
+    skipped: count('skipped'),
+    children: children.map((t) => ({ id: t.id, title: t.title, state: t.state, dependsOn: t.dependsOn || [] }))
+  }
 }

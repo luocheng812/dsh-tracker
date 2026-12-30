@@ -10,6 +10,7 @@ import { PlatformError } from '../platforms/errors.ts'
 import { ticketPolicy } from '../domain/ticket-policy.ts'
 import { readState } from './ticket-store.ts'
 import { readRouterState } from './router.ts'
+import { readPlanners } from './planner.ts'
 
 /** Calling session id, or '' for an owner/human caller (HTTP route, test, etc.). */
 export function callerSessionId(exec: any): string {
@@ -33,9 +34,9 @@ export async function callerInfo(
   ctx: any,
   config: any,
   exec: any
-): Promise<{ sessionId: string; workerOf: string | null; isRouter: boolean; isLead: boolean }> {
+): Promise<{ sessionId: string; workerOf: string | null; isRouter: boolean; isLead: boolean; isPlanner: boolean }> {
   const sessionId = callerSessionId(exec)
-  if (!sessionId) return { sessionId: '', workerOf: null, isRouter: false, isLead: false }
+  if (!sessionId) return { sessionId: '', workerOf: null, isRouter: false, isLead: false, isPlanner: false }
   let workerOf: string | null = null
   try {
     const data = await readState(ctx, config)
@@ -50,8 +51,13 @@ export async function callerInfo(
       if (state && state.sessionId === sessionId) isRouter = true
     } catch {}
   }
+  let isPlanner = false
+  try {
+    const planners = await readPlanners(ctx, config)
+    isPlanner = Object.values(planners).some((p: any) => p && p.sessionId === sessionId)
+  } catch {}
   const isLead = !!routerCfg.leadSessionId && routerCfg.leadSessionId === sessionId
-  return { sessionId, workerOf, isRouter, isLead }
+  return { sessionId, workerOf, isRouter, isLead, isPlanner }
 }
 
 /** Throw forbidden when a worker or Router session tries a human-only ticket action. */
@@ -60,6 +66,12 @@ export async function requireHumanAction(ctx: any, config: any, exec: any, actio
   if (!info.sessionId) return // owner / HTTP route
   if (info.workerOf || info.isRouter) {
     throw new PlatformError('forbidden', 'action ' + action + ' is not allowed from a ticket worker/Router session')
+  }
+  if (info.isPlanner && !['ticket_create', 'ticket_run'].includes(action)) {
+    throw new PlatformError(
+      'forbidden',
+      'action ' + action + ' is not allowed from the planner session (planner may only create/run tickets)'
+    )
   }
 }
 
@@ -89,3 +101,44 @@ export async function requireCancelAllowed(ctx: any, config: any, exec: any, tic
 }
 
 export { service as _callerService }
+
+export type CallerRole = 'owner' | 'lead' | 'planner' | 'router' | 'worker' | 'session'
+
+/** Coarse role used by the permission matrix (A worker wins over Router/planner/lead). */
+export function roleOf(info: {
+  sessionId: string
+  workerOf: string | null
+  isRouter: boolean
+  isLead: boolean
+  isPlanner?: boolean
+}): CallerRole {
+  if (!info.sessionId) return 'owner'
+  if (info.workerOf) return 'worker'
+  if (info.isRouter) return 'router'
+  if (info.isLead) return 'lead'
+  if (info.isPlanner) return 'planner'
+  return 'session'
+}
+
+/** Whether the configured lead session id currently resolves to a live/cold-resolvable agent. */
+export async function resolveLeadTarget(
+  ctx: any,
+  config: any
+): Promise<{ configured: boolean; sessionId: string; resolvable: boolean; reason?: string }> {
+  const lead = ticketPolicy(config).router.leadSessionId
+  if (!lead) return { configured: false, sessionId: '', resolvable: false, reason: 'ticketLeadSessionId is not configured' }
+  let controller: any = null
+  try {
+    controller = typeof ctx?.get === 'function' ? ctx.get('sessionController') : ctx?.sessionController
+  } catch {}
+  if (!controller || typeof controller.resolveAgent !== 'function') {
+    return { configured: true, sessionId: lead, resolvable: false, reason: 'sessionController cannot resolve sessions' }
+  }
+  try {
+    const r = await controller.resolveAgent(lead)
+    if (r && r.agent) return { configured: true, sessionId: lead, resolvable: true }
+    return { configured: true, sessionId: lead, resolvable: false, reason: 'lead session no longer resolves (archived or deleted)' }
+  } catch (error: any) {
+    return { configured: true, sessionId: lead, resolvable: false, reason: String(error?.message ?? error).slice(0, 160) }
+  }
+}

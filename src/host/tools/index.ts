@@ -59,7 +59,12 @@ const TICKET_ACTIONS = [
   'ticket_poll',
   'flow',
   'flow_start',
-  'ticket_sessions_archive'
+  'ticket_sessions_archive',
+  'ticket_rework',
+  'ticket_epic',
+  'ticket_refresh',
+  'ticket_health',
+  'ticket_inbox'
 ]
 const ACTIONS = [...READ_ACTIONS, ...WRITE_ACTIONS, ...TICKET_ACTIONS, CHANGES_MARK_ACTION]
 
@@ -210,6 +215,16 @@ export const TRACKER_TOOL = {
         type: 'array',
         items: { type: 'string' },
         description: 'Tickets: ticket_create — optional ticket ids (tkt-...) that must be done before this ticket can auto-start.'
+      },
+      parent: { type: 'string', description: 'Tickets: ticket_create — optional parent epic id (req-...) to group this ticket.' },
+      priority: {
+        type: 'number',
+        description: 'Tickets: ticket_create — optional scheduling priority 1 (highest) .. 5 (lowest), default 3.'
+      },
+      epicId: { type: 'string', description: 'Tickets: ticket_epic — epic id (req-...) to inspect; with requirement creates a new epic.' },
+      reason: {
+        type: 'string',
+        description: 'Tickets: ticket_rework — why the ticket is reworked; becomes the next round worker context.'
       },
       execution: {
         type: 'object',

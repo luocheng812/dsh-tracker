@@ -54,6 +54,9 @@ export function TicketsView(props: any) {
   const routerHook = React.useState<any>(null)
   const router = routerHook[0]
   const setRouter = routerHook[1]
+  const inboxHook = React.useState<any>(null)
+  const inbox = inboxHook[0]
+  const setInbox = inboxHook[1]
   const execEnvHook = React.useState<any>('')
   const execEnvId = execEnvHook[0]
   const setExecEnvId = execEnvHook[1]
@@ -115,17 +118,36 @@ export function TicketsView(props: any) {
     [selected]
   )
 
-  React.useEffect(function () {
-    let cancelled = false
-    api('router')
+  React.useEffect(
+    function () {
+      let cancelled = false
+      api('router')
+        .then(function (value: any) {
+          if (!cancelled) setRouter(value || null)
+        })
+        .catch(function () {})
+      api('inbox/attention')
+        .then(function (value: any) {
+          if (!cancelled) setInbox(value || null)
+        })
+        .catch(function () {})
+      return function () {
+        cancelled = true
+      }
+    },
+    [tick]
+  )
+
+  function markAttentionRead() {
+    api('inbox/read', { method: 'POST', body: {} })
+      .then(function () {
+        return api('inbox/attention')
+      })
       .then(function (value: any) {
-        if (!cancelled) setRouter(value || null)
+        setInbox(value || null)
       })
       .catch(function () {})
-    return function () {
-      cancelled = true
-    }
-  }, [])
+  }
 
   React.useEffect(
     function () {
@@ -369,6 +391,31 @@ export function TicketsView(props: any) {
         h('div', { className: 'dtr-stat-label' }, t('tickets.state.failed'))
       )
     ),
+    inbox && inbox.items && inbox.items.length
+      ? h(
+          'div',
+          { className: 'dtr-card', role: 'status', 'aria-label': t('tickets.inbox.title'), style: { marginTop: '12px' } },
+          h(
+            'div',
+            { className: 'dtr-note' },
+            h('strong', null, t('tickets.inbox.title') + ' (' + (inbox.unread || 0) + ' ' + t('tickets.inbox.unread') + ')'),
+            inbox.unread > 0
+              ? h(
+                  'button',
+                  { type: 'button', className: 'dtr-btn', style: { marginLeft: '10px' }, onClick: markAttentionRead },
+                  t('tickets.inbox.markRead')
+                )
+              : null
+          ),
+          (inbox.items || []).slice(0, 8).map(function (it: any) {
+            return h(
+              'div',
+              { key: it.key, className: 'dtr-note' },
+              '· [' + t('tickets.inbox.kind.' + it.kind) + '] ' + it.ticketId + ' · ' + it.title + ' — ' + it.detail
+            )
+          })
+        )
+      : null,
     h('p', { className: 'dtr-set-hint' }, t('tickets.hint')),
     router && (router.sessionId || router.enabled)
       ? h(

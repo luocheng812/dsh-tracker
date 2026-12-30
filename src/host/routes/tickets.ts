@@ -14,7 +14,11 @@ import {
   needsApproval,
   approveTicket,
   unmetDependencies,
-  archiveTicketSessions
+  archiveTicketSessions,
+  reworkTicket,
+  createEpic,
+  listEpics,
+  epicProgress
 } from '../services/tickets.ts'
 import { safeBaseRef, validTicketProject } from '../domain/ticket-policy.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
@@ -24,6 +28,9 @@ import { anydevResolve } from '../services/anydev-link.ts'
 import { requestHelp, answerHelp } from '../services/tickets.ts'
 import { readRouterState, ensureRouter } from '../services/router.ts'
 import { submitPlan } from '../services/planner.ts'
+import { buildAttentionInbox, markInboxRead } from '../services/inbox.ts'
+import { refreshTicketPr } from '../services/pr-reflow.ts'
+import { buildHealth } from '../services/health.ts'
 
 /**
  * Register the /ticket* routes on the shared route list. Every route needs ticketsEnabled;
@@ -384,7 +391,16 @@ export function registerTicketRoutes(r: RouteContext): void {
       for (const t of targets) {
         if (t && t.platform && t.project) gate(t.platform, t.project)
       }
-      const value = await submitPlan(ctx, config, { requirement: body.requirement, targets })
+      let epicId: string | null = null
+      if (body.epicId) {
+        const existing = await epicProgress(ctx, config, String(body.epicId))
+        if (!existing) throw new PlatformError('not_found', 'epic not found: ' + String(body.epicId))
+        epicId = String(body.epicId)
+      } else if (body.title || body.requirement) {
+        const epic = await createEpic(ctx, config, { title: body.title, requirement: String(body.requirement ?? ''), targets })
+        epicId = epic.id
+      }
+      const value = await submitPlan(ctx, config, { requirement: body.requirement, targets, epicId: epicId ?? undefined })
       return jsonResponse({ ok: true, value })
     })
   })
@@ -412,6 +428,111 @@ export function registerTicketRoutes(r: RouteContext): void {
           leadSessionId: policy.router.leadSessionId || null
         }
       })
+    })
+  })
+
+  // Attention inbox (read-only aggregation + unread count).
+  routes.push({
+    path: `${PREFIX}/inbox/attention`,
+    methods: ['GET'],
+    requestBody: '',
+    fetch: wrap(async () => {
+      assertTicketsEnabled()
+      return jsonResponse({ ok: true, value: await buildAttentionInbox(ctx, config) })
+    })
+  })
+  routes.push({
+    path: `${PREFIX}/inbox/read`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      const keys = Array.isArray(body.keys) ? body.keys.map((k: any) => String(k)) : undefined
+      return jsonResponse({ ok: true, value: await markInboxRead(ctx, config, keys) })
+    })
+  })
+
+  // PR refresh (read-only platform access, writes local ticket.pr + events).
+  routes.push({
+    path: `${PREFIX}/ticket/refresh`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      const id = String(body.id ?? '')
+      if (!id) throw new PlatformError('invalid', 'id is required')
+      const ticket = await getTicket(ctx, config, id)
+      gate(ticket.platform, ticket.project)
+      if (gateway.isDryRun(body)) {
+        return jsonResponse({ ok: true, value: dryRunPlan({ action: 'ticket.refresh', ticketId: id }) })
+      }
+      const value = await refreshTicketPr(ctx, config, id)
+      return jsonResponse({ ok: true, value })
+    })
+  })
+
+  // Rework: continue on the existing worktree/branch (new round, not a fresh worktree).
+  routes.push({
+    path: `${PREFIX}/ticket/rework`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      const id = String(body.id ?? '')
+      if (!id) throw new PlatformError('invalid', 'id is required')
+      const ticket = await getTicket(ctx, config, id)
+      gate(ticket.platform, ticket.project)
+      if (gateway.isDryRun(body)) {
+        return jsonResponse({ ok: true, value: dryRunPlan({ action: 'ticket.rework', ticketId: id, state: ticket.state }) })
+      }
+      const t = await reworkTicket(ctx, config, id, { reason: body.reason ? String(body.reason) : '' })
+      let scheduled = false
+      if (body.run === true) scheduled = queueTicketRun(ctx, config, t.id).scheduled === true
+      return jsonResponse({ ok: true, value: { id: t.id, state: t.state, scheduled } })
+    })
+  })
+
+  // Epics (parent requirements): list / create / progress.
+  routes.push({
+    path: `${PREFIX}/epics`,
+    methods: ['GET'],
+    requestBody: '',
+    fetch: wrap(async () => {
+      assertTicketsEnabled()
+      return jsonResponse({ ok: true, value: await listEpics(ctx, config) })
+    })
+  })
+  routes.push({
+    path: `${PREFIX}/epic`,
+    methods: ['GET', 'POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      if (request.method === 'GET') {
+        const url = new URL(request.url)
+        const id = String(url.searchParams.get('id') ?? '')
+        if (!id) throw new PlatformError('invalid', 'id is required')
+        const progress = await epicProgress(ctx, config, id)
+        if (!progress) throw new PlatformError('not_found', 'epic not found: ' + id)
+        return jsonResponse({ ok: true, value: progress })
+      }
+      const body = await readJson(request)
+      if (!body.requirement) throw new PlatformError('invalid', 'requirement is required')
+      const epic = await createEpic(ctx, config, { title: body.title, requirement: body.requirement, targets: body.targets })
+      return jsonResponse({ ok: true, value: epic })
+    })
+  })
+
+  // Health & diagnostics (read-only).
+  routes.push({
+    path: `${PREFIX}/health`,
+    methods: ['GET'],
+    requestBody: '',
+    fetch: wrap(async () => {
+      return jsonResponse({ ok: true, value: await buildHealth(ctx, config) })
     })
   })
 }

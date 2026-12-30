@@ -145,12 +145,17 @@ export function buildWorkerPrompt(ticket: any, worktree: any): string {
     '2. 先读代码、找到根因；改动尽量小、聚焦这张工单，不顺手重构无关代码。',
     '3. 能跑测试就运行相关测试并确认通过；不能运行时在最终回答里说明原因。',
     '4. 不要执行 git commit、git push、gh pr create、创建/修改远程 issue 或评论——提交、开 PR、回帖由工单引擎负责。',
+    ticket.rework && ticket.rework.reason
+      ? '5. 本轮是在原分支上的返工（rework）：上一轮问题/反馈：' +
+        String(ticket.rework.reason).slice(0, 600) +
+        '。在现有 worktree 与分支上继续修改并追加提交，不要重建 worktree。'
+      : '',
     '5. 如果信息不足或任务不适合动手改代码，直接停下，在最终回答里写清楚需要什么，不要硬改。',
     '6. 最终回答用简短 Markdown 总结：做了什么、改了哪些文件、测试结果、遗留风险（引擎会把它贴到工单/issue）。',
     '7. 如果遇到必须人/上级决定才能继续的问题（需求歧义、需要改约定、跨项目取舍、不可逆操作），调用 tracker 工具的 ticket_help action（ticketId、question、可选 options、blocking=true），然后**结束本轮**并简短说明你在等待答复；不要自己猜着继续改。答案会以新消息的形式回到本会话，你收到后继续完成。',
     ''
   ]
-  return lines.join('\n')
+  return lines.filter((line) => line !== '').join('\n')
 }
 
 /** Extract the last non-empty assistant text from session events. */
@@ -240,7 +245,7 @@ export async function startWorkerSession(
   const sessionCwd =
     execution && execution.backend === 'anydev' ? execution.placeholderDir || execution.cwd || worktree.path : worktree.path
   try {
-    created = await controller.create({ sessionId, cwd: sessionCwd, agentPreset: policy.preset })
+    created = await controller.create({ sessionId, cwd: sessionCwd, agentPreset: policy.workerPreset || policy.preset })
   } catch (error: any) {
     throw new PlatformError('unavailable', 'could not create worker session: ' + String(error?.message ?? error).slice(0, 300))
   }

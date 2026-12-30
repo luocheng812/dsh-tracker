@@ -102,12 +102,12 @@ DSH Client ──▶ dist/client/index.js ──fetch──▶ /api/dsh-tracker/
 | 远端平台 | readiness、inbox、digest、milestone-summary | platform-actions、project、policy、config | remote.ts | read.ts（读）、write.ts（写） |
 | 本地 git | attention、links | localgit、localprefs | local.ts | read.ts（local / local_repo） |
 | 设置与治理 | — | settings、governance、writegateway、skill | settings.ts | — |
-| 工单与 flow | ticket-policy、flows、execution | tickets、ticket-runner、ticket-store、flow-start、router、planner、session-message、execution-context、remote-command、anydev-link、caller | tickets.ts、flow.ts | tickets.ts |
+| 工单与 flow | ticket-policy、flows、execution | tickets、ticket-runner、ticket-store、flow-start、router、planner、session-message、execution-context、remote-command、anydev-link、caller、state-lease、pr-reflow、inbox、notify、health | tickets.ts、flow.ts | tickets.ts |
 | 跨仓库只读 | inbox、digest、milestone-summary | lastseen | remote.ts | read.ts |
 
-路由共 54 条：remote 33 + local 4 + tickets 14 + flow 2 + settings 1；工单引擎新增 `execution`（local/anydev 执行位置；anydev 远端 worktree/verify/commit/push 不回退本地）、`ticket_message` 运行中 steer、Router 收件箱与 `waiting_input`/`ticket_help`/`ticket_answer`、并行 `ticketMaxConcurrent`、`ticket_plan` 规划与 `dependsOn`（手动 `ticket_run` 未满足依赖需 `force: true`）、`ticket_sessions_archive` 会话归档、调用者身份限制（`services/caller.ts`）。`ticket_create` / `flow_start` 支持可选 `baseRef`（worktree 起始 ref，`safeBaseRef` 校验）；`ticketWaitForChecks` 开启后经 `ticket-runner.ts` 的 `waitForTicketChecks` 复用适配器只读 checks 能力轮询 draft PR，结果写入工单 `checks` 并派生 flow 的 `checks-waiting` / `checks-failed` 阶段，永不自动合并；完整列表见 [API.md](./API.md)。写操作统一经 `services/writegateway`：`writeEnabled` + `allowRepos` 门控、`dryRun`、幂等键（包含 target 作用域）、审计。工单写路由额外要求 `ticketsEnabled`；`ticket/cancel` 不受写门控；本地状态写（`changes/mark`、`local/prefs` POST）不触网，也不占远端写门控。
+路由共 61 条：remote 33 + local 4 + tickets 21 + flow 2 + settings 1；工单引擎新增 `execution`（local/anydev 执行位置；anydev 远端 worktree/verify/commit/push 不回退本地）、`ticket_message` 运行中 steer、Router 收件箱与 `waiting_input`/`ticket_help`/`ticket_answer`、并行 `ticketMaxConcurrent`、`ticket_plan` 规划与 `dependsOn`（手动 `ticket_run` 未满足依赖需 `force: true`）、`ticket_sessions_archive` 会话归档、调用者身份限制（`services/caller.ts`）。`ticket_create` / `flow_start` 支持可选 `baseRef`（worktree 起始 ref，`safeBaseRef` 校验）；`ticketWaitForChecks` 开启后经 `ticket-runner.ts` 的 `waitForTicketChecks` 复用适配器只读 checks 能力轮询 draft PR，结果写入工单 `checks` 并派生 flow 的 `checks-waiting` / `checks-failed` 阶段，永不自动合并；完整列表见 [API.md](./API.md)。写操作统一经 `services/writegateway`：`writeEnabled` + `allowRepos` 门控、`dryRun`、幂等键（包含 target 作用域）、审计。工单写路由额外要求 `ticketsEnabled`；`ticket/cancel` 不受写门控；本地状态写（`changes/mark`、`local/prefs` POST）不触网，也不占远端写门控。
 
-`tracker` 工具共有 46 个 action：读 17 个、写 13 个、工单 / flow 15 个，另加本地游标 `changes_mark`。工具的 `platform` enum 与校验从 `PLATFORM_IDS` 生成；写 action 调用 `services/platform-actions`，`flow_start` 调用 `services/flow-start`，不经过 HTTP 层。
+`tracker` 工具共有 51 个 action：读 17 个、写 13 个、工单 / flow 20 个，另加本地游标 `changes_mark`。工具的 `platform` enum 与校验从 `PLATFORM_IDS` 生成；写 action 调用 `services/platform-actions`，`flow_start` 调用 `services/flow-start`，不经过 HTTP 层。
 
 ## 6. 平台适配器差异
 

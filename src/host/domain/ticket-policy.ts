@@ -59,6 +59,13 @@ export interface TicketPolicyConfig {
   timeoutMs: number
   /** Max workers running at once (>=1). */
   maxConcurrentTickets: number
+  /** Max concurrent workers per project (0 = unlimited). */
+  repoMaxConcurrent: number
+  /** Try to rebase a fresh worktree onto the latest base before the worker starts (default off). */
+  rebaseBeforeRun: boolean
+  /** Worker/Router/Planner preset overrides (empty = policy.preset / 'standard'). */
+  workerPreset: string
+  plannerPreset: string
   /** Seconds a blocking help request may wait for an answer before applying helpTimeoutAction (60..86400). */
   helpTimeoutSec: number
   /** What to do when a blocking help request times out: failed | cancel | stay. */
@@ -107,6 +114,13 @@ export function ticketPolicy(config: any = {}): TicketPolicyConfig {
       Number.isFinite(Number(config.ticketMaxConcurrent)) && Number(config.ticketMaxConcurrent) > 0
         ? Math.min(32, Math.max(1, Math.floor(Number(config.ticketMaxConcurrent))))
         : 1,
+    repoMaxConcurrent:
+      Number.isFinite(Number(config.ticketRepoMaxConcurrent)) && Number(config.ticketRepoMaxConcurrent) > 0
+        ? Math.min(32, Math.max(1, Math.floor(Number(config.ticketRepoMaxConcurrent))))
+        : 0,
+    rebaseBeforeRun: config.ticketRebaseBeforeRun === true,
+    workerPreset: typeof config.ticketWorkerPreset === 'string' ? config.ticketWorkerPreset.trim() : '',
+    plannerPreset: typeof config.ticketPlannerPreset === 'string' ? config.ticketPlannerPreset.trim() : '',
     helpTimeoutSec:
       Number.isFinite(Number(config.ticketHelpTimeoutSec)) && Number(config.ticketHelpTimeoutSec) > 0
         ? Math.min(86400, Math.max(60, Math.floor(Number(config.ticketHelpTimeoutSec))))

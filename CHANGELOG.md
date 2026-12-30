@@ -16,6 +16,15 @@ dsh-tracker 的重要变更，遵循 [Keep a Changelog](https://keepachangelog.c
 - 设置页新增 `ticketMaxConcurrent`、`ticketRouterEnabled`、`ticketLeadSessionId`、`ticketHelpTimeoutSec`、`ticketHelpTimeoutAction`、`ticketRouterSessionId`/`ticketRouterCwd`/`ticketRouterPreset` 等键。
 - tracker 工具新增调用者身份限制：`ticket_help` 仅本工单 worker；`ticket_answer` 仅 Router 或 `ticketLeadSessionId`；worker/Router 不能创建/运行/重试/督导/规划工单；`ticket_cancel` worker 只能取消自己、Router 不可取消。
 
+- 工单新增追加式事件流 `events[]`、worker `lease`（启动/心跳/结算清除）与 stateDir 单实例租约 `LOCK.json`；`recoverTickets` 支持 `resume: true` 自动续跑（`ticketResumeOnRestart`）。
+- 新增「待我处理」收件箱：聚合待回答求助、待审批工单、待评审/可合并 PR 与卡住工单；新增通知适配器（发往 lead 会话，去重，失败记录原因）与未读/已读游标。
+- 新增 PR 回流：`ticket.pr` 记录 PR 状态/head/评审/CI/可合并性，派生评审态（pr-draft / checks-waiting / checks-failed / review-ready / mergeable / merged / closed）与 stale 标记；后台 60s 只读刷新，`POST /ticket/refresh` 手动刷新。
+- 新增返工闭环：`ticket_rework` / `POST /ticket/rework` 在原 worktree/分支上开启新一轮（`rounds[]`、`rework.reason` 进入 worker prompt），不重置历史。
+- 新增意图层：Epic（父需求 `req-...`）、`ticket.parent`、`dependsOn` 环与未知依赖校验、`ticket_epic` 与 `GET /epic(s)` 进度聚合。
+- 新增调度层：`priority`（1–5）、`ticketRepoMaxConcurrent` 仓库配额、pump 跳过 anydev 环境非 running 的工单、可选 `ticketRebaseBeforeRun` 开始前 rebase。
+- 新增执行面配置：`ticketWorkerPreset` / `ticketPlannerPreset`；planner 调用者权限收窄为仅 `ticket_create` / `ticket_run`。
+- 新增可观测：`/health` 与 `ticket_health`（卡住工单、租约归属、队列计数、blocked 依赖、评审态分布、warnings）；UI 工单页新增「待我处理」条。
+
 ### Changed
 
 - **破坏性**：`allowRepos` 为空不再表示“全部允许”，而是拒绝所有写入（显式 `'*'` 才放行全部）；如需允许全部写入请配置 `allowRepos: ['*']` 或列出具体仓库。
