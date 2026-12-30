@@ -6,7 +6,7 @@ import { startFlow } from '../services/flow-start.ts'
 import { PlatformError } from '../platforms/errors.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
 import { requestHelp, answerHelp } from '../services/tickets.ts'
-import { readRouterState } from '../services/router.ts'
+import { readRouterState, ensureRouter } from '../services/router.ts'
 import { submitPlan } from '../services/planner.ts'
 import { loadFlow } from '../domain/flows.ts'
 import { buildRegistry } from '../services/policy.ts'
@@ -338,6 +338,12 @@ export async function runTrackerTickets(
     )
   }
   if (action === 'ticket_router') {
+    // Lazy creation: reading Router info ensures the session exists when enabled.
+    if (policy.router.enabled && !policy.router.sessionId) {
+      try {
+        await ensureRouter(ctx, config)
+      } catch {}
+    }
     const state = await readRouterState(ctx, config)
     return (
       '# ticket_router' +

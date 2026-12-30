@@ -20,7 +20,7 @@ import { PREFIX, jsonResponse, type RouteContext } from './context.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
 import { anydevResolve } from '../services/anydev-link.ts'
 import { requestHelp, answerHelp } from '../services/tickets.ts'
-import { readRouterState } from '../services/router.ts'
+import { readRouterState, ensureRouter } from '../services/router.ts'
 import { submitPlan } from '../services/planner.ts'
 
 /**
@@ -358,8 +358,14 @@ export function registerTicketRoutes(r: RouteContext): void {
     methods: ['GET'],
     requestBody: '',
     fetch: wrap(async () => {
-      const state = await readRouterState(ctx, config)
       const policy = ticketPolicy(config)
+      // Lazy creation: opening the Router bar in the UI creates the Router session (when enabled).
+      if (policy.router.enabled && !policy.router.sessionId) {
+        try {
+          await ensureRouter(ctx, config)
+        } catch {}
+      }
+      const state = await readRouterState(ctx, config)
       return jsonResponse({
         ok: true,
         value: {
