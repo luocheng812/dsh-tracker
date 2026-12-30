@@ -4,13 +4,14 @@
 
 在 DeepSeek Harness（DSH）里集中查看本地 git 仓库与 GitHub / Gitee / 工蜂（git.woa.com）的 Issue、里程碑与 Pull Request / MR。默认先展示本机仓库状态，远端操作按需下钻；写操作默认关闭。
 
-当前版本 **0.1.1**。本地为 TypeScript 源码（`src/`），生成物在 `dist/`（不入库）。文档导航：
+当前版本 **0.1.3**。本地为 TypeScript 源码（`src/`），生成物在 `dist/`（不入库）。文档导航：
 
-- 使用与配置：[README.md](./README.md)（本文件）
-- HTTP API 参考：[docs/API.md](./docs/API.md)
-- 代码结构与平台契约：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
-- 团队协作流程：[docs/ITERATION.md](./docs/ITERATION.md)
-- 当前验证范围与未验证项：[docs/VERIFICATION.md](./docs/VERIFICATION.md)
+- 使用与配置：[README.md](./README.md)（中文主文档，本文件）· 中文入口：[README.zh.md](./README.zh.md) · 英文：[README.en.md](./README.en.md)
+- HTTP API 与配置全表：[docs/API.md](./docs/API.md)
+- 代码结构、平台契约与本地状态：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- 团队协作与发版流程：[docs/ITERATION.md](./docs/ITERATION.md)
+- 当前验证范围与未验证项（测试数唯一来源）：[docs/VERIFICATION.md](./docs/VERIFICATION.md)
+- 本仓库文档规范：[docs/DOCS_STANDARD.md](./docs/DOCS_STANDARD.md)
 - 变更记录：[CHANGELOG.md](./CHANGELOG.md)
 
 ## 能力概览
@@ -18,10 +19,11 @@
 | 页签 | 内容 | 是否触网 |
 | --- | --- | --- |
 | 我的项目 | 本机 git 仓库状态：分支、未提交改动、未推送提交、ahead/behind、最近提交、分支列表、远端地址；可按规则标出需要注意的仓库 | 否，只读本机 git |
-| 远端 Issue / PR | 已连接平台的仓库、Issue、Milestone、Pull Request / MR、diff、CI 检查、已提交评审、行内评论与合并就绪度 | 是 |
-| 工单 | 持久化工单队列；可新建、运行、取消、重试、扫描触发，查看 worker 总结与历史 | 是（worker 与回帖时） |
-| 待我处理 | 跨仓库只读收件箱；顶部有「上次查看以来的变化」 | 是 |
-| 复盘 | 跨仓库里程碑进度汇总；周报 / 站会摘要（Markdown 可复制） | 是 |
+| 远端 Issue / PR | 已连接平台的仓库、Issue、PR / MR、diff、CI 检查、评审与就绪度；平台导航条按 GitHub / Gitee / 工蜂 分组浏览，账号状态收紧为紧凑 chip，一级页签按「工作区 · 协作 · 洞察」分组 | 是 |
+| 工单 | 持久化工单队列；可新建、运行、取消、重试、扫描触发，查看 worker 总结与历史；worker 会话结算后自动归档；可一次性归档历史残留会话 | 是（worker 与回帖时） |
+| 待我处理 | 跨仓库只读收件箱与「上次查看以来的变化」 | 是 |
+| 汇总 / 报表 | **只读统计**：跨仓库里程碑进度汇总；周报 / 站会摘要（Markdown 可复制）；不写远端、不记录回顾结论 | 是 |
+| 里程碑 | Milestone 新建 / 编辑 / 删除与单仓库进度；一级页签、唯一管理入口 | 是 |
 
 设置入口：**DSH 设置 → 项目追踪**，或 **插件 → 项目追踪 → 配置 dsh-tracker**。
 
@@ -49,7 +51,9 @@
 
 ### 远端 Issue / PR
 
-- 平台能力由适配器的 `CAPABILITIES` 决定，UI 按能力显示操作，不按平台名硬编码。
+本页签只看 Issue 与 Pull Request；Milestone 的查看 / 新建 / 编辑 / 删除在一级「里程碑」页签，跨仓库进度汇总在「汇总 / 报表」。
+
+- 平台能力由适配器的 `CAPABILITIES` 决定，UI 按能力显示操作，不按平台名硬编码。全宽平台导航条按「全部 / GitHub / Gitee / 工蜂」分组，各带色点与仓库计数；左侧仓库列表按平台分组。
 - Issue / PR 列表每页 25 条；可筛选开放 / 关闭 / 全部；Issue 支持搜索。
 - Issue 详情、评论、新建 / 编辑；Milestone 列表、进度、新建 / 编辑 / 删除（Gitee 截止日期必填）。
 - PR 详情、变更 diff、对话评论、创建、评审、合并、关闭 / 重新打开；GitHub 支持把 draft 标为可评审。
@@ -75,21 +79,28 @@
 - 「上次查看以来的变化」以 `stateDir/lastSeen.json` 为游标；无基线时返回 `firstRun: true` 且不调用上游。「标记已查看」只写本地游标，不受写门控。
 - 目前仅 GitHub 提供跨仓库收件箱与增量数据源；Gitee / 工蜂返回 `unsupported`。
 
-### 复盘
+### 汇总 / 报表
+
+只读统计报表，不是回顾记录；里程碑的新建 / 编辑 / 删除在「里程碑」页签。
 
 - 里程碑进度汇总：遍历已连接平台的可见仓库，返回每行 `percent`（`total=0` 时为 0）、`overdue`、`openIssues`、`closedIssues`；单仓库失败进 `errors[]`。
 - 周报 / 站会摘要：最近 N 天（1–30，默认 7）已合并 PR、已关闭 issue、新建 PR / issue，生成 Markdown；仅 GitHub 数据源，UI 支持 7 / 14 / 30 天与复制 Markdown。
 
 ### 工单
 
-- 默认关闭，需 `ticketsEnabled: true`。队列与状态见「工单」页签：queued / running / done / failed / cancelled / skipped。
+- 默认关闭，需 `ticketsEnabled: true`；`ticketArchiveSession` 默认开启，结算后归档 worker 会话避免会话列表堆积。历史残留会话可用 `tracker` 的 `ticket_sessions_archive`（或 `POST /ticket/sessions/archive`，`dryRun` 只列出）一次性归档。队列与状态见「工单」页签：queued / running / done / failed / cancelled / skipped。
 - 工单详情显示状态、来源、分支 / worktree、worker 会话、PR、验收结果、错误 / 提醒、总结与历史。
 - 操作：新建、创建并运行、运行、取消、重试、扫描触发。运行在独立 DSH worker 会话与 git worktree 中执行；不自动合并、不自动改版本。
-- 完整行为与安全边界见下文「工单引擎与 flow」。
+- 完整行为与安全边界见「工单引擎与 flow」及 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。
+
+### 里程碑
+
+- 一级页签「里程碑」按所选仓库查看 Milestone 列表与进度，可新建 / 编辑 / 删除（写操作需开启写策略；Gitee 新建必填截止日期）。
+- 默认筛开放；当前唯一远端 milestone 已关闭时切「全部」即可看到。跨仓库进度汇总在「汇总 / 报表」。
 
 ## 设置
 
-设置页可改令牌、可写策略、`localRoots`、注意事项规则、工单引擎与各平台高级连接。保存策略通过 DSH `configEditor.edit()` 写回 profile 并热重载本插件；保存令牌写入 DSH 凭据库，不触发配置重载。
+设置页可改令牌、可写策略、`localRoots`、注意事项规则、工单引擎与各平台高级连接。保存策略通过 DSH `configEditor.edit()` 写回 profile 并热重载本插件；保存令牌写入 DSH 凭据库，不触发配置重载。**写操作默认关闭**。
 
 ### 令牌
 
@@ -98,28 +109,31 @@
 - 工蜂：`TRACKER_GONGFENG_TOKEN`；环境变量回退 `GONGFENG_TOKEN`；请求头 `PRIVATE-TOKEN`。
 - 页面只显示已配置 / 未配置、来源和掩码，不回显完整令牌；配置文件不接受明文令牌字段。
 
-### 主要配置项
+### 常用配置项
 
-| 字段 | 默认 | 说明 | 设置页可改 |
-| --- | --- | --- | --- |
-| `writeEnabled` | `false` | 是否允许写操作（界面与 Host） | ✅ |
-| `agentWrites` | `false` | 是否允许 `tracker` 工具的写 action（还需 `writeEnabled`） | ✅ |
-| `dryRun` | `false` | 所有写操作只返回计划，不发上游写请求 | ✅ |
-| `allowRepos` | `[]` | 可写仓库白名单；空 = 不限制。工蜂支持多级 `group/subgroup/repo` | ✅ |
-| `allowHosts` | `[]` | 额外允许的 API 主机名（非内置主机时需填写） | ✅ |
-| `localRoots` | `[]` | 本地扫描根目录（每行一个绝对路径） | ✅ |
-| `localAttentionBehind` / `localAttentionNoUpstream` / `localAttentionStaleDays` | `false` / `false` / `0` | 额外「需要注意」规则 | ✅ |
-| `ticketsEnabled` | `false` | 启用工单引擎 | ✅ |
-| `ticketAutoRun` | `false` | 新入队的标签 / 手动工单是否立刻起 worker；mention 工单仍需人工确认 | ✅ |
-| `ticketAutoPr` | `false` | worker 提交后 push 工单分支并自动开 PR / MR | ✅ |
-| `ticketCleanup` | `false` | done 后清理 worktree 与本地工单分支（无 PR 的未推送提交保留） | ✅ |
-| `ticketVerifyCommand` / `ticketVerifyTimeoutSec` | 空 / `600` | 提交前在 worktree 执行的验收命令与超时（10–3600 秒） | ✅ |
-| `ticketLabels` / `ticketMentions` / `ticketRepos` | `[]` | 触发标签、提及文本、扫描仓库（`owner/repo` 或 `platform:owner/repo`；工蜂可多级） | ✅ |
-| `ticketPreset` / `ticketTimeoutSec` | `standard` / `1200` | worker 会话 preset 与超时（30–3600 秒） | ✅ |
-| `github` / `gitee` / `gongfeng` | 启用 | 各平台的 `enabled`、`tokenRef`、`apiBase`（GitHub 另有 `ghCommand`） | ✅ |
-| `stateDir` | `$LOCALAPPDATA/dsh-tracker` 或 `~/.dsh-tracker` | 审计、幂等缓存、游标、偏好、工单队列与 worktree 的目录 | ❌（用 `TRACKER_STATE_DIR` 或 YAML） |
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `writeEnabled` | `false` | 是否允许写操作（界面与 Host） |
+| `agentWrites` | `false` | 是否允许 `tracker` 工具的写 action（还需 `writeEnabled`） |
+| `dryRun` | `false` | 所有写操作只返回计划，不发上游写请求 |
+| `allowRepos` | `[]` | 可写仓库白名单；**空 = 拒绝所有写**（安全默认）；`['*']` = 允许任意仓库（不推荐）。工蜂支持多级 `group/subgroup/repo` |
+| `allowHosts` | `[]` | 额外允许的 API 主机名（非内置主机时需填写） |
+| `localRoots` | `[]` | 本地扫描根目录（每行一个绝对路径） |
+| `localAttentionBehind` / `localAttentionNoUpstream` / `localAttentionStaleDays` | `false` / `false` / `0` | 额外「需要注意」规则 |
+| `ticketsEnabled` | `false` | 启用工单引擎 |
+| `ticketAutoRun` | `false` | 新入队的标签 / 手动工单是否立刻起 worker；mention 工单仍需人工确认 |
+| `ticketAutoPr` | `false` | worker 提交后 push 工单分支并自动开 PR / MR |
+| `ticketWaitForChecks` | `false` | 自动开出 PR 后轮询 CI 检查，只回写状态、不自动合并 |
+| `ticketChecksTimeoutSec` / `ticketChecksIntervalSec` | `600` / `30` | CI 轮询超时（60–3600 秒）与间隔（10–300 秒） |
+| `ticketArchiveSession` | `true` | 工单结算后归档 worker 会话（不产生永久会话） |
+| `ticketCleanup` | `false` | done 后清理 worktree 与本地工单分支（无 PR 的未推送提交保留） |
+| `ticketVerifyCommand` / `ticketVerifyTimeoutSec` | 空 / `600` | 提交前在 worktree 执行的验收命令与超时（10–3600 秒） |
+| `ticketLabels` / `ticketMentions` / `ticketRepos` | `[]` | 触发标签、提及文本、扫描仓库（`owner/repo` 或 `platform:owner/repo`；工蜂可多级） |
+| `ticketPreset` / `ticketTimeoutSec` | `standard` / `1200` | worker 会话 preset 与超时（30–3600 秒） |
+| `github` / `gitee` / `gongfeng` | 启用 | 各平台的 `enabled`、`tokenRef`、`apiBase`（GitHub 另有 `ghCommand`） |
+| `stateDir` | `$LOCALAPPDATA/dsh-tracker` 或 `~/.dsh-tracker` | 审计、幂等缓存、游标、偏好、工单队列与 worktree 的目录；设置页不可改，用 `TRACKER_STATE_DIR` 或 YAML |
 
-配置示例（写在 profile 的 `cordis.patch.yml`）：
+配置全表、全部可写字段与 YAML 示例见 [docs/API.md](./docs/API.md) 的「设置」节；本地状态文件与写入治理见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。配置示例（写在 profile 的 `cordis.patch.yml`）：
 
 ```yaml
 - id: dsh-tracker
@@ -142,42 +156,22 @@
 
 ### 读 action
 
-| action | 必填 | 作用 |
-| --- | --- | --- |
-| `status` | — | 已连接账号、写策略与能力 |
-| `projects` | — | 可见仓库（可选 `platform`、`q`、`page`、`limit`） |
-| `issues` / `issue` | `platform`、`project`（详情另需 `number`） | Issue 列表 / 详情（详情含评论） |
-| `pulls` / `pull` | `platform`、`project`（详情另需 `number`） | PR / MR 列表 / 详情（含最近评论） |
-| `pull_checks` | `platform`、`project`、`number` | PR head 的 CI 检查与汇总（`state=none` 不算通过） |
-| `pull_reviews` | 同上 | 已提交评审（GitHub、工蜂；Gitee 返回 unsupported） |
-| `pull_review_comments` | 同上 | 行内评审评论（GitHub、Gitee） |
-| `pull_readiness` | 同上 | 只读合并就绪度建议：`ready` / `blockers` / `warnings` 与合并条件汇总，不执行合并 |
-| `milestones` | `platform`、`project` | 里程碑列表（可选 `state`） |
-| `local` / `local_repo` | — / `dir` | 本地仓库快照 / 单仓库详情 |
-| `inbox` | — | 跨仓库只读「待我处理」（GitHub；其他平台 unsupported） |
-| `changes` / `changes_mark` | — | 上次查看后的变化 / 记录本地游标（仅 GitHub 数据源；`changes_mark` 只写本地） |
-| `digest` | — | 周报 / 站会 Markdown（`days` 1–30，默认 7；仅 GitHub） |
-| `milestone_progress` | — | 跨仓库里程碑进度汇总（可选 `state`） |
+`status` / `projects` / `issues` / `issue` / `pulls` / `pull` / `pull_checks` / `pull_reviews` / `pull_review_comments` / `pull_readiness` / `milestones` / `local` / `local_repo` / `inbox` / `changes` / `changes_mark` / `digest` / `milestone_progress` / `tickets` / `ticket` / `flow`。
 
 ### 写 action
 
-`issue_create`、`issue_update`、`issue_comment`、`pull_create`、`pull_comment`、`pull_review_comment`、`pull_review`、`pull_merge`、`pull_close`、`pull_ready`、`milestone_create`、`milestone_update`、`milestone_delete`。
+`issue_create`、`issue_update`、`issue_comment`、`pull_create`、`pull_comment`、`pull_review_comment`、`pull_review`、`pull_merge`、`pull_close`、`pull_ready`、`milestone_create`、`milestone_update`、`milestone_delete`、`ticket_create`、`ticket_run`、`ticket_cancel`、`ticket_retry`、`ticket_poll`、`flow_start`。
 
-- 校验、写门控、`dryRun`、幂等与审计与 HTTP 路由共用 `services/platform-actions` 中的同一批函数。
-- 可带 `dryRun: true` 返回计划；可带 `idempotencyKey`，同一 key 成功重试直接重放结果（24 小时内）。
-- `pull_merge` 必须带 `expectedHeadSha`，head 已变或读不到时拒绝合并。
-- 工蜂适配器只支持合并方式 `merge`；Gitee 评审仅支持 `force`；`pull_ready` 仅 GitHub。
+- 校验、写门控、`dryRun`、幂等与审计与 HTTP 路由共用同一批函数；`dryRun: true` 返回计划，`idempotencyKey` 同一 key 成功重试直接重放结果（24 小时内）。
+- `pull_merge` 必须带 `expectedHeadSha`；`ticket_cancel` 是安全动作，不受写门控；`flow_start` 需要 open issue 并按 `flow:<platform>:<project>#<number>` 去重。
+- 工蜂适配器只支持合并方式 `merge`；Gitee 评审仅支持 `force`；`pull_ready` 仅 GitHub；工蜂新建 MR 不传 draft。
 - 写 action 只操作远端数据，不执行 git commit / push / 切分支。
 
-### 工单与 flow action
-
-`tickets`、`ticket`、`ticket_create`、`ticket_run`、`ticket_cancel`、`ticket_retry`、`ticket_poll`、`flow`、`flow_start`。
-
-- 读：`tickets` / `ticket` / `flow`；其余为写操作，需 `ticketsEnabled`、`writeEnabled`、`agentWrites`（工具侧）与 `allowRepos`。
-- `ticket_cancel` 是安全动作：仍需 `ticketsEnabled`，但不受写门控。
-- `flow_start` 需要 open issue；按 `flow:<platform>:<project>#<number>` 去重。
+action 全表、必填参数与各平台差异见 [docs/API.md](./docs/API.md) 与 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。
 
 ## 工单引擎与 flow
+
+参照 Orca 式生命周期，工单已覆盖 issue → 独立 worktree → 修复 → 验收 → push → draft PR；开启 `ticketWaitForChecks` 后再轮询 CI 并把结果写进工单与 flow 阶段（`checks-waiting` / `checks-failed`）。`flow_start` / `ticket_create` 可指定 `baseRef`（如 `origin/main`）作为 worktree 起始 ref。**合入仍由人决定，引擎永不自动合并**；细节见 [docs/ITERATION.md](./docs/ITERATION.md) 与 [docs/API.md](./docs/API.md)。
 
 工单是持久化工作项，存储在 `<stateDir>/tickets.json`。启用后流程为：
 
@@ -185,17 +179,16 @@
 2. `ticket_run` 启动 worker 会话，cwd 指向 `<stateDir>/worktrees/<ticketId>`，分支 `ticket/<ticketId>`；建 worktree 前先 fetch 基线，失败则回落本地 base 并记录 warning。
 3. worker 结束后，若配置 `ticketVerifyCommand` 则先执行验收；失败则工单 `failed`，不提交、不 push、不开 PR、不回帖。
 4. 引擎在 worktree 执行 `git add -A && commit`；`ticketAutoPr` 开启时 push 工单分支并创建 PR / MR，再向来源 issue 回帖。
-5. 永不自动合并、不自动改版本；`ticket/<id>` 分支与 PR 仍需人评审。
+5. 结算后按 `ticketArchiveSession`（默认开）通过官方 Workspace 归档 worker 会话；失败只记 warning。
+6. 永不自动合并、不自动改版本；`ticket/<id>` 分支与 PR 仍需人评审。
 
-- 触发扫描：`ticketRepos` 中 open issue 命中 `ticketLabels`，或评论命中 `ticketMentions`（大小写不敏感、跳过自己的评论），按 `seen` 去重。`ticketsEnabled && ticketRepos` 时每 60 秒自动轮询；`ticketAutoRun` 时每 15 秒泵消费 queued 工单。
+- 触发扫描：`ticketRepos` 中 open issue 命中 `ticketLabels`，或评论命中 `ticketMentions`（大小写不敏感、跳过自己的评论），按 `seen` 去重；`ticketsEnabled && ticketRepos` 时每 60 秒自动轮询，`ticketAutoRun` 时每 15 秒泵消费 queued 工单。
 - 信任边界：mention 触发工单默认 `requiresApproval: true`，即使 `ticketAutoRun: true` 也不自动运行，必须人工通过 `ticket_run` 或界面「确认并运行」；worker 固定到 `workspace-write` 沙箱，prompt 将 issue / 评论原文标为不可信内容。
-- 超时 / 取消：`ticketTimeoutSec` 到时会取消 worker 并标记 failed；`ticket_cancel` 可停止 queued / running；`ticket_retry` 接受 failed / cancelled / skipped。
-- `dryRun: true`：`ticket_create` 只返回计划不写队列；`ticket_run` / `ticket_retry` / `ticket_poll` 只预览；`runTicket` 下仍可本地提交但不 push、不开 PR、不回帖。
-- `dir`：显式传入时必须是 `localRoots`（为空时为 DSH 工作区根及父目录）内的绝对路径，否则 `forbidden`。
-- 重启恢复：上个进程遗留的 running 工单标为 failed，可用 `ticket_retry` 重来。
-- 最少 flow 视图：`flow_start` 建工单并返回 flow；`flow` 只读返回阶段、issue、工单、worktree / 分支、会话、PR、就绪度与下一步建议。阶段由工单字段派生，不维护额外状态。
-- 回帖与自动 PR 的逻辑幂等键：`ticket-result:<id>`、`ticket-pr:<id>`。`Closes #N` 仅在 GitHub autoPr 正文中生成。
-- 平台注意：工蜂新建 MR 不支持 draft；Gitee / 工蜂的 review 与 merge 能力差异见上表。
+- 超时 / 取消 / 恢复：`ticketTimeoutSec` 到时取消 worker 并标记 failed；`ticket_cancel` 可停止 queued / running；`ticket_retry` 接受 failed / cancelled / skipped；重启后遗留 running 工单标为 failed。
+- `dryRun: true`：工单创建与运行只预览；`dir` 必须是 `localRoots`（为空时为 DSH 工作区根及父目录）内的绝对路径。
+- `flow` 只读返回阶段、issue、工单、worktree / 分支、会话、PR、就绪度与下一步建议；回帖与自动 PR 的幂等键为 `ticket-result:<id>`、`ticket-pr:<id>`，`Closes #N` 仅在 GitHub autoPr 正文中生成。
+
+引擎实现细节、状态机与幂等键见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)；迭代与发版流程见 [docs/ITERATION.md](./docs/ITERATION.md)。
 
 ## 安全边界
 
@@ -208,11 +201,7 @@
 
 ## 验证状态
 
-完整记录与证据见 [docs/VERIFICATION.md](./docs/VERIFICATION.md)。摘要：
-
-- 已验证（本地）：typecheck、构建、lint、格式、353 个测试（352 通过、1 跳过、0 失败）、包元数据检查。
-- 已验证（真实工蜂只读）：账号连接、项目列表 / 搜索、多级 group 的 Issue / MR 列表、Issue / MR 详情、MR diff、评论、评审列表、CI 状态、合并就绪度，以及 `unsupported` 返回路径。
-- 未验证：工蜂写操作与 GitHub / Gitee 当前版本的真实网络调用；TS 重写后的真实 DSH worker 工单闭环；设置页图形化走查。
+当前测试数、本地自动化结果、真实工蜂与 GitHub 只读证据及未验证项统一记录在 [docs/VERIFICATION.md](./docs/VERIFICATION.md)，本文件不复述具体数字。
 
 ## 开发
 

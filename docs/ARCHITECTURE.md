@@ -1,6 +1,6 @@
 # 架构（dsh-tracker）
 
-当前版本 0.1.1，属于 TypeScript 重写线（0.1.0 是首个版本；0.1.1 修复工蜂多级 group 路径与实读映射）。设计目标：用单向分层把平台适配、领域逻辑、应用服务和对外入口（HTTP 路由、`tracker` 工具、工单引擎）分开；路由面、工具 action、配置键和本地状态文件位置与重写前保持一致。
+当前版本 0.1.3，属于 TypeScript 重写线（0.1.0 是首个版本；0.1.1 修复工蜂多级 group 路径与实读映射；0.1.2 收紧写策略默认并收口导航与验证；0.1.3 补 CI 等待闸与文档规范）。设计目标：用单向分层把平台适配、领域逻辑、应用服务和对外入口（HTTP 路由、`tracker` 工具、工单引擎）分开；路由面、工具 action、配置键和本地状态文件位置与重写前保持一致。
 
 ## 1. 技术栈与产物
 
@@ -8,7 +8,8 @@
 - 构建：`scripts/build.mjs` 用 esbuild 生成两个 bundle：
   - `dist/host/index.js`：ESM，Node ≥ 22，`node:*` 保持外部；
   - `dist/client/index.js`：IIFE，浏览器，`react` 由 DSH 客户端模块表按 `require('react')` 注入。
-- `dist/` 与 `node_modules/` 不入库。`index.js` 是稳定导出壳：`export { name, inject, apply } from './dist/host/index.js'`。
+- `dist/` 与 `node_modules/` 不入库。`index.js` 是稳定导出壳：`export { name, inject, apply, Config } from './dist/host/index.js'`；`Config` 是 native schemastery schema，由 DSH 在激活时校验 profile 配置行。
+- Client 使用官方 `ctx.locale` 服务（`src/client/i18n.ts` 只提供 zh/en 字典，`App.ts` 注册 `dshTracker` namespace 并绑定 `t`）；`package.json#dsh.client.inject` 声明 locale / layout / renderer / sidebar / settings 依赖。样式只引用 `--dsw-alias-*` 主题 token。
 - `package.json`：`exports` 暴露 `.`、`./client`、locale 与 icon；`dsh.bundle.patch` 指向 `cordis.patch.yml`；`dsh.client` 声明 web 平台立即加载。
 
 ```sh
@@ -39,7 +40,7 @@ src/
       milestone-summary.ts  readiness.ts  ticket-policy.ts
     services/                 应用服务（I/O、状态、编排）
       config.ts  policy.ts  governance.ts  writegateway.ts  platform-actions.ts  project.ts
-      settings.ts  skill.ts  localgit.ts  localprefs.ts  lastseen.ts
+      settings.ts  skill.ts  localgit.ts  localprefs.ts  lastseen.ts  ticket-runner.ts (execution helpers)
       ticket-store.ts  tickets.ts  flow-start.ts
     platforms/                平台适配器
       errors.ts  shared.ts  http.ts  registry.ts
@@ -49,7 +50,7 @@ src/
     tools/                    tracker 工具（参数映射 → services）
       index.ts  read.ts  write.ts  toolwrite.ts  tickets.ts
   client/                     浏览器端（React + TypeScript）
-    index.ts  App.ts  settings.ts  api.ts  i18n.ts  styles.ts  h.ts  types.ts
+    index.ts  App.ts  settings.ts  api.ts  i18n.ts (locale plumbing)  i18n.zh.ts / i18n.en.ts (dictionaries)  styles.ts  h.ts  types.ts
     components/common.ts
     views/                   LocalView  TicketsView  IssuesView  MilestonesView  PullsView  InboxView
                              ChangesStrip  MilestoneProgressView  WeeklyDigestView  LocalPrefControls
@@ -101,12 +102,12 @@ DSH Client ──▶ dist/client/index.js ──fetch──▶ /api/dsh-tracker/
 | 远端平台 | readiness、inbox、digest、milestone-summary | platform-actions、project、policy、config | remote.ts | read.ts（读）、write.ts（写） |
 | 本地 git | attention、links | localgit、localprefs | local.ts | read.ts（local / local_repo） |
 | 设置与治理 | — | settings、governance、writegateway、skill | settings.ts | — |
-| 工单与 flow | ticket-policy、flows | tickets、ticket-store、flow-start | tickets.ts、flow.ts | tickets.ts |
+| 工单与 flow | ticket-policy、flows、execution | tickets、ticket-runner、ticket-store、flow-start、router、planner、session-message、execution-context、remote-command、anydev-link、caller | tickets.ts、flow.ts | tickets.ts |
 | 跨仓库只读 | inbox、digest、milestone-summary | lastseen | remote.ts | read.ts |
 
-路由共 47 条：remote 33 + local 4 + tickets 7 + flow 2 + settings 1；完整列表见 [API.md](./API.md)。写操作统一经 `services/writegateway`：`writeEnabled` + `allowRepos` 门控、`dryRun`、幂等键（包含 target 作用域）、审计。工单写路由额外要求 `ticketsEnabled`；`ticket/cancel` 不受写门控；本地状态写（`changes/mark`、`local/prefs` POST）不触网，也不占远端写门控。
+路由共 54 条：remote 33 + local 4 + tickets 14 + flow 2 + settings 1；工单引擎新增 `execution`（local/anydev 执行位置；anydev 远端 worktree/verify/commit/push 不回退本地）、`ticket_message` 运行中 steer、Router 收件箱与 `waiting_input`/`ticket_help`/`ticket_answer`、并行 `ticketMaxConcurrent`、`ticket_plan` 规划与 `dependsOn`（手动 `ticket_run` 未满足依赖需 `force: true`）、`ticket_sessions_archive` 会话归档、调用者身份限制（`services/caller.ts`）。`ticket_create` / `flow_start` 支持可选 `baseRef`（worktree 起始 ref，`safeBaseRef` 校验）；`ticketWaitForChecks` 开启后经 `ticket-runner.ts` 的 `waitForTicketChecks` 复用适配器只读 checks 能力轮询 draft PR，结果写入工单 `checks` 并派生 flow 的 `checks-waiting` / `checks-failed` 阶段，永不自动合并；完整列表见 [API.md](./API.md)。写操作统一经 `services/writegateway`：`writeEnabled` + `allowRepos` 门控、`dryRun`、幂等键（包含 target 作用域）、审计。工单写路由额外要求 `ticketsEnabled`；`ticket/cancel` 不受写门控；本地状态写（`changes/mark`、`local/prefs` POST）不触网，也不占远端写门控。
 
-`tracker` 工具共有 40 个 action：读 17 个、写 13 个、工单 / flow 9 个，另加本地游标 `changes_mark`。工具的 `platform` enum 与校验从 `PLATFORM_IDS` 生成；写 action 调用 `services/platform-actions`，`flow_start` 调用 `services/flow-start`，不经过 HTTP 层。
+`tracker` 工具共有 46 个 action：读 17 个、写 13 个、工单 / flow 15 个，另加本地游标 `changes_mark`。工具的 `platform` enum 与校验从 `PLATFORM_IDS` 生成；写 action 调用 `services/platform-actions`，`flow_start` 调用 `services/flow-start`，不经过 HTTP 层。
 
 ## 6. 平台适配器差异
 
@@ -165,4 +166,4 @@ DSH Client ──▶ dist/client/index.js ──fetch──▶ /api/dsh-tracker/
 
 ## 10. 限制与验证状态
 
-详见 [VERIFICATION.md](./VERIFICATION.md)。文档索引：[README](../README.md) · [API](./API.md) · [ITERATION](./ITERATION.md) · [CHANGELOG](../CHANGELOG.md)。
+当前限制、测试数与未验证项统一见 [VERIFICATION.md](./VERIFICATION.md)。文档索引以 [README](../README.md) 的「文档导航」为准。

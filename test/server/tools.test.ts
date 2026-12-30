@@ -142,13 +142,13 @@ test('status with writes on reports writable policy and allowRepos', async () =>
     {},
     {
       ctx: { get: () => null },
-      config: { writeEnabled: true, allowRepos: [], dryRun: false },
+      config: { writeEnabled: true, allowRepos: ['*'], dryRun: false },
       loadAccounts: async () => [{ platform: 'github', token: 't' }],
       fetchImpl
     }
   )
   assert.match(out, /写操作: 已开启/)
-  assert.match(out, /allowRepos: 不限/)
+  assert.match(out, /allowRepos: \*/)
   assert.match(out, /DSH 设置/)
 })
 
@@ -256,7 +256,7 @@ test('apply still installs routes when ctx.inject is absent', () => {
     effect: (fn: any) => fn()
   }
   apply(ctx, {})
-  assert.equal(routes.length, 53)
+  assert.equal(routes.length, 54)
 })
 
 test('pull_checks and pull_review_comments expose CI and inline comments read-only', async () => {
@@ -314,12 +314,12 @@ async function writeRun(args: any, config: any, exec: any = { agent: { id: 'sess
   }
 }
 
-const WRITE_ON = { writeEnabled: true, agentWrites: true, allowRepos: [] }
+const WRITE_ON = { writeEnabled: true, agentWrites: true, allowRepos: ['*'] }
 
 test('write actions are blocked by default with a clear agentWrites error and no upstream writes', async () => {
   const out = await writeRun(
     { action: 'issue_comment', platform: 'github', project: 'alice/demo', number: '5', body: 'hi' },
-    { writeEnabled: true }
+    { writeEnabled: true, allowRepos: ['*'] }
   )
   assert.match(out, /agent writes are disabled/)
   assert.match(out, /agentWrites/)
@@ -416,7 +416,7 @@ test('write action argument errors come back as friendly invalid errors, not thr
 })
 
 test('status reports agentWrites on/off separately from writeEnabled', async () => {
-  const off = await writeRun({ action: 'status' }, { writeEnabled: true })
+  const off = await writeRun({ action: 'status' }, { writeEnabled: true, allowRepos: ['*'] })
   assert.match(off, /Agent 写操作（agentWrites）: 关闭/)
   const on = await writeRun({ action: 'status' }, WRITE_ON)
   assert.match(on, /Agent 写操作（agentWrites）: 已开启/)
@@ -427,7 +427,7 @@ test('ticket actions are gated by ticketsEnabled and ticket_create/list work wit
   const fs = await import('node:fs')
   fs.rmSync(state, { recursive: true, force: true })
   const ctx: any = { get: () => null, __stateDir: state }
-  const base = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+  const base = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true }
   const out = await runTracker({ action: 'tickets' }, {}, { ctx, config: base, loadAccounts: async () => [], fetchImpl })
   assert.match(out, /工单队列/)
   assert.match(out, /工单引擎: 已开启/)
@@ -469,7 +469,7 @@ test('ticket_create with run=true queues a background worker and ticket shows th
     {},
     {
       ctx,
-      config: { ticketsEnabled: true, writeEnabled: true, agentWrites: true, localRoots: [process.env.TEMP || '.'] },
+      config: { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true, localRoots: [process.env.TEMP || '.'] },
       loadAccounts: async () => [],
       fetchImpl
     }
@@ -517,7 +517,12 @@ test('tool ticket_create with dryRun returns a plan and leaves the queue empty',
   const out = await runTracker(
     { action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'Plan only', run: true, dryRun: true },
     {},
-    { ctx, config: { ticketsEnabled: true, writeEnabled: true, agentWrites: true }, loadAccounts: async () => [], fetchImpl }
+    {
+      ctx,
+      config: { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true },
+      loadAccounts: async () => [],
+      fetchImpl
+    }
   )
   assert.match(out, /dry-run（未写入队列，未启动 worker）/)
   assert.equal(fs.existsSync(state + '/tickets.json'), false, 'a tool dry-run must not write the queue')
@@ -529,15 +534,15 @@ test('ticket tool writes need agentWrites + the shared write gate; ticket_cancel
   fsm.rmSync(state, { recursive: true, force: true })
   const ctx: any = { get: () => null, __stateDir: state }
   const invoke = (args: any, config: any) => runTracker(args, {}, { ctx, config, loadAccounts: async () => [], fetchImpl })
-  const enabled = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+  const enabled = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true }
   // agentWrites=false: list is fine, every ticket write is refused before touching the queue.
-  const read = await invoke({ action: 'tickets' }, { ticketsEnabled: true, writeEnabled: true })
+  const read = await invoke({ action: 'tickets' }, { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] })
   assert.match(read, /工单队列/)
   await assert.rejects(
     () =>
       invoke(
         { action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'x' },
-        { ticketsEnabled: true, writeEnabled: true }
+        { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] }
       ),
     (error: any) => error.code === 'forbidden' && /agent writes are disabled/.test(error.message)
   )
@@ -556,12 +561,16 @@ test('ticket tool writes need agentWrites + the shared write gate; ticket_cancel
   const id = /ticketId: (tkt-[^\s]+)/.exec(created)![1]
   // ticket_run / ticket_retry / ticket_poll need agentWrites and allowRepos
   await assert.rejects(
-    () => invoke({ action: 'ticket_run', ticketId: id }, { ticketsEnabled: true, writeEnabled: true }),
+    () => invoke({ action: 'ticket_run', ticketId: id }, { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] }),
     /agent writes are disabled/
   )
   await assert.rejects(() => invoke({ action: 'ticket_run', ticketId: id }, { ...enabled, allowRepos: ['bob/other'] }), /not in allowRepos/)
   await assert.rejects(
-    () => invoke({ action: 'ticket_poll', platform: 'github', project: 'alice/demo' }, { ticketsEnabled: true, writeEnabled: true }),
+    () =>
+      invoke(
+        { action: 'ticket_poll', platform: 'github', project: 'alice/demo' },
+        { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] }
+      ),
     /agent writes are disabled/
   )
   const current = await invoke({ action: 'ticket', ticketId: id }, enabled)
@@ -571,10 +580,13 @@ test('ticket tool writes need agentWrites + the shared write gate; ticket_cancel
   assert.match(preview, /dry-run/)
   assert.match(await invoke({ action: 'ticket', ticketId: id }, enabled), /状态: queued/)
   // ticket_cancel is a safety action: allowed even with agentWrites off, and dryRun previews only.
-  const cancelPreview = await invoke({ action: 'ticket_cancel', ticketId: id, dryRun: true }, { ticketsEnabled: true, writeEnabled: true })
+  const cancelPreview = await invoke(
+    { action: 'ticket_cancel', ticketId: id, dryRun: true },
+    { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] }
+  )
   assert.match(cancelPreview, /dry-run/)
   assert.match(await invoke({ action: 'ticket', ticketId: id }, enabled), /状态: queued/)
-  const cancelled = await invoke({ action: 'ticket_cancel', ticketId: id }, { ticketsEnabled: true, writeEnabled: true })
+  const cancelled = await invoke({ action: 'ticket_cancel', ticketId: id }, { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] })
   assert.match(cancelled, /state: cancelled/)
 })
 
@@ -583,7 +595,7 @@ test('ticket_create rejects a dir outside localRoots through the tool', async ()
   const fsm = await import('node:fs')
   fsm.rmSync(state, { recursive: true, force: true })
   const ctx: any = { get: () => null, __stateDir: state }
-  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, localRoots: [process.env.TEMP || '.'] }
+  const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true, localRoots: [process.env.TEMP || '.'] }
   await assert.rejects(
     () =>
       runTracker(
@@ -893,7 +905,7 @@ test('M5: ticket_run refuses a ticket whose dependsOn tickets are not done; forc
   const fsm = await import('node:fs')
   fsm.rmSync(state, { recursive: true, force: true })
   const ctx: any = { get: () => null, __stateDir: state }
-  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, allowRepos: ['*'] }
   const invoke = (args: any) => runTracker(args, {}, { ctx, config, loadAccounts: async () => [], fetchImpl })
   const depOut = await invoke({ action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'Dependency', body: 'x' })
   const depId = /ticketId: (tkt-[^\s]+)/.exec(depOut)![1]
@@ -927,7 +939,7 @@ test('dryRun ticket_run still checks dependsOn (unforced)', async () => {
   const fsm = await import('node:fs')
   fsm.rmSync(state, { recursive: true, force: true })
   const ctx: any = { get: () => null, __stateDir: state }
-  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, allowRepos: ['*'] }
   const invoke = (args: any) => runTracker(args, {}, { ctx, config, loadAccounts: async () => [], fetchImpl })
   const depOut = await invoke({
     action: 'ticket_create',
@@ -942,4 +954,101 @@ test('dryRun ticket_run still checks dependsOn (unforced)', async () => {
     () => invoke({ action: 'ticket_run', ticketId: id, dryRun: true }),
     (error: any) => error.code === 'conflict' && error.message.includes('tkt-does-not-exist')
   )
+})
+
+test('ticket_sessions_archive is a local-only one-shot cleanup with dryRun', async () => {
+  assert.ok(TRACKER_TOOL.parameters.properties.action.enum.includes('ticket_sessions_archive'))
+  const state = process.env.TRACKER_STATE_DIR + '-tool-archive'
+  const fs = await import('node:fs')
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx: any = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true }
+  const dry = await runTracker(
+    { action: 'ticket_sessions_archive', dryRun: true },
+    {},
+    { ctx, config, loadAccounts: async () => [], fetchImpl }
+  )
+  assert.match(dry, /dryRun/)
+  assert.match(dry, /会话总数: 0/)
+  const out = await runTracker({ action: 'ticket_sessions_archive' }, {}, { ctx, config, loadAccounts: async () => [], fetchImpl })
+  assert.match(out, /历史工单会话归档/)
+  assert.match(out, /归档成功: 0/)
+})
+
+test('flow tool derives checks-waiting / checks-failed stages and shows a CI summary', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-flow-checks'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true }
+  const { createTicket, patchTicket } = await import('../../src/host/services/tickets.ts')
+  const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'CI flow', number: 5 })
+  const deps = { ctx, config, loadAccounts: async () => [], fetchImpl: async () => json({}) }
+  const waiting = await patchTicket(ctx, config, ticket.id, {
+    state: 'done',
+    prNumber: 77,
+    checks: {
+      state: 'pending',
+      checks: [{ name: 'ci', status: 'in_progress', conclusion: null, url: '' }],
+      at: '2026-01-01T00:00:00Z',
+      timedOut: false
+    }
+  })
+  assert.ok(waiting)
+  const out1 = await runTracker({ action: 'flow', ticketId: ticket.id }, {}, deps)
+  assert.match(out1, /checks-waiting/)
+  assert.match(out1, /- CI: pending · 1 项/)
+  assert.match(out1, /## CI 检查/)
+  assert.match(out1, /\[in_progress\] ci/)
+  await patchTicket(ctx, config, ticket.id, {
+    checks: {
+      state: 'failure',
+      checks: [{ name: 'ci', status: 'completed', conclusion: 'failure', url: 'https://ci.example/1' }],
+      at: '2026-01-01T00:01:00Z',
+      timedOut: false
+    }
+  })
+  const out2 = await runTracker({ action: 'flow', ticketId: ticket.id }, {}, deps)
+  assert.match(out2, /checks-failed/)
+  assert.match(out2, /- CI: failure · 1 项/)
+  assert.match(out2, /https:\/\/ci.example\/1/)
+  await patchTicket(ctx, config, ticket.id, {
+    checks: {
+      state: 'success',
+      checks: [{ name: 'ci', status: 'completed', conclusion: 'success', url: '' }],
+      at: '2026-01-01T00:02:00Z',
+      timedOut: false
+    }
+  })
+  const out3 = await runTracker({ action: 'flow', ticketId: ticket.id }, {}, deps)
+  assert.doesNotMatch(out3, /checks-waiting|checks-failed/)
+  assert.match(out3, /- CI: success · 1 项/)
+  fs.rmSync(state, { recursive: true, force: true })
+})
+
+test('baseRef is accepted by ticket_create / flow_start and rejected when unsafe', async () => {
+  const state = process.env.TRACKER_STATE_DIR + '-baseref-tool'
+  fs.rmSync(state, { recursive: true, force: true })
+  const ctx = { get: () => null, __stateDir: state }
+  const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true }
+  const deps = { ctx, config, loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl }
+  const out = await runTracker(
+    { action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'with base', baseRef: 'origin/main' },
+    {},
+    deps
+  )
+  assert.match(out, /已创建/)
+  const { listTickets } = await import('../../src/host/services/tickets.ts')
+  const listed = await listTickets(ctx, config, {})
+  assert.equal(listed.items[0].baseRef, 'origin/main')
+  for (const bad of ['../etc', '-x', 'a\\b', 'a b', 'a?b']) {
+    await assert.rejects(
+      () => runTracker({ action: 'ticket_create', platform: 'github', project: 'alice/demo', title: 'bad', baseRef: bad }, {}, deps),
+      /baseRef must be a plain branch\/remote ref/
+    )
+    await assert.rejects(
+      () => runTracker({ action: 'flow_start', platform: 'github', project: 'alice/demo', number: 5, baseRef: bad }, {}, deps),
+      /baseRef must be a plain branch\/remote ref/
+    )
+  }
+  fs.rmSync(state, { recursive: true, force: true })
 })

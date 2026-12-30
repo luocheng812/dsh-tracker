@@ -12,7 +12,7 @@ export function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
-export async function mountClient({ lang = 'zh', remoteDesktop = null }: any = {}): Promise<any> {
+export async function mountClient({ lang = 'zh', remoteDesktop = null, localeTag = null }: any = {}): Promise<any> {
   const dom = new JSDOM('<!doctype html><html lang="' + lang + '"><body><div id="root"></div></body></html>', {
     url: 'http://localhost/',
     pretendToBeVisual: true,
@@ -49,7 +49,31 @@ export async function mountClient({ lang = 'zh', remoteDesktop = null }: any = {
   if (!definition) throw new Error('client module did not register')
   const registrations: Record<string, any> = {}
   const registrationOptions: Record<string, any> = {}
+  // Stand-in for DSH's official locale service (ctx.locale.register/bind/getLocale).
+  const active = localeTag ?? lang
+  const dicts: Record<string, Record<string, Record<string, string>>> = {}
+  const locale = {
+    register(ns: string, entries: Record<string, Record<string, string>>) {
+      dicts[ns] = entries
+      return () => {
+        delete dicts[ns]
+      }
+    },
+    bind(ns: string) {
+      return (key: string) => dicts[ns]?.[active]?.[key] ?? dicts[ns]?.en?.[key] ?? key
+    },
+    getLocale() {
+      return { active }
+    },
+    subscribe() {
+      return () => {}
+    },
+    getSnapshot() {
+      return { revision: 0 }
+    }
+  }
   const ctx: any = {
+    locale,
     slots: {
       inject(_name: string, fn: any) {
         fn()
@@ -63,6 +87,9 @@ export async function mountClient({ lang = 'zh', remoteDesktop = null }: any = {
     },
     effect(fn: any) {
       return fn()
+    },
+    on(_event: string, _fn: any) {
+      return () => {}
     },
     // Optional: stand-in for DSH's client ctx.inject(['remote.desktopFiles']).
     inject(_deps: any, fn: any) {

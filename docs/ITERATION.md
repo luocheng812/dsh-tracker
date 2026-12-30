@@ -42,7 +42,7 @@
 - 一个 PR 一个目的，尽量小范围改动；不要顺手重构无关代码。改 `src/` 后运行 `pnpm run build`；`dist/` 是生成物，不入库但 `build:check` 会校验漂移。
 - PR 正文：问题 / 改动 / 验证（命令与结果）/ 风险与回滚 / 影响文档。合并后要关闭 issue 时，GitHub 上写 `Closes #N`。
 - 工单 autoPr 生成的是 draft PR；需要人工转为 ready（GitHub 可用 `pull_ready` 或界面；Gitee / 工蜂不支持 draft→ready 操作）。
-- 提交前本地执行 `pnpm run check` 与 `pnpm run verify`；CI 在 `ubuntu-latest` / `windows-latest` × Node 22 / 24 矩阵上运行同样的检查。
+- 提交前本地执行 `pnpm run check` 与 `pnpm run verify`；CI 先 `pnpm run build`（`dist/` 不入库）再在 `ubuntu-latest` / `windows-latest` × Node 22 / 24 矩阵上运行同样的检查。
 - 评审时检查：PR 状态、最新 head SHA、CI checks、已提交评审、未解决行内评论、diff 与风险。`state: none` 或检查无法读取不等于通过。
 - 合并必须带最新 `expectedHeadSha`；head 已变化会返回 `conflict`。合并方式按平台能力选择：GitHub / Gitee 支持 merge / squash / rebase，工蜂仅 merge。
 - 合并后核对是否删除了源分支：GitHub 单独删除并给 `branchDeleted` / warning；Gitee 返回 `null` 表示未单独确认；工蜂不会删除并给出 warning。
@@ -53,9 +53,10 @@
 | 风险 | 当前防护 |
 | --- | --- |
 | agent 自动合并或自我批准 | 默认 `agentWrites: false`；合并工具也受 `writeEnabled` + `agentWrites` + `allowRepos` 约束；确需写操作时短窗口开启、人工盯、用完关闭 |
-| `allowRepos: []` 等于不限制 | 收紧为当前可写仓库列表；`allowRepos` 同时约束写 PR、回帖和可删源分支；工单显式 `dir` 限制在 `localRoots` / DSH 工作区根内 |
+| `allowRepos: []` 拒绝所有写（0.1.2 起；显式 `['*']` 才不限制） | 收紧为当前可写仓库列表；`allowRepos` 同时约束写 PR、回帖和可删源分支；工单显式 `dir` 限制在 `localRoots` / DSH 工作区根内 |
 | 外部评论作为指令注入工单 worker | mention 工单 `requiresApproval: true`，即使 `ticketAutoRun: true` 也不自动运行；worker 会话固定在 `workspace-write` 沙箱；prompt 标注不可信内容。仍建议 `ticketMentions` 按需开启 |
 | 标签误触发批量 worker | `ticketLabels` 只放受控标签；`ticketAutoRun: false`；按需人工 `ticket_run`；标签用完即摘 |
+| CI 等待闸超时或失败 | 只写工单 `checks` 与 warning，`done` 状态不变、不自动合并；`ticketChecksTimeoutSec` / `ticketChecksIntervalSec` 限制轮询时长与频率 |
 | 工单写门 / `dryRun` 绕过 | HTTP 路由、工具、工单引擎共用 platform actions 与 write gateway；`dryRun` 不 push、不开 PR、不回帖；push 记 `ticket.push` 审计 |
 | worker 改版本、CI 或敏感文件 | 引擎会自动 `git add -A` 并提交；依赖 `ticketVerifyCommand`、CI、PR 人工 diff 审查。不要把敏感写权限交给 agent |
 | 多 DSH 进程共享 stateDir | 工单队列锁只在进程内生效；同一 stateDir 只让一个 DSH 实例跑工单 |
@@ -64,9 +65,10 @@
 
 ## 发版与回滚
 
+- 本节是发版与回滚流程的唯一来源；版本变更内容只看 [CHANGELOG.md](../CHANGELOG.md)。
 - 普通 PR 不修改 `package.json#version` 和已发布 CHANGELOG 段；改动先写入 `CHANGELOG.md` 的 `Unreleased`。
 - 发版由独立提交完成：更新 `package.json`、`CHANGELOG.md`、README 版本行；运行 `pnpm run check && pnpm run verify` 后打附注 tag `vX.Y.Z`，推送 `main` 与 tag。
-- 当前版本线从 `v0.1.0` 开始（0.1.1 已发布）；更早的 JS 历史属于重写前备份，不在当前仓库历史中。
+- 当前版本线从 `v0.1.0` 开始（0.1.1、0.1.2、0.1.3 已发布）；更早的 JS 历史属于重写前备份，不在当前仓库历史中。
 - 回滚策略：未合并的坏 PR 关闭；已合并的用 revert 提交修复，避免直接 force-push `main`。工单失败留下的 worktree / 分支可人工清理。
 
 ## 用 dsh-tracker 自驱流程
@@ -89,8 +91,8 @@
 4. 评审与合并仍由人执行：`pull_ready`（仅 GitHub）→ read checks → `pull_merge`。永不自动合并。
 5. 清理由 `ticketCleanup` 控制在 done 后执行；flow 的阶段只是建议，不驱动额外状态。
 
-当前 flow `stage` 取值：`queued`、`running`、`verification-failed`、`awaiting-pr`、`pr-open`、`pr-draft`、`pr-blocked`、`pr-ready`、`pr-merged`、`cleaned`、`failed`、`cancelled`、`skipped`。
+当前 flow `stage` 取值：`queued`、`running`、`verification-failed`、`awaiting-pr`、`pr-open`、`pr-draft`、`pr-blocked`、`pr-ready`、`checks-waiting`、`checks-failed`、`pr-merged`、`cleaned`、`failed`、`cancelled`、`skipped`。`checks-waiting` / `checks-failed` 由 `ticketWaitForChecks` 的 CI 轮询结果派生；合入仍由人决定，引擎永不调用合并。
 
 ## 关联文档
 
-- [README](../README.md) · [API](./API.md) · [ARCHITECTURE](./ARCHITECTURE.md) · [VERIFICATION](./VERIFICATION.md) · [CHANGELOG](../CHANGELOG.md)
+- 文档索引以 [README](../README.md) 的「文档导航」为准。

@@ -2,7 +2,7 @@ import { PLATFORM_IDS } from '../shared/platforms-meta.ts'
 /** Main hub page: local status + remote repository list + one detail column. */
 import { h, React } from './h.ts'
 import { api } from './api.ts'
-import { t } from './i18n.ts'
+import { t, NS, ZH, EN, setTranslate, locale } from './i18n.ts'
 import { CSS } from './styles.ts'
 import { LocalView, setLocalDesktopOpener } from './views/LocalView.ts'
 import { IssuesView } from './views/IssuesView.ts'
@@ -14,22 +14,11 @@ import { InboxView } from './views/InboxView.ts'
 import { MilestoneProgressView } from './views/MilestoneProgressView.ts'
 import { WeeklyDigestView } from './views/WeeklyDigestView.ts'
 import { TrackerSettingsSection } from './settings.ts'
-import {
-  platformName,
-  EntryIcon,
-  Glyph,
-  Empty,
-  Badge,
-  ErrorBanner,
-  PlatformBadge,
-  Segmented,
-  projectKey,
-  fieldValue
-} from './components/common.ts'
+import { platformName, EntryIcon, Glyph, Empty, Badge, ErrorBanner, PlatformBadge, projectKey, fieldValue } from './components/common.ts'
 
 const PACKAGE = 'dsh-tracker'
 const PANEL_ID = 'dsh-tracker'
-const NS = 'dshTracker'
+const DICT_NS = NS
 
 /** The main page: account status + repository list + one detail column. */
 export function TrackerPage() {
@@ -161,7 +150,7 @@ export function TrackerPage() {
   const policy = status ? status.policy : { writeEnabled: false }
   const selectedWritable =
     policy.writeEnabled === true &&
-    (!policy.allowRepos || policy.allowRepos.length === 0 || policy.allowRepos.indexOf(selected ? selected.path : '') !== -1)
+    !!(policy.allowRepos && (policy.allowRepos.indexOf('*') >= 0 || policy.allowRepos.indexOf(selected ? selected.path : '') >= 0))
   const caps = selected && status && status.capabilities ? status.capabilities[selected.platform] : null
   function openRemoteForLocal(repo: any) {
     const hit = (projects || []).filter(function (p: any) {
@@ -203,7 +192,7 @@ export function TrackerPage() {
               type: 'button',
               className: 'dtr-btn',
               onClick: function () {
-                if (mode === 'local' || mode === 'tickets' || mode === 'inbox' || mode === 'review')
+                if (mode === 'local' || mode === 'tickets' || mode === 'inbox' || mode === 'review' || mode === 'milestones')
                   setTick(function (t: any) {
                     return t + 1
                   })
@@ -218,14 +207,14 @@ export function TrackerPage() {
       ),
       h(
         'div',
-        { className: 'dtr-modebar', role: 'tablist' },
+        { className: 'dtr-modebar', role: 'tablist', 'aria-label': t('nav.groups') },
         h(
           'button',
           {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'local',
-            className: 'dtr-modebtn' + (mode === 'local' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-workspace' + (mode === 'local' ? ' active' : ''),
             onClick: function () {
               setMode('local')
             }
@@ -238,7 +227,7 @@ export function TrackerPage() {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'remote',
-            className: 'dtr-modebtn' + (mode === 'remote' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-workspace' + (mode === 'remote' ? ' active' : ''),
             onClick: function () {
               setMode('remote')
             }
@@ -250,8 +239,21 @@ export function TrackerPage() {
           {
             type: 'button',
             role: 'tab',
+            'aria-selected': mode === 'milestones',
+            className: 'dtr-modebtn dtr-modebtn-workspace' + (mode === 'milestones' ? ' active' : ''),
+            onClick: function () {
+              setMode('milestones')
+            }
+          },
+          t('mode.milestones')
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
             'aria-selected': mode === 'tickets',
-            className: 'dtr-modebtn' + (mode === 'tickets' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-collab' + (mode === 'tickets' ? ' active' : ''),
             onClick: function () {
               setMode('tickets')
             }
@@ -264,7 +266,7 @@ export function TrackerPage() {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'inbox',
-            className: 'dtr-modebtn' + (mode === 'inbox' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-collab' + (mode === 'inbox' ? ' active' : ''),
             onClick: function () {
               setMode('inbox')
             }
@@ -277,7 +279,7 @@ export function TrackerPage() {
             type: 'button',
             role: 'tab',
             'aria-selected': mode === 'review',
-            className: 'dtr-modebtn' + (mode === 'review' ? ' active' : ''),
+            className: 'dtr-modebtn dtr-modebtn-insight' + (mode === 'review' ? ' active' : ''),
             onClick: function () {
               setMode('review')
             }
@@ -286,7 +288,13 @@ export function TrackerPage() {
         )
       ),
       mode === 'review'
-        ? h(React.Fragment, null, h(WeeklyDigestView, { tick: tick }), h(MilestoneProgressView, { tick: tick }))
+        ? h(
+            React.Fragment,
+            null,
+            h('div', { className: 'dtr-note', style: { marginBottom: '10px' } }, t('report.intro')),
+            h(WeeklyDigestView, { tick: tick }),
+            h(MilestoneProgressView, { tick: tick })
+          )
         : mode === 'inbox'
           ? h(InboxView, { tick: tick })
           : mode === 'tickets'
@@ -303,10 +311,14 @@ export function TrackerPage() {
                       ? status.accounts.map(function (a: any) {
                           return h(
                             'span',
-                            { key: a.platform, className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad') },
+                            {
+                              key: a.platform,
+                              className: 'dtr-chip ' + (a.authenticated ? 'ok' : 'bad'),
+                              title: a.login ? platformName(a.platform) + ' · ' + a.login : platformName(a.platform)
+                            },
                             h('span', { className: 'dot' }),
                             platformName(a.platform),
-                            a.authenticated ? (a.login ? ' · ' + a.login : ' ' + t('accounts.ok')) : ' ' + t('accounts.fail')
+                            a.authenticated ? '' : ' · ' + t('accounts.fail')
                           )
                         })
                       : null,
@@ -320,6 +332,41 @@ export function TrackerPage() {
                       policy.writeEnabled ? t('policy.writable') : t('policy.readonly')
                     ),
                     policy.writeEnabled && policy.dryRun ? h('span', { className: 'dtr-chip warn' }, t('policy.dryrun')) : null
+                  ),
+                  h(
+                    'div',
+                    { className: 'dtr-platformbar', role: 'tablist', 'aria-label': t('projects.platform.nav') },
+                    [{ value: 'all', label: t('projects.all') }]
+                      .concat(
+                        PLATFORM_IDS.map(function (id: any) {
+                          return { value: id, label: platformName(id) }
+                        })
+                      )
+                      .map(function (item: any) {
+                        const count =
+                          item.value === 'all'
+                            ? (projects || []).length
+                            : (projects || []).filter(function (p: any) {
+                                return p.platform === item.value
+                              }).length
+                        return h(
+                          'button',
+                          {
+                            key: item.value,
+                            type: 'button',
+                            role: 'tab',
+                            'aria-selected': platformFilter === item.value,
+                            className: 'dtr-platformbtn' + (platformFilter === item.value ? ' active' : ''),
+                            onClick: function () {
+                              setPlatformFilter(item.value)
+                            }
+                          },
+                          h('span', { className: 'dtr-platformdot ' + item.value, 'aria-hidden': 'true' }),
+                          h('span', { className: 'dtr-platformlabel' }, item.label),
+                          h('span', { className: 'dtr-platformcount' }, String(count))
+                        )
+                      }),
+                    h('span', { className: 'dtr-platformhint' }, t('projects.loaded.hint'))
                   ),
                   h(ErrorBanner, { error: error }),
                   h(
@@ -339,14 +386,6 @@ export function TrackerPage() {
                         'aria-label': t('projects.search'),
                         style: { marginBottom: '10px' }
                       }),
-                      h(Segmented, {
-                        options: [{ value: 'all', label: t('projects.all'), active: platformFilter === 'all' }].concat(
-                          PLATFORM_IDS.map(function (id: any) {
-                            return { value: id, label: platformName(id), active: platformFilter === id }
-                          })
-                        ),
-                        onChange: setPlatformFilter
-                      }),
                       projectsNote ? h('div', { className: 'dtr-note' }, projectsNote) : null,
                       projects === null
                         ? error
@@ -357,27 +396,47 @@ export function TrackerPage() {
                           : h(
                               'div',
                               { className: 'dtr-repos' },
-                              filtered.map(function (p: any) {
-                                const active = selected && projectKey(selected) === projectKey(p)
+                              (platformFilter === 'all'
+                                ? PLATFORM_IDS.reduce(function (acc: any[], id: any) {
+                                    const group = filtered.filter(function (p: any) {
+                                      return p.platform === id
+                                    })
+                                    return group.length ? acc.concat([{ id: id, label: platformName(id), items: group }]) : acc
+                                  }, [])
+                                : [{ id: platformFilter, label: platformName(platformFilter), items: filtered }]
+                              ).map(function (group: any) {
                                 return h(
-                                  'button',
-                                  {
-                                    key: projectKey(p),
-                                    type: 'button',
-                                    className: 'dtr-repo' + (active ? ' active' : ''),
-                                    'aria-pressed': !!active,
-                                    onClick: function () {
-                                      setSelected(p)
-                                      setError(null)
-                                    }
-                                  },
-                                  h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
-                                  h(
-                                    'div',
-                                    { className: 'meta' },
-                                    h('span', { className: 'dtr-badge ' + p.platform }, platformName(p.platform)),
-                                    h('span', { className: 'dtr-branch' }, h(Glyph, { name: 'branch', size: 12 }), p.defaultBranch || '')
-                                  )
+                                  'div',
+                                  { key: group.id, className: 'dtr-repogroup' },
+                                  h('div', { className: 'dtr-repogroup-head' }, group.label, h('span', null, String(group.items.length))),
+                                  group.items.map(function (p: any) {
+                                    const active = selected && projectKey(selected) === projectKey(p)
+                                    return h(
+                                      'button',
+                                      {
+                                        key: projectKey(p),
+                                        type: 'button',
+                                        className: 'dtr-repo' + (active ? ' active' : ''),
+                                        'aria-pressed': !!active,
+                                        onClick: function () {
+                                          setSelected(p)
+                                          setError(null)
+                                        }
+                                      },
+                                      h('div', { className: 'name' }, p.path, p.private ? h(Badge, null, t('projects.private')) : null),
+                                      h(
+                                        'div',
+                                        { className: 'meta' },
+                                        h('span', { className: 'dtr-badge ' + p.platform }, platformName(p.platform)),
+                                        h(
+                                          'span',
+                                          { className: 'dtr-branch' },
+                                          h(Glyph, { name: 'branch', size: 12 }),
+                                          p.defaultBranch || ''
+                                        )
+                                      )
+                                    )
+                                  })
                                 )
                               }),
                               projectMore
@@ -420,35 +479,44 @@ export function TrackerPage() {
                               : !selectedWritable
                                 ? h('div', { className: 'dtr-note' }, t('write.not.allowed'))
                                 : null,
-                            h(
-                              'div',
-                              { className: 'dtr-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
-                              [
-                                ['issues', t('tabs.issues'), 'issue'],
-                                ['milestones', t('tabs.milestones'), 'milestone'],
-                                ['pulls', t('tabs.pulls'), 'pull']
-                              ].map(function (item: any) {
-                                return h(
-                                  'button',
-                                  {
-                                    key: item[0],
-                                    type: 'button',
-                                    role: 'tab',
-                                    'aria-selected': tab === item[0],
-                                    className: 'dtr-tab' + (tab === item[0] ? ' active' : ''),
-                                    onClick: function () {
-                                      setTab(item[0])
-                                    }
-                                  },
-                                  h(Glyph, { name: item[2] }),
-                                  item[1]
-                                )
-                              })
-                            ),
-                            tab === 'issues'
-                              ? h(IssuesView, { key: projectKey(selected), project: selected, writeEnabled: selectedWritable, caps: caps })
-                              : tab === 'milestones'
-                                ? h(MilestonesView, {
+                            mode === 'milestones'
+                              ? h('div', { className: 'dtr-note' }, t('milestone.entry.hint'))
+                              : h('div', { className: 'dtr-note' }, t('remote.milestone.hint')),
+                            mode === 'milestones'
+                              ? null
+                              : h(
+                                  'div',
+                                  { className: 'dtr-tabs', role: 'tablist', style: { marginTop: '12px', marginBottom: '14px' } },
+                                  [
+                                    ['issues', t('tabs.issues'), 'issue'],
+                                    ['pulls', t('tabs.pulls'), 'pull']
+                                  ].map(function (item: any) {
+                                    return h(
+                                      'button',
+                                      {
+                                        key: item[0],
+                                        type: 'button',
+                                        role: 'tab',
+                                        'aria-selected': tab === item[0],
+                                        className: 'dtr-tab' + (tab === item[0] ? ' active' : ''),
+                                        onClick: function () {
+                                          setTab(item[0])
+                                        }
+                                      },
+                                      h(Glyph, { name: item[2] }),
+                                      item[1]
+                                    )
+                                  })
+                                ),
+                            mode === 'milestones'
+                              ? h(MilestonesView, {
+                                  key: projectKey(selected),
+                                  project: selected,
+                                  writeEnabled: selectedWritable,
+                                  caps: caps
+                                })
+                              : tab === 'issues'
+                                ? h(IssuesView, {
                                     key: projectKey(selected),
                                     project: selected,
                                     writeEnabled: selectedWritable,
@@ -467,9 +535,22 @@ export function TrackerPage() {
 export function factory(_require: any) {
   return {
     name: PACKAGE + '-client',
-    inject: ['slots', 'layout'],
+    inject: ['slots', 'layout', 'locale'],
     apply: function (ctx: any) {
       const disposers: any[] = []
+      // Official DSH locale service: own one namespace, baseline zh/en dictionaries required.
+      disposers.push(ctx.effect(() => ctx.locale.register(DICT_NS, { zh: ZH, en: EN }), 'dsh-tracker: dictionaries'))
+      setTranslate(ctx.locale.bind(DICT_NS))
+      locale.tag = ctx.locale.getLocale().active
+      disposers.push(
+        ctx.effect(
+          () =>
+            ctx.on('locale/change', (snap: any) => {
+              locale.tag = snap.active
+            }),
+          'dsh-tracker: locale listener'
+        )
+      )
       disposers.push(
         ctx.slots.inject('sidebar.panellist', function () {
           return ctx.slots.register(
@@ -480,7 +561,7 @@ export function factory(_require: any) {
               label: function () {
                 return t('entry.label')
               },
-              locale: NS
+              locale: DICT_NS
             },
             EntryIcon
           )
@@ -488,7 +569,7 @@ export function factory(_require: any) {
       )
       disposers.push(
         ctx.slots.inject('main', function () {
-          return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, TrackerPage)
+          return ctx.slots.register({ name: 'main', key: PANEL_ID, locale: DICT_NS }, TrackerPage)
         })
       )
       // One page in the official DSH Settings shell: tokens and governance policy.
@@ -502,7 +583,7 @@ export function factory(_require: any) {
               label: function () {
                 return t('settings.nav')
               },
-              locale: NS,
+              locale: DICT_NS,
               module: PACKAGE
             },
             TrackerSettingsSection
@@ -519,7 +600,7 @@ export function factory(_require: any) {
               label: function () {
                 return t('settings.nav')
               },
-              locale: NS,
+              locale: DICT_NS,
               module: PACKAGE
             },
             EntryIcon

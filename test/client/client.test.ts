@@ -72,7 +72,7 @@ function status(writeEnabled = false): any {
   return {
     accounts: [{ platform: 'github', host: 'github.com', authenticated: true, login: 'alice' }],
     problems: [],
-    policy: { writeEnabled, allowRepos: [] },
+    policy: { writeEnabled, allowRepos: ['*'] },
     capabilities: CAPS
   }
 }
@@ -294,7 +294,7 @@ test('issue comments render, page with a load-more button, and posting reloads t
 test('milestone edit sends PATCH-equivalent payload including due date and state', async () => {
   const { ui, calls } = await openRepo(true)
   try {
-    await ui.clickButton('Milestone')
+    await ui.clickButton('里程碑')
     await ui.flush()
     assert.match(ui.text(), /Milestone desc/)
     await ui.clickButton('编辑')
@@ -482,7 +482,7 @@ test('editing a GitHub issue preserves every assignee', async () => {
 test('clearing a GitHub milestone due date sends dueOn: null', async () => {
   const { ui, calls } = await openRepo(true)
   try {
-    await ui.clickButton('Milestone')
+    await ui.clickButton('里程碑')
     await ui.flush()
     await ui.clickButton('编辑')
     const form = ui.container.querySelector('.dtr-form')
@@ -620,7 +620,7 @@ test('a stale local snapshot response does not overwrite a newer refresh result'
 
 test('UI shows dry-run chip when writeEnabled + dryRun policy is on', async () => {
   const base = baseRoutes(true)
-  base.status = { ...status(true), policy: { writeEnabled: true, allowRepos: [], dryRun: true } }
+  base.status = { ...status(true), policy: { writeEnabled: true, allowRepos: ['*'], dryRun: true } }
   const { ui } = await openRepo(true, base)
   try {
     assert.match(ui.text(), /dry-run/)
@@ -1652,7 +1652,7 @@ test('review tab shows the cross-repo milestone progress summary read-only with 
     return jsonResponse({ ok: true, value: {} })
   })
   try {
-    await ui.clickButton('复盘')
+    await ui.clickButton('汇总 / 报表')
     await ui.flush()
     const text = ui.text()
     assert.match(text, /里程碑进度汇总/)
@@ -1746,7 +1746,7 @@ test('review tab digest: renders the Markdown preview, switches the window and c
     return jsonResponse({ ok: true, value: {} })
   })
   try {
-    await ui.clickButton('复盘')
+    await ui.clickButton('汇总 / 报表')
     await ui.flush()
     const preview = [...ui.container.querySelectorAll('textarea.dtr-digest-md')][0]
     assert.ok(preview, 'digest preview textarea expected')
@@ -2039,7 +2039,7 @@ test('milestone due requirement follows caps.milestones.dueRequired instead of t
   const gfCalls: any[] = []
   const gfUi = await openProject(gfRoutes, 'team/app', gfCalls)
   try {
-    await gfUi.clickButton('Milestone')
+    await gfUi.clickButton('里程碑')
     await gfUi.flush()
     await gfUi.clickButton('新建 Milestone')
     const inputs = gfUi.container.querySelector('.dtr-form').querySelectorAll('.dtr-input')
@@ -2057,7 +2057,7 @@ test('milestone due requirement follows caps.milestones.dueRequired instead of t
   const geeCalls: any[] = []
   const geeUi = await openProject(geeRoutes, 'team/gee', geeCalls)
   try {
-    await geeUi.clickButton('Milestone')
+    await geeUi.clickButton('里程碑')
     await geeUi.flush()
     await geeUi.clickButton('新建 Milestone')
     const inputs = geeUi.container.querySelector('.dtr-form').querySelectorAll('.dtr-input')
@@ -2101,6 +2101,111 @@ test('inline review comment locator follows capabilities: gitee sends position',
     assert.equal(post.body.position, 3)
     assert.equal(post.body.line, undefined)
     assert.equal(post.body.path, 'src/a.js')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('official locale service owns the dictionaries, namespace and active locale', async () => {
+  const ui = await mountClient({ localeTag: 'en' })
+  try {
+    const main = ui.registrationOptions.main
+    assert.equal(main.locale, 'dshTracker', 'main page declares the official locale namespace')
+    assert.equal(ui.registrationOptions['sidebar.panellist'].locale, 'dshTracker')
+    assert.equal(ui.registrationOptions['settings.section'].locale, 'dshTracker')
+    assert.ok(ui.text().includes('Remote issues / PRs') || ui.text().includes('Refresh'), 'English dictionary resolves through locale.bind')
+    assert.ok(!ui.text().includes('远端 Issue / PR'), 'Chinese copy is absent while the DSH locale is English')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('milestones is a first-class tab; Reports explains it is read-only statistics', async () => {
+  const ui = await mountClient()
+  try {
+    assert.ok(ui.button('里程碑'), 'Milestones must be a first-class tab')
+    assert.ok(ui.button('汇总 / 报表'), 'Review is renamed to Reports')
+    assert.ok(!ui.button('复盘'))
+    await ui.clickButton('汇总 / 报表')
+    await ui.flush()
+    assert.match(ui.text(), /只读统计报表/)
+    assert.match(ui.text(), /不记录回顾结论|不会修改任何远端数据/)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('remote platform nav separates platforms, shows counts and groups repositories', async () => {
+  const base = baseRoutes(false)
+  base.projects = { items: [GH, GF], page: { nextPage: null, total: null } }
+  const ui = await mountClient()
+  mountApi(ui, base, [])
+  try {
+    await ui.clickButton('远端 Issue / PR')
+    await ui.flush()
+    await ui.clickButton('刷新')
+    await ui.flush()
+    const bar = ui.container.querySelector('.dtr-platformbar')
+    assert.ok(bar, 'a dedicated platform bar exists')
+    assert.equal(bar.getAttribute('role'), 'tablist')
+    assert.equal(bar.querySelectorAll('.dtr-platformbtn').length, 4, 'all + three platforms')
+    assert.equal(bar.querySelector('.dtr-platformbtn.active').textContent.includes('全部平台'), true)
+    // Each button carries its own platform count, so platforms no longer squeeze into one chip row.
+    assert.match(bar.textContent, /GitHub/)
+    assert.match(bar.textContent, /Gitee/)
+    assert.match(bar.textContent, /工蜂/)
+    assert.equal(ui.container.querySelectorAll('.dtr-repogroup').length, 2, 'repositories are grouped by platform')
+    assert.match(ui.container.querySelector('.dtr-repogroup-head').textContent, /GitHub/)
+    // Account status chips stay compact; login moved to the title attribute.
+    const chip = ui.container.querySelector('.dtr-chip.ok')
+    assert.ok(chip)
+    assert.match(chip.getAttribute('title') || '', /alice/)
+    assert.equal(chip.textContent.includes('alice'), false)
+    // The old in-card platform segmented control is gone.
+    assert.equal(ui.container.querySelector('.dtr-repos-card .dtr-tabs'), null)
+    await ui.clickButton('工蜂')
+    await ui.flush()
+    assert.equal(ui.container.querySelectorAll('.dtr-repogroup').length, 1)
+    assert.equal(ui.container.querySelectorAll('.dtr-repo').length, 1)
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('milestone has one entry: the first-class tab, not a nested remote tab', async () => {
+  const base = baseRoutes(false)
+  const ui = await mountClient()
+  mountApi(ui, base, [])
+  try {
+    await ui.clickButton('远端 Issue / PR')
+    await ui.flush()
+    await ui.clickButton('刷新')
+    await ui.flush()
+    await ui.clickButton('alice/demo')
+    await ui.flush()
+    const tabs = ui.container.querySelector('.dtr-tabs')
+    assert.ok(tabs)
+    assert.equal(tabs.querySelectorAll('.dtr-tab').length, 2, 'only Issues and Pull Requests remain')
+    assert.equal(tabs.textContent.includes('Milestone'), false)
+    assert.match(ui.text(), /到一级页签「里程碑」/)
+    assert.equal(ui.container.querySelectorAll('.dtr-ms-card').length, 0, 'no milestone list in the remote tab')
+    await ui.clickButton('里程碑')
+    await ui.flush()
+    assert.ok(ui.container.querySelector('.dtr-ms-card') || ui.text().includes('Milestone'), 'the first-class tab owns the milestone view')
+  } finally {
+    await ui.unmount()
+  }
+})
+
+test('first-class navigation is visually grouped into three zones', async () => {
+  const ui = await mountClient()
+  try {
+    const bar = ui.container.querySelector('.dtr-modebar')
+    assert.equal(bar.getAttribute('aria-label'), '主导航：工作区 / 协作 / 洞察')
+    assert.equal(bar.querySelectorAll('.dtr-modebtn-workspace').length, 3)
+    assert.equal(bar.querySelectorAll('.dtr-modebtn-collab').length, 2)
+    assert.equal(bar.querySelectorAll('.dtr-modebtn-insight').length, 1)
+    assert.equal(bar.querySelectorAll('.dtr-modebtn').length, 6)
   } finally {
     await ui.unmount()
   }

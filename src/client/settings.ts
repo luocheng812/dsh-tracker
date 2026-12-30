@@ -49,10 +49,14 @@ export function settingsFormOf(data: any) {
     localAttentionStaleDays: String(values.localAttentionStaleDays || 0),
     ticketsEnabled: values.ticketsEnabled === true,
     ticketAutoPr: values.ticketAutoPr === true,
+    ticketWaitForChecks: values.ticketWaitForChecks === true,
     ticketAutoRun: values.ticketAutoRun === true,
     ticketCleanup: values.ticketCleanup === true,
+    ticketArchiveSession: values.ticketArchiveSession !== false,
     ticketVerifyCommand: values.ticketVerifyCommand || '',
     ticketVerifyTimeoutSec: String(values.ticketVerifyTimeoutSec || 600),
+    ticketChecksTimeoutSec: String(values.ticketChecksTimeoutSec || 600),
+    ticketChecksIntervalSec: String(values.ticketChecksIntervalSec || 30),
     ticketLabels: (values.ticketLabels || []).join(', '),
     ticketMentions: (values.ticketMentions || []).join(', '),
     ticketRepos: (values.ticketRepos || []).join('\n'),
@@ -147,7 +151,7 @@ export function TrackerSettingsSection(_props: any) {
     if (!form || !data) return
     const repos = settingsList(form.allowRepos)
     for (let i = 0; i < repos.length; i++) {
-      if (!isValidProjectEntry(repos[i])) {
+      if (repos[i] !== '*' && !isValidProjectEntry(repos[i])) {
         setMessage({ kind: 'err', text: t('settings.validation.repos') })
         return
       }
@@ -185,10 +189,14 @@ export function TrackerSettingsSection(_props: any) {
       localAttentionStaleDays: Number(form.localAttentionStaleDays || 0),
       ticketsEnabled: form.ticketsEnabled === true,
       ticketAutoPr: form.ticketAutoPr === true,
+      ticketWaitForChecks: form.ticketWaitForChecks === true,
       ticketAutoRun: form.ticketAutoRun === true,
       ticketCleanup: form.ticketCleanup === true,
+      ticketArchiveSession: form.ticketArchiveSession === true,
       ticketVerifyCommand: String(form.ticketVerifyCommand || '').trim(),
       ticketVerifyTimeoutSec: Number(form.ticketVerifyTimeoutSec || 600),
+      ticketChecksTimeoutSec: Number(form.ticketChecksTimeoutSec || 600),
+      ticketChecksIntervalSec: Number(form.ticketChecksIntervalSec || 30),
       ticketLabels: settingsList(form.ticketLabels),
       ticketMentions: settingsList(form.ticketMentions),
       ticketRepos: settingsList(form.ticketRepos),
@@ -390,15 +398,23 @@ export function TrackerSettingsSection(_props: any) {
       h(
         'label',
         { className: 'dtr-set-toggle' },
-        h('input', {
-          className: 'dtr-set-check',
-          type: 'checkbox',
-          checked: checked,
-          disabled: !writableConfig || saving !== '',
-          onChange: function (e: any) {
-            onChange(fieldChecked(e))
-          }
-        })
+        // Copied behavior from @deepseek-ai/dsh-client-ui-primitives@0.3.0-rc.4 Switch.tsx:
+        // a button with role=switch/aria-checked/aria-label, fully controlled, disabled during writes.
+        h(
+          'button',
+          {
+            className: 'dtr-set-toggle dtr-set-switch',
+            type: 'button',
+            role: 'switch',
+            'aria-checked': !!checked,
+            'aria-label': label,
+            disabled: !writableConfig || saving !== '',
+            onClick: function () {
+              onChange(!checked)
+            }
+          },
+          h('span', { className: 'dtr-set-switch-thumb' })
+        )
       )
     )
   }
@@ -737,11 +753,33 @@ export function TrackerSettingsSection(_props: any) {
               return { ticketAutoPr: v }
             })
           }),
+          toggleRow(
+            'ticketWaitForChecks',
+            t('settings.ticketWaitForChecks'),
+            t('settings.ticketWaitForChecks.hint'),
+            form.ticketWaitForChecks,
+            function (v: any) {
+              patchForm(function () {
+                return { ticketWaitForChecks: v }
+              })
+            }
+          ),
           toggleRow('ticketCleanup', t('settings.ticketCleanup'), t('settings.ticketCleanup.hint'), form.ticketCleanup, function (v: any) {
             patchForm(function () {
               return { ticketCleanup: v }
             })
           }),
+          toggleRow(
+            'ticketArchiveSession',
+            t('settings.ticketArchiveSession'),
+            t('settings.ticketArchiveSession.hint'),
+            form.ticketArchiveSession,
+            function (v: any) {
+              patchForm(function () {
+                return { ticketArchiveSession: v }
+              })
+            }
+          ),
           h(
             'label',
             { className: 'dtr-set-field' },
@@ -777,6 +815,48 @@ export function TrackerSettingsSection(_props: any) {
               }
             }),
             h('span', { className: 'dtr-set-hint' }, t('settings.ticketVerifyTimeoutSec.hint'))
+          ),
+          h(
+            'div',
+            { className: 'dtr-set-grid' },
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketChecksTimeoutSec')),
+              h('input', {
+                className: 'dtr-input dtr-set-input',
+                type: 'number',
+                min: 60,
+                max: 3600,
+                value: form.ticketChecksTimeoutSec,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketChecksTimeoutSec: fieldValue(e) }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketChecksTimeoutSec.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketChecksIntervalSec')),
+              h('input', {
+                className: 'dtr-input dtr-set-input',
+                type: 'number',
+                min: 10,
+                max: 300,
+                value: form.ticketChecksIntervalSec,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketChecksIntervalSec: fieldValue(e) }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketChecksIntervalSec.hint'))
+            )
           ),
           h('div', { className: 'dtr-set-divider' }),
           toggleRow('ticketAutoRun', t('settings.ticketAutoRun'), t('settings.ticketAutoRun.hint'), form.ticketAutoRun, function (v: any) {

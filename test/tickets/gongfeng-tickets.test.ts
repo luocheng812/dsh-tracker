@@ -101,6 +101,7 @@ test('pollTicketRepo on gongfeng: adapter is called with the gongfeng host, labe
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       ticketLabels: ['dsh-fix'],
       ticketMentions: ['@dsh'],
       ticketRepos: ['gongfeng:alice/demo']
@@ -203,7 +204,8 @@ test('runTicket end to end on gongfeng: autoPr creates MR without Closes #N and 
   try {
     const repo = path.join(root, 'demo')
     fs.mkdirSync(repo, { recursive: true })
-    git(repo, ['init', '-q'])
+    // Pin the initial branch: git's init.defaultBranch is master on some machines and main on others.
+    git(repo, ['init', '-q', '-b', 'main'])
     git(repo, ['config', 'user.email', 'test@example.com'])
     git(repo, ['config', 'user.name', 'Tester'])
     fs.writeFileSync(path.join(repo, 'README.md'), '# demo\n')
@@ -247,6 +249,7 @@ test('runTicket end to end on gongfeng: autoPr creates MR without Closes #N and 
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       agentWrites: true,
       ticketAutoPr: true,
       ticketRepos: ['gongfeng:alice/demo'],

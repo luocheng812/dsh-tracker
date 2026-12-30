@@ -5,7 +5,10 @@ import { resolveAccountsWithCli } from './config.ts'
 import { PLATFORM_META, platformMeta } from '../../shared/platforms-meta.ts'
 import type { Policy } from '../../shared/contracts.ts'
 
-/** Normalize the plugin config into the governance policy used by every read/write path. */
+/** Normalize the plugin config into the governance policy used by every read/write path.
+ * Security default: an empty `allowRepos` denies every write. `['*']` is the only way to
+ * allow arbitrary repositories; a non-empty list is an exact allowlist.
+ */
 export function policyOf(config: any = {}): Policy {
   return {
     writeEnabled: config.writeEnabled === true,

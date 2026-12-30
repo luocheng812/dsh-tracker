@@ -9,6 +9,7 @@ import { requestHelp, answerHelp } from '../services/tickets.ts'
 import { readRouterState, ensureRouter } from '../services/router.ts'
 import { requireHumanAction, requireTicketWorker, requireAnswerer, requireCancelAllowed } from '../services/caller.ts'
 import { submitPlan } from '../services/planner.ts'
+import { safeBaseRef } from '../domain/ticket-policy.ts'
 import { loadFlow } from '../domain/flows.ts'
 import { buildRegistry } from '../services/policy.ts'
 import { resolveAccountsWithCli } from '../services/config.ts'
@@ -26,7 +27,8 @@ import {
   pollTicketTriggers,
   runningTicket,
   needsApproval,
-  approveTicket
+  approveTicket,
+  archiveTicketSessions
 } from '../services/tickets.ts'
 
 /** Ticket-engine tool actions: run through the same HTTP routes as the UI. */
@@ -37,6 +39,24 @@ export async function runTrackerTickets(
   { ctx, config = {}, loadAccounts, fetchImpl = globalThis.fetch }: any
 ): Promise<string> {
   const policy = ticketPolicy(config)
+  if (action === 'ticket_sessions_archive') {
+    const value = await archiveTicketSessions(ctx, config, { dryRun: args?.dryRun === true })
+    const lines = [
+      '# 历史工单会话归档',
+      '',
+      value.dryRun ? '（dryRun：只列出，未执行）' : '已执行（仅本地状态，不写远端）',
+      '会话总数: ' + value.total,
+      value.executed ? '归档成功: ' + value.archived + ' · 失败: ' + value.failed : '',
+      ''
+    ]
+    for (const id of value.ids ?? value.results.map((r: any) => r.sessionId))
+      lines.push(
+        '- ' + id + (value.executed ? (value.results.find((r: any) => r.sessionId === id)?.archived ? ' · archived' : ' · failed') : '')
+      )
+    if (!(value.ids ?? value.results).length) lines.push('(无)')
+    return lines.filter(Boolean).join('\n')
+  }
+
   if (action === 'tickets') {
     const value = await listTickets(ctx, config, { state: String(args.state ?? ''), limit: args.limit })
     const lines = [
@@ -166,6 +186,9 @@ export async function runTrackerTickets(
     await requireHumanAction(ctx, config, exec, action)
     const number = String(args.number ?? '')
     if (!/^\d+$/.test(number)) throw new PlatformError('invalid', 'number (issue number) is required for flow_start')
+    if (args.baseRef !== undefined && args.baseRef !== null && args.baseRef !== '' && !safeBaseRef(args.baseRef)) {
+      throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
+    }
     const actor = { agent: exec?.agent?.id ? String(exec.agent.id) : undefined, callId: exec?.callId ? String(exec.callId) : undefined }
     const policy = policyOf(config)
     const gateway = createWriteGateway({ ctx, config, policy })
@@ -179,6 +202,7 @@ export async function runTrackerTickets(
           project: args.project,
           number,
           dir: args.dir,
+          baseRef: args.baseRef,
           run: args.run === true,
           ...(isDry ? { dryRun: true } : {})
         }
@@ -205,6 +229,9 @@ export async function runTrackerTickets(
   if (action === 'ticket_create') {
     await requireHumanAction(ctx, config, exec, action)
     assertWritePolicy(gov, String(args.platform ?? ''), String(args.project ?? ''))
+    if (args.baseRef !== undefined && args.baseRef !== null && args.baseRef !== '' && !safeBaseRef(args.baseRef)) {
+      throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
+    }
     const created = await createTicket(ctx, config, {
       platform: args.platform,
       project: args.project,
@@ -212,6 +239,7 @@ export async function runTrackerTickets(
       instruction: args.body ?? args.instruction ?? '',
       number: args.number,
       dir: args.dir,
+      baseRef: args.baseRef,
       trigger: 'manual',
       issueUrl: args.issueUrl ?? '',
       execution: args.execution,
@@ -479,8 +507,18 @@ async function runFlowRead(args: any, { ctx, config = {}, loadAccounts, fetchImp
     adapter = buildRegistry(accounts, policyOf(config), { fetchImpl }).adapters.find((a) => a.platform === ticket.platform) ?? null
   } catch {}
   const flow = await loadFlow(adapter, ticket)
+  const checks = ticket.checks && typeof ticket.checks === 'object' ? ticket.checks : null
+  const checksState = String(checks?.state ?? '')
+  // Stage (#7): while the PR is open and the CI wait gate has not settled (or failed/timed out),
+  // surface a dedicated checks stage. Merge stays a human decision, never an automatic step.
+  const derivedStage =
+    checks && ticket.prNumber && ['pending', 'none'].includes(checksState)
+      ? 'checks-waiting'
+      : checks && ['failure', 'error', 'timeout', 'cancelled'].includes(checksState)
+        ? 'checks-failed'
+        : flow.stage
   const lines = [
-    '# flow ' + (flow.ticketId ?? '') + ' · ' + flow.stage,
+    '# flow ' + (flow.ticketId ?? '') + ' · ' + derivedStage,
     '',
     '- issue: ' +
       (flow.number ? flow.platform + ':' + flow.project + ' #' + flow.number : '(none)') +
@@ -504,6 +542,24 @@ async function runFlowRead(args: any, { ctx, config = {}, loadAccounts, fetchImp
         (flow.pr.isDraft ? ' (draft)' : '') +
         (flow.pr.mergeable != null ? ' · mergeable ' + flow.pr.mergeable : '')
       : '- PR: (none yet)',
+    checks
+      ? '- CI: ' +
+        checksState +
+        ' · ' +
+        (Array.isArray(checks.checks) ? checks.checks.length : 0) +
+        ' 项' +
+        (checks.timedOut ? ' · timedOut' : '') +
+        (checks.cancelled ? ' · cancelled' : '') +
+        (checks.at ? ' · ' + String(checks.at).slice(0, 19).replace('T', ' ') : '') +
+        (checks.error ? ' · ' + String(checks.error).slice(0, 200) : '')
+      : '',
+    checks && Array.isArray(checks.checks) && checks.checks.length
+      ? '## CI 检查\n' +
+        checks.checks
+          .slice(0, 20)
+          .map((c: any) => '- [' + String(c?.conclusion || c?.status || '?') + '] ' + String(c?.name ?? '') + (c?.url ? ' · ' + c.url : ''))
+          .join('\n')
+      : '',
     flow.readiness
       ? '- readiness: ' +
         (flow.readiness.ready ? (flow.readiness.uncertain ? 'no known blockers (unknowns present)' : 'ready (advisory)') : 'blocked') +

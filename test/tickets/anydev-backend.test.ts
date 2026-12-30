@@ -146,6 +146,7 @@ test('anydev backend runs worktree/verify/commit on the execution host and never
       ticketsEnabled: true,
       writeEnabled: true,
       agentWrites: true,
+      allowRepos: ['*'],
       ticketVerifyCommand: 'echo verify-ok',
       ticketRepos: ['github:alice/demo'],
       localRoots: [root]
@@ -212,7 +213,14 @@ test('anydev backend fails explicitly when the host is not registered (never fal
     const remoteRepo = makeRepo(root, 'remote-demo')
     const exec = fakeExecHost()
     const { ctx } = remoteCtx(exec, { hosts: [] })
-    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, ticketRepos: ['github:alice/demo'], localRoots: [root] }
+    const config = {
+      ticketsEnabled: true,
+      writeEnabled: true,
+      agentWrites: true,
+      allowRepos: ['*'],
+      ticketRepos: ['github:alice/demo'],
+      localRoots: [root]
+    }
     const { ticket } = await createTicket(ctx, config, {
       platform: 'github',
       project: 'alice/demo',
@@ -239,7 +247,14 @@ test('unsandboxed anydev ticket runs the worker with danger-full-access preset (
     const remoteRepo = makeRepo(root, 'remote-unsb')
     const exec = fakeExecHost()
     const { ctx, presets } = remoteCtx(exec)
-    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, ticketRepos: ['github:alice/demo'], localRoots: [root] }
+    const config = {
+      ticketsEnabled: true,
+      writeEnabled: true,
+      agentWrites: true,
+      allowRepos: ['*'],
+      ticketRepos: ['github:alice/demo'],
+      localRoots: [root]
+    }
     const mk = (id: string, unsandboxed?: boolean) =>
       createTicket(ctx, config, {
         platform: 'github',
@@ -297,7 +312,14 @@ test('runTicket refuses to start an anydev ticket when the environment is no lon
       }
       return originalGet(name)
     }
-    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, ticketRepos: ['github:alice/demo'], localRoots: [root] }
+    const config = {
+      ticketsEnabled: true,
+      writeEnabled: true,
+      agentWrites: true,
+      allowRepos: ['*'],
+      ticketRepos: ['github:alice/demo'],
+      localRoots: [root]
+    }
     const { ticket } = await createTicket(ctx, config, {
       platform: 'github',
       project: 'alice/demo',

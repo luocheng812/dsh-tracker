@@ -129,13 +129,27 @@
 | GET | `/tickets` | 可选 `state`、`limit` | 工单队列与策略 |
 | GET | `/ticket` | `id` | 单张工单 |
 | GET | `/flow` | `id` 或 `platform` + `project` + `number` | 只读 flow 视图 |
-| POST | `/flow/start` | `platform`、`project`、`number`；可选 `dir`、`run`、`dryRun` | 从 open issue 建去重工单并返回 flow；`dryRun` 只返回计划 |
-| POST | `/ticket/create` | `platform`、`project`、`title`；可选 `body`、`number`、`dir`、`run`、`dryRun` | 新建工单；`dryRun` 不写队列 |
+| POST | `/flow/start` | `platform`、`project`、`number`；可选 `dir`、`baseRef`、`run`、`dryRun` | 从 open issue 建去重工单并返回 flow；`dryRun` 只返回计划 |
+| POST | `/ticket/create` | `platform`、`project`、`title`；可选 `body`、`number`、`dir`、`baseRef`、`run`、`dryRun` | 新建工单；`dryRun` 不写队列 |
 | POST | `/ticket/run` | `id` | 启动 queued 工单；`dryRun` 只预览 |
 | POST | `/ticket/cancel` | `id` | 取消工单；安全动作 |
 | POST | `/ticket/retry` | `id`；可选 `run`、`dryRun` | 重试 failed / cancelled / skipped 工单 |
 | POST | `/ticket/poll` | 可选 `platform`、`project`、`run`、`dryRun` | 扫描触发并入队 |
+| POST | `/ticket/message` | `id`、`message`（≤8000）；可选 `requestId` | 向 running 且有 sessionId 的 worker 发送 steer（进入目标 inbox 的下一 step 边界；`requestId` 幂等重放） |
+| POST | `/ticket/help` | `id`、`question`（≤600）；可选 `options`、`context`、`blocking` | worker 发起求助；blocking 时工单转 `waiting_input`（非 blocking 只记 `noted`） |
+| POST | `/ticket/answer` | `id`、`answer`（≤4000）；可选 `by` | 回答 `waiting_input` 工单，runTicket 等待循环将答案 steer 回 worker |
+| POST | `/ticket/plan` | `requirement`；可选 `targets: [{platform, project}]`、`dryRun` | 提交需求到按项目区分的 planner 会话拆工单 |
+| GET | `/router` | — | 读取 Router 会话信息（启用时懒创建并返回 sessionId/leadSessionId/cwd） |
+| POST | `/ticket/sessions/archive` | 可选 `dryRun` | 一次性归档历史工单 worker 会话（只写本机会话归档状态，不写远端）；`dryRun` 只列出会话 id |
 
 工单路由全部要求 `ticketsEnabled: true`。`/ticket/create`、`/ticket/run`、`/ticket/retry`、`/ticket/poll` 与 `/flow/start` 还要求 `writeEnabled` + `allowRepos`；`/ticket/cancel` 不受写门控。`/flow` 与 `/tickets`、`/ticket` 是只读。
 
+`ticket_create` 还接受 `execution: { backend: 'local'|'anydev', envId?, execHandle?, cwd?, baseBranch?, unsandboxed? }`、`dependsOn: ['tkt-...']`；`ticket_run` 支持 `force: true` 跳过未完成依赖检查（默认未满足返回 409 `conflict`）。`execution` 为 anydev 时创建阶段调用 dsh-anydev 只读 `/api/dsh-anydev/resolve` 补全 `execHandle` 与 `envStatus`/`expectedStopTime`快照，运行前再次校验，环境不可用显式失败、不回退本地。
+
+`baseRef` 是可选的 worktree 起始 ref（如 `origin/main`），由 `safeBaseRef` 校验；非法或无法解析时回落默认 base 并记 warning。`ticketWaitForChecks` 开启后，`ticketAutoPr` 创建的 PR 会用与 `pull_checks` 相同的只读适配器能力轮询 CI，结果写入工单 `checks` 字段与 flow 阶段（`checks-waiting` / `checks-failed`）；只记 warning，不影响工单状态，也从不自动合并。
+
 类型与事件字段的完整定义见 `src/shared/contracts.ts` 与 `src/host/services/ticket-store.ts`。
+
+## 相关文档
+
+文档索引以 [README.md](../README.md) 的「文档导航」为准。

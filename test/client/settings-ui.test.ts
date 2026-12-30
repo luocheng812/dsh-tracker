@@ -103,9 +103,10 @@ test('settings page renders token status without echoing the stored token, and t
     assert.match(text, /agentWrites/)
     assert.match(text, /dry-run/)
     assert.match(text, /TRACKER_GITHUB_TOKEN/)
-    const checkboxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
-    assert.ok(checkboxes.length >= 2)
-    assert.equal(checkboxes[0].checked, false)
+    // Copied from the official Switch primitive: toggles are buttons with role=switch/aria-checked.
+    const switches = [...ui.container.querySelectorAll('button[role=switch]')]
+    assert.ok(switches.length >= 2)
+    assert.equal(switches[0].getAttribute('aria-checked'), 'false')
     assert.ok(ui.container.querySelectorAll('input[type=password]').length >= 2)
   } finally {
     await ui.unmount()
@@ -115,8 +116,8 @@ test('settings page renders token status without echoing the stored token, and t
 test('settings page saves policy: toggles writeEnabled and parses allowRepos/allowHosts lines', async () => {
   const { ui, calls } = await openSettings()
   try {
-    const boxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
-    await ui.click(boxes[0])
+    const switches = [...ui.container.querySelectorAll('button[role=switch]')]
+    await ui.click(switches[0])
     const textareas = [...ui.container.querySelectorAll('textarea')]
     assert.ok(textareas.length >= 2)
     await ui.setValue(textareas[0], 'alice/demo\n bob/thing ')
@@ -180,8 +181,8 @@ test('settings page surfaces a save error message', async () => {
       return routeTable({ 'GET settings': () => settingsPayload() })(url, init)
     })
     await ui.render(ui.registrations['settings.section'], { id: 'dsh-tracker' })
-    const boxes = [...ui.container.querySelectorAll('input[type=checkbox]')]
-    await ui.click(boxes[0])
+    const switches = [...ui.container.querySelectorAll('button[role=switch]')]
+    await ui.click(switches[0])
     await ui.clickButton('保存设置')
     await ui.flush()
     assert.match(ui.text(), /保存失败/)
@@ -287,5 +288,31 @@ test('settings policy save includes gongfeng config and English UI labels it Gon
     assert.equal(en.ui.container.querySelector('input[aria-label="Gongfeng token"]') !== null, true)
   } finally {
     await en.ui.unmount()
+  }
+})
+
+test('settings page exposes the CI wait gate switch + two numeric fields and saves them', async () => {
+  const { ui, calls } = await openSettings({
+    'GET settings': () => ({
+      ...settingsPayload(),
+      values: { ...settingsPayload().values, ticketWaitForChecks: true, ticketChecksTimeoutSec: 900, ticketChecksIntervalSec: 20 }
+    })
+  })
+  try {
+    const text = ui.text()
+    assert.match(text, /等待 PR 的 CI 检查/)
+    assert.match(text, /CI 等待超时/)
+    assert.match(text, /CI 轮询间隔/)
+    const numbers = [...ui.container.querySelectorAll('input[type=number]')]
+    assert.ok(numbers.some((el: any) => el.value === '900'))
+    assert.ok(numbers.some((el: any) => el.value === '20'))
+    await ui.clickButton('保存设置')
+    await ui.flush()
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].ticketWaitForChecks, true)
+    assert.equal(calls[0].ticketChecksTimeoutSec, 900)
+    assert.equal(calls[0].ticketChecksIntervalSec, 20)
+  } finally {
+    await ui.unmount()
   }
 })

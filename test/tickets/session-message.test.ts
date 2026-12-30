@@ -33,7 +33,7 @@ function mkTicket(ctx: any, config: any, id: string) {
 }
 
 test('steer sends text to a running worker and records messageId', async () => {
-  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, allowRepos: ['*'] }
   const prompts: any[] = []
   const controller = {
     async resolveAgent(id: string) {
@@ -181,7 +181,7 @@ test('ticket/message route steers a running worker and disables non-running tick
     },
     __stateDir: state
   }
-  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true }
+  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, allowRepos: ['*'] }
   const { routes } = createRoutes({ ctx, config, loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
   const call = async (path: string, init: any = {}) => {
     const route = routes.find((r: any) => r.path.endsWith('/' + path))

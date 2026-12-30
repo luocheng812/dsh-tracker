@@ -20,7 +20,9 @@ const {
   recoverTickets,
   pumpTickets,
   pruneSeen,
-  pollTicketTriggers
+  pollTicketTriggers,
+  getTicket,
+  archiveTicketSessions
 } = await import('../../src/host/services/tickets.ts')
 const { clearScanCache } = await import('../../src/host/services/localgit.ts')
 
@@ -45,9 +47,19 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** Build a fake ctx whose sessionController simulates a worker that edits the worktree and reports. */
-function fakeWorkerCtx({ onPrompt, endReason, permissionPresets }: any = {}): any {
+function fakeWorkerCtx({ onPrompt, endReason, permissionPresets, workspaceRegistry, archiveSessionError }: any = {}): any {
   const sessions = new Map()
   const presetCalls: any[] = []
+  const archiveCalls: any[] = []
+  const registry =
+    workspaceRegistry === false
+      ? null
+      : (workspaceRegistry ?? {
+          async archiveSession(sessionId: string) {
+            archiveCalls.push(sessionId)
+            if (archiveSessionError) throw new Error(archiveSessionError)
+          }
+        })
   const controller = {
     async create(request: any) {
       sessions.set(request.sessionId, { cwd: request.cwd, agentPreset: request.agentPreset, events: [] })
@@ -85,6 +97,7 @@ function fakeWorkerCtx({ onPrompt, endReason, permissionPresets }: any = {}): an
   const ctx: any = {
     get(name: string) {
       if (name === 'sessionController') return controller
+      if (name === 'workspaceRegistry') return registry
       if (name === 'permissionPresets') {
         if (permissionPresets === false) return null
         return {
@@ -99,7 +112,7 @@ function fakeWorkerCtx({ onPrompt, endReason, permissionPresets }: any = {}): an
     __stateDir: process.env.TRACKER_STATE_DIR,
     sessions
   }
-  return { ctx, sessions, presetCalls }
+  return { ctx, sessions, presetCalls, archiveCalls }
 }
 
 test('ticketPolicy defaults are all off; ticket create refuses without ticketsEnabled', async () => {
@@ -188,6 +201,7 @@ test('runTicket: worktree worker → commit → draft PR → result comment, tic
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       agentWrites: true,
       ticketAutoPr: true,
       ticketRepos: ['alice/demo'],
@@ -258,7 +272,7 @@ test('runTicket: worktree worker → commit → draft PR → result comment, tic
 test('runTicket without ticketsEnabled refuses; a missing checkout fails the ticket with a clear error', async () => {
   const { ctx } = fakeWorkerCtx()
   ctx.__stateDir = process.env.TRACKER_STATE_DIR + '-missing'
-  const config = { ticketsEnabled: true, writeEnabled: true, localRoots: [os.tmpdir()] }
+  const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], localRoots: [os.tmpdir()] }
   const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'no/such-repo-xyz', title: 'Missing repo' })
   const failed = await runTicket(ctx, config, ticket.id, {})
   assert.equal(failed.state, 'failed')
@@ -306,6 +320,7 @@ test('pollTicketRepo enqueues label and mention triggers once, skipping bot/own 
   const config = {
     ticketsEnabled: true,
     writeEnabled: true,
+    allowRepos: ['*'],
     ticketLabels: ['dsh-fix'],
     ticketMentions: ['@dsh'],
     ticketRepos: ['alice/demo']
@@ -361,7 +376,13 @@ test('ticket routes: list/create/run/cancel/retry/poll with the shared route fac
   const state = process.env.TRACKER_STATE_DIR + '-routes'
   fs.rmSync(state, { recursive: true, force: true })
   const ctx = { get: () => null, __stateDir: state }
-  const config = { ticketsEnabled: true, writeEnabled: true, ticketLabels: ['dsh-fix'], ticketRepos: ['github:alice/demo'] }
+  const config = {
+    ticketsEnabled: true,
+    writeEnabled: true,
+    allowRepos: ['*'],
+    ticketLabels: ['dsh-fix'],
+    ticketRepos: ['github:alice/demo']
+  }
   const { routes } = createRoutes({ ctx, config, loadAccounts: async () => [], fetchImpl: async () => json({}) })
   const call = async (path: string, init: any = {}) => {
     const route = routes.find((r: any) => r.path.endsWith('/' + path.split('?')[0]))
@@ -421,7 +442,7 @@ test('a worker turn that ends with error/aborted is a failed ticket, not done, a
     const repo = makeRepo(root, 'demo')
     const { ctx } = fakeWorkerCtx({ endReason: { kind: 'error', message: 'provider exploded' } })
     ctx.__stateDir = state
-    const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, localRoots: [root] }
+    const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], agentWrites: true, localRoots: [root] }
     const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Turn fails', dir: repo })
     const out = await runTicket(ctx, config, ticket.id, {})
     assert.equal(out.state, 'failed')
@@ -473,7 +494,7 @@ test('pumpTickets only runs when ticketAutoRun is on, takes the oldest queued ti
   assert.equal(off.ticket.state, 'queued')
   // With ticketAutoRun on but no sessionController the queued ticket will fail; it must still be
   // picked as the oldest queued one, exactly once while it is scheduled.
-  const config = { ticketsEnabled: true, ticketAutoRun: true, writeEnabled: true }
+  const config = { ticketsEnabled: true, ticketAutoRun: true, writeEnabled: true, allowRepos: ['*'] }
   const res = await pumpTickets(ctx, config)
   assert.deepEqual(res.started, [off.ticket.id])
   const again = await pumpTickets(ctx, config)
@@ -505,7 +526,7 @@ test('runTicket queued->running is atomic: a racing caller gets conflict and onl
     const repo = makeRepo(root, 'demo')
     const { ctx, sessions } = fakeWorkerCtx()
     ctx.__stateDir = state
-    const config = { ticketsEnabled: true, writeEnabled: true, localRoots: [root] }
+    const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], localRoots: [root] }
     const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Race', dir: repo })
     const results = await Promise.allSettled([runTicket(ctx, config, ticket.id, {}), runTicket(ctx, config, ticket.id, {})])
     const fulfilled = results.filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
@@ -543,6 +564,7 @@ test('a cancel arriving during PR creation is not overwritten by done: ticket st
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       agentWrites: true,
       ticketAutoPr: true,
       ticketRepos: ['alice/demo'],
@@ -753,6 +775,7 @@ test('pollTicketTriggers aggregates created/tickets/scanned across repos and iso
   const config = {
     ticketsEnabled: true,
     writeEnabled: true,
+    allowRepos: ['*'],
     ticketLabels: ['dsh-fix'],
     ticketRepos: ['github:alice/demo', 'github:alice/broken']
   }
@@ -821,7 +844,7 @@ test('write gate: ticket routes require writeEnabled + allowRepos, dryRun has no
   // dryRun on create returns a plan and does not write tickets.json
   ;({ routes } = createRoutes({
     ctx,
-    config: { ticketsEnabled: true, writeEnabled: true },
+    config: { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] },
     loadAccounts: async () => [],
     fetchImpl: async () => json({})
   }))
@@ -834,7 +857,7 @@ test('write gate: ticket routes require writeEnabled + allowRepos, dryRun has no
   // config-level dryRun=true: same plan-only behaviour for create; run/retry/poll preview without mutating.
   ;({ routes } = createRoutes({
     ctx,
-    config: { ticketsEnabled: true, writeEnabled: true, dryRun: true },
+    config: { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], dryRun: true },
     loadAccounts: async () => [],
     fetchImpl: async () => json({})
   }))
@@ -864,6 +887,7 @@ test('write gate: dryRun + ticketAutoPr never pushes, opens a PR or comments; lo
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       ticketAutoPr: true,
       dryRun: true,
       ticketRepos: ['alice/demo'],
@@ -930,6 +954,7 @@ test('write gate: a non-dryRun autoPr push is audited as ticket.push', async () 
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       ticketAutoPr: true,
       ticketRepos: ['alice/demo'],
       localRoots: [root],
@@ -970,7 +995,7 @@ test('dir must be inside localRoots: create, dryRun plan and legacy ticket resol
     const { ctx } = fakeWorkerCtx()
     ctx.__stateDir = root + '-state'
     fs.rmSync(ctx.__stateDir, { recursive: true, force: true })
-    const config = { ticketsEnabled: true, writeEnabled: true, localRoots: [root] }
+    const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], localRoots: [root] }
     await assert.rejects(
       () => createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'Escape', dir: outside }),
       (error: any) => error.code === 'forbidden'
@@ -1021,6 +1046,7 @@ test('background poller/pump obey the same write gate and dryRun; queueTicketRun
   const on = {
     ticketsEnabled: true,
     writeEnabled: true,
+    allowRepos: ['*'],
     ticketLabels: ['dsh-fix'],
     ticketRepos: ['github:alice/demo'],
     ticketAutoRun: true
@@ -1064,6 +1090,7 @@ test('mention tickets are untrusted: they stay queued under ticketAutoRun/pump/p
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       ticketAutoRun: true,
       ticketAutoPr: false,
       ticketMentions: ['@dsh'],
@@ -1190,10 +1217,12 @@ test('label-triggered and manual tickets stay trusted: pump starts them; manual 
     { platform: 'github', project: 'alice/demo', title: 'M', trigger: 'mention', number: 4, commentId: 'c9' }
   )
   assert.equal(mention.ticket.approved, false)
-  const still = await retryTicket(ctx, { ticketsEnabled: true, writeEnabled: true }, mention.ticket.id).catch((error) => error)
+  const still = await retryTicket(ctx, { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] }, mention.ticket.id).catch(
+    (error) => error
+  )
   assert.ok(still instanceof Error, 'a queued mention ticket is not retryable')
   await assert.rejects(
-    () => runTicket(ctx, { ticketsEnabled: true, writeEnabled: true }, mention.ticket.id, {}),
+    () => runTicket(ctx, { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'] }, mention.ticket.id, {}),
     (error: any) => error.code === 'forbidden' && /needs explicit approval/.test(error.message)
   )
 })
@@ -1231,6 +1260,7 @@ test('autoPr body carries Closes #N on GitHub and bases the worktree on a freshl
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       ticketAutoPr: true,
       ticketRepos: ['alice/demo'],
       localRoots: [root],
@@ -1291,6 +1321,7 @@ test('ticketCleanup: done removes worktree + local branch when a PR exists, and 
       const config = {
         ticketsEnabled: true,
         writeEnabled: true,
+        allowRepos: ['*'],
         ticketAutoPr: variant === 'with-pr',
         ticketCleanup: true,
         ticketRepos: ['alice/demo'],
@@ -1358,6 +1389,7 @@ test('ticketVerifyCommand: a failing gate fails the ticket BEFORE commit/push/PR
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       ticketAutoPr: true,
       ticketRepos: ['alice/demo'],
       localRoots: [root],
@@ -1420,6 +1452,7 @@ test('ticketVerifyCommand: a passing gate records verification, allows the commi
     const config = {
       ticketsEnabled: true,
       writeEnabled: true,
+      allowRepos: ['*'],
       ticketAutoPr: true,
       ticketRepos: ['alice/demo'],
       localRoots: [root],
@@ -1465,6 +1498,7 @@ test('M1: a blocking help request switches to waiting_input without waiting for 
       ticketsEnabled: true,
       writeEnabled: true,
       agentWrites: true,
+      allowRepos: ['*'],
       localRoots: [root],
       ticketTimeoutSec: 30,
       ticketHelpTimeoutSec: 30
@@ -1553,5 +1587,375 @@ test('M1: a blocking help request switches to waiting_input without waiting for 
     fs.rmSync(root, { recursive: true, force: true })
     fs.rmSync(state, { recursive: true, force: true })
     clearScanCache()
+  }
+})
+
+test('ticket worker session is archived when the ticket settles', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-archive-'))
+  const state = root + '-state'
+  try {
+    const repo = makeRepo(root, 'demo')
+    const { ctx, archiveCalls } = fakeWorkerCtx()
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], ticketCleanup: false, localRoots: [root] }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'archive me', dir: repo })
+    const done: any = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [], fetchImpl: async () => new Response('{}') })
+    assert.equal(done.state, 'done', done.error)
+    assert.equal(archiveCalls.length, 1, 'the official workspaceRegistry.archiveSession is called once')
+    const settled: any = await getTicket(ctx, config, ticket.id)
+    assert.equal(settled.sessionArchive.archived, true)
+    assert.equal(settled.sessionArchive.sessionId, done.sessionId)
+    assert.ok(settled.history.some((h: any) => String(h.note).includes('worker session archived')))
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('ticketArchiveSession=false leaves the session alone; archive failure only warns', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-archive-off-'))
+  const state = root + '-state'
+  try {
+    const repo = makeRepo(root, 'demo')
+    const off = fakeWorkerCtx()
+    off.ctx.__stateDir = state
+    const configOff = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], ticketArchiveSession: false, localRoots: [root] }
+    const offCreated = await createTicket(off.ctx, configOff, {
+      platform: 'github',
+      project: 'alice/demo',
+      title: 'keep session',
+      dir: repo
+    })
+    await runTicket(off.ctx, configOff, offCreated.ticket.id, {})
+    assert.equal(off.archiveCalls.length, 0)
+
+    const failing = fakeWorkerCtx({ archiveSessionError: 'workspace/session-active' })
+    failing.ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], localRoots: [root] }
+    const created = await createTicket(failing.ctx, config, {
+      platform: 'github',
+      project: 'alice/demo',
+      title: 'archive fails',
+      dir: repo
+    })
+    const done: any = await runTicket(failing.ctx, config, created.ticket.id, {})
+    assert.equal(done.state, 'done', 'archive failure must not fail the ticket')
+    const settled: any = await getTicket(failing.ctx, config, created.ticket.id)
+    assert.equal(settled.state, 'done')
+    assert.equal(settled.sessionArchive.archived, false)
+    assert.match(String(settled.warning), /session archive failed/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('archive is best-effort when the workspace registry is unavailable in the composition', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-archive-noreg-'))
+  const state = root + '-state'
+  try {
+    const repo = makeRepo(root, 'demo')
+    const { ctx } = fakeWorkerCtx({ workspaceRegistry: false })
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], localRoots: [root] }
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'no registry', dir: repo })
+    const done: any = await runTicket(ctx, config, ticket.id, {})
+    assert.equal(done.state, 'done', done.error)
+    const settled: any = await getTicket(ctx, config, ticket.id)
+    assert.equal(settled.sessionArchive.archived, false)
+    assert.match(String(settled.warning), /session archive failed: workspaceRegistry unavailable/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+test('archiveTicketSessions archives every settled ticket session once, dryRun has no side effects', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-batch-'))
+  const state = root + '-state'
+  try {
+    const repo = makeRepo(root, 'demo')
+    const { ctx, archiveCalls } = fakeWorkerCtx()
+    ctx.__stateDir = state
+    const config = { ticketsEnabled: true, writeEnabled: true, allowRepos: ['*'], ticketArchiveSession: false, localRoots: [root] }
+    const a = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'a', dir: repo })
+    await runTicket(ctx, config, a.ticket.id, {})
+    const b = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'b', dir: repo })
+    await runTicket(ctx, config, b.ticket.id, {})
+    assert.equal(archiveCalls.length, 0, 'per-ticket archive was disabled')
+    const dry = await archiveTicketSessions(ctx, config, { dryRun: true })
+    assert.equal(dry.dryRun, true)
+    assert.equal(dry.executed, false)
+    assert.equal(dry.total, 2)
+    assert.equal(archiveCalls.length, 0)
+    const out = await archiveTicketSessions(ctx, config)
+    assert.equal(out.executed, true)
+    assert.equal(out.total, 2)
+    assert.equal(out.archived, 2)
+    assert.equal(out.failed, 0)
+    assert.equal(archiveCalls.length, 2)
+    const again = await archiveTicketSessions(ctx, config)
+    assert.equal(again.total, 2)
+    assert.equal(again.archived, 2, 'idempotent: archiveSession accepts already-archived ids')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+})
+
+/** Shared fixture for the CI wait gate tests: a real git repo + bare origin and a fake worker. */
+function ciGateFixture(name: string) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ph-ticket-ci-' + name + '-'))
+  const state = root + '-state'
+  fs.rmSync(state, { recursive: true, force: true })
+  const repo = makeRepo(root, 'demo')
+  const bare = path.join(root, 'demo-remote.git')
+  fs.mkdirSync(bare, { recursive: true })
+  git(bare, ['init', '--bare', '-q'])
+  git(repo, ['remote', 'add', 'origin', bare])
+  clearScanCache()
+  const { ctx } = fakeWorkerCtx({
+    onPrompt(rec: any) {
+      fs.writeFileSync(path.join(rec.cwd, 'FIX.txt'), 'fixed\n')
+    }
+  })
+  ctx.__stateDir = state
+  const config: any = {
+    ticketsEnabled: true,
+    writeEnabled: true,
+    allowRepos: ['*'],
+    agentWrites: true,
+    ticketAutoPr: true,
+    ticketWaitForChecks: true,
+    ticketChecksTimeoutSec: 60,
+    ticketChecksIntervalSec: 10,
+    ticketRepos: ['alice/demo'],
+    localRoots: [root],
+    ticketTimeoutSec: 60
+  }
+  const cleanup = () => {
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(state, { recursive: true, force: true })
+    clearScanCache()
+  }
+  return { ctx, config, repo, state, cleanup }
+}
+
+/** GitHub adapter getPullChecks fetch stub: returns the PR head sha and check-runs/statuses. */
+function ciFetchImpl(checkRuns: any[], calls: string[] = []) {
+  return async (url: any, init: any = {}) => {
+    const u = String(url)
+    const method = init.method ?? 'GET'
+    calls.push(method + ' ' + u)
+    if (method === 'POST' && u.endsWith('/pulls'))
+      return json({ number: 77, title: 'PR', state: 'open', html_url: 'https://github.com/alice/demo/pull/77' }, 201)
+    if (method === 'POST' && /\/issues\/\d+\/comments$/.test(u)) return json({ id: 9, html_url: 'https://x/#issuecomment-9' }, 201)
+    if (/\/pulls\/77$/.test(u))
+      return json({ number: 77, state: 'open', draft: true, head: { ref: 'fix', sha: 'abc' }, base: { ref: 'main', sha: 'def' } })
+    if (u.includes('/commits/abc/check-runs')) return json({ total_count: checkRuns.length, check_runs: checkRuns })
+    if (u.includes('/commits/abc/status')) return json({ state: 'success', statuses: [] })
+    if (u.includes('/branches/main/protection')) return json({}, 404)
+    if (u.endsWith('/user')) return json({ login: 'alice' })
+    return json({})
+  }
+}
+
+test('CI wait gate: successful checks are recorded on the ticket without merging or flipping done', async () => {
+  const { ctx, config, repo, cleanup } = ciGateFixture('success')
+  try {
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'CI ok', dir: repo })
+    const posts: string[] = []
+    const fetchImpl = ciFetchImpl(
+      [{ id: 1, name: 'ci', status: 'completed', conclusion: 'success', details_url: 'https://ci.example/1' }],
+      posts
+    )
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'done', done.error + ' | ' + done.warning)
+    assert.equal(done.prNumber, 77)
+    assert.equal(done.checks.state, 'success')
+    assert.equal(done.checks.checks.length, 1)
+    assert.equal(done.checks.checks[0].name, 'ci')
+    assert.equal(done.checks.checks[0].conclusion, 'success')
+    assert.ok(done.checks.at)
+    assert.equal(done.checks.timedOut, false)
+    assert.ok(done.history.some((h: any) => /CI checks success/.test(h.note)))
+    assert.ok(!String(done.warning ?? '').includes('CI checks'), 'a successful gate adds no CI warning')
+    assert.ok(
+      posts.some((p) => p.includes('/commits/abc/check-runs')),
+      'the read-only pull_checks capability was polled'
+    )
+    assert.ok(!posts.some((p) => /PUT .*\/pulls\/\d+\/merge/.test(p)), 'never merges')
+  } finally {
+    cleanup()
+  }
+})
+
+test('CI wait gate: failure only warns, ticket stays done and history records it', async () => {
+  const { ctx, config, repo, cleanup } = ciGateFixture('failure')
+  try {
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'CI fails', dir: repo })
+    const fetchImpl = ciFetchImpl([{ id: 1, name: 'ci', status: 'completed', conclusion: 'failure' }])
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'done', 'a failed CI gate must NEVER flip done to failed')
+    assert.equal(done.checks.state, 'failure')
+    assert.match(String(done.warning), /CI checks failure/)
+    assert.ok(done.history.some((h: any) => /CI checks failure/.test(h.note)))
+  } finally {
+    cleanup()
+  }
+})
+
+test('CI wait gate: dryRun skips polling entirely', async () => {
+  const { ctx, config, repo, cleanup } = ciGateFixture('dryrun')
+  try {
+    config.dryRun = true
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'CI dry', dir: repo })
+    const posts: string[] = []
+    const fetchImpl = ciFetchImpl([{ id: 1, name: 'ci', status: 'completed', conclusion: 'success' }], posts)
+    const done = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.equal(done.state, 'done')
+    assert.ok(!done.checks, 'checks must not be recorded when the gate was skipped')
+    assert.ok(!posts.some((p) => p.includes('/check-runs')), 'no CI polling in dryRun')
+  } finally {
+    cleanup()
+  }
+})
+
+test('CI wait gate: a cancel during polling aborts without overwriting cancelled with done', async () => {
+  const { ctx, config, repo, cleanup } = ciGateFixture('cancel')
+  try {
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'CI cancel', dir: repo })
+    let polls = 0
+    const fetchImpl = async (url: any, init: any = {}) => {
+      const u = String(url)
+      if ((init.method ?? 'GET') === 'POST' && u.endsWith('/pulls'))
+        return json({ number: 77, state: 'open', html_url: 'https://github.com/alice/demo/pull/77' }, 201)
+      if (u.includes('/commits/abc/check-runs')) {
+        polls++
+        if (polls === 2) await cancelTicket(ctx, config, ticket.id)
+        return json({ total_count: 1, check_runs: [{ id: 1, name: 'ci', status: 'in_progress', conclusion: null }] })
+      }
+      if (/\/pulls\/77$/.test(u)) return json({ number: 77, head: { sha: 'abc' }, base: { ref: 'main' } })
+      if (u.includes('/commits/abc/status')) return json({ state: 'pending', statuses: [] })
+      if (u.includes('/branches/main/protection')) return json({}, 404)
+      if (u.endsWith('/user')) return json({ login: 'alice' })
+      return json({})
+    }
+    const settled = await runTicket(ctx, config, ticket.id, { loadAccounts: async () => [{ platform: 'github', token: 't' }], fetchImpl })
+    assert.ok(polls >= 2, 'the gate polled more than once before the cancel')
+    assert.equal(settled.state, 'cancelled')
+    assert.ok(settled.checks.cancelled === true || settled.checks.state === 'cancelled')
+    assert.ok(settled.history.some((h: any) => /cancelled/.test(h.note)))
+  } finally {
+    cleanup()
+  }
+})
+
+test('CI wait gate: timeout is bounded, records timedOut and only warns (ticket stays done)', async () => {
+  const { ctx, config, repo, cleanup } = ciGateFixture('timeout')
+  try {
+    config.ticketChecksTimeoutSec = 60
+    config.ticketChecksIntervalSec = 10
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'CI timeout', dir: repo })
+    let polls = 0
+    const adapter = {
+      platform: 'github',
+      async getPullChecks() {
+        polls++
+        return { state: 'pending', sha: 'abc', checks: [{ name: 'ci', status: 'in_progress', conclusion: null }] }
+      }
+    }
+    const started = Date.now()
+    // 60s floor would make the suite too slow: call the helper directly with 1s/0s bounds.
+    const { waitForTicketChecks } = await import('../../src/host/services/ticket-runner.ts')
+    const result = await waitForTicketChecks(
+      ctx,
+      config,
+      { getRegistry: async () => ({ byPlatform: () => adapter }) },
+      ticket,
+      { number: 77 },
+      {
+        timeoutSec: 1,
+        intervalSec: 1,
+        isCancelled: async () => false
+      }
+    )
+    assert.equal(result.state, 'timeout')
+    assert.equal(result.timedOut, true)
+    assert.ok(polls >= 1 && polls <= 3, 'polling is bounded: ' + polls)
+    assert.ok(Date.now() - started < 5000, 'await with timeout, no infinite loop')
+    assert.equal(result.checks.length, 1)
+  } finally {
+    cleanup()
+  }
+})
+
+test('CI wait gate config: ticketPolicy defaults and bounds for the three new keys', () => {
+  const base = ticketPolicy({})
+  assert.equal(base.waitForChecks, false)
+  assert.equal(base.checksTimeoutSec, 600)
+  assert.equal(base.checksIntervalSec, 30)
+  assert.equal(ticketPolicy({ ticketWaitForChecks: true, ticketChecksTimeoutSec: 120, ticketChecksIntervalSec: 15 }).checksTimeoutSec, 120)
+  assert.equal(ticketPolicy({ ticketChecksTimeoutSec: 1 }).checksTimeoutSec, 60, 'timeout clamped to 60s floor')
+  assert.equal(ticketPolicy({ ticketChecksTimeoutSec: 99999 }).checksTimeoutSec, 3600)
+  assert.equal(ticketPolicy({ ticketChecksIntervalSec: 1 }).checksIntervalSec, 10)
+  assert.equal(ticketPolicy({ ticketChecksIntervalSec: 9999 }).checksIntervalSec, 300)
+})
+
+test('baseRef: a safe explicit ref starts the worktree from it and is recorded on worktree', async () => {
+  const { ctx, config, repo, cleanup } = ciGateFixture('baseref-ok')
+  try {
+    // Create a second branch with its own commit and use it as the explicit start ref.
+    git(repo, ['branch', 'release/1.2'])
+    const baseSha = git(repo, ['rev-parse', 'HEAD'])
+    config.ticketWaitForChecks = false
+    const { ticket } = await createTicket(ctx, config, {
+      platform: 'github',
+      project: 'alice/demo',
+      title: 'Explicit base',
+      dir: repo,
+      baseRef: 'release/1.2'
+    })
+    assert.equal(ticket.baseRef, 'release/1.2')
+    const done = await runTicket(ctx, config, ticket.id, {})
+    assert.equal(done.state, 'done', done.error)
+    assert.equal(done.worktree.baseRef, 'release/1.2')
+    assert.equal(done.worktree.baseSource, 'baseRef:')
+    assert.equal(done.worktree.baseSha, baseSha)
+    assert.match(String(done.history.find((h: any) => /worktree/.test(h.note))?.note ?? ''), /baseRef:release\/1\.2/)
+  } finally {
+    cleanup()
+  }
+})
+
+test('baseRef: unsafe refs are rejected by createTicket and fall back with a warning on a legacy ticket', async () => {
+  const { ctx, config, repo, cleanup } = ciGateFixture('baseref-bad')
+  try {
+    config.ticketWaitForChecks = false
+    for (const bad of ['../etc', '-x', 'a/../b', 'a\\b', 'a b', 'a?b', 'a#b', 'a%b', '']) {
+      if (!bad) continue
+      await assert.rejects(
+        () => createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'bad ref', dir: repo, baseRef: bad }),
+        (error: any) => error.code === 'invalid' || error.code === 'forbidden'
+      )
+    }
+    // A legacy/queue-created ticket with an unsafe value falls back to the default base.
+    const { ticket } = await createTicket(ctx, config, { platform: 'github', project: 'alice/demo', title: 'legacy bad ref', dir: repo })
+    const file = path.join(ctx.__stateDir, 'tickets.json')
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+    data.tickets.find((t: any) => t.id === ticket.id).baseRef = '../../etc/passwd'
+    fs.writeFileSync(file, JSON.stringify(data))
+    const done = await runTicket(ctx, config, ticket.id, {})
+    assert.equal(done.state, 'done', done.error)
+    assert.notEqual(done.worktree.baseRef, '../../etc/passwd')
+    assert.match(String(done.warning), /baseRef ignored: not a safe ref/)
+    assert.ok(done.worktree.baseRef)
+    assert.ok(done.worktree.baseSource)
+  } finally {
+    cleanup()
   }
 })

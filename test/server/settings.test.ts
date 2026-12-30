@@ -496,3 +496,52 @@ test('POST settings saves router/concurrency/help-timeout keys and validates the
   )
   assert.equal(bad2.status, 400)
 })
+
+test('GET/POST settings expose the CI wait gate keys, validate their ranges and save them', async () => {
+  const seen: any[] = []
+  const editor = {
+    async edit(_entry: any, change: any) {
+      seen.push(change({ writeEnabled: true }, {}))
+    }
+  }
+  const route = setup({
+    config: {
+      writeEnabled: true,
+      ticketWaitForChecks: true,
+      ticketChecksTimeoutSec: 900,
+      ticketChecksIntervalSec: 20
+    },
+    editor
+  })
+  const got = await (await route.fetch(new Request(BASE))).json()
+  assert.equal(got.value.values.ticketWaitForChecks, true)
+  assert.equal(got.value.values.ticketChecksTimeoutSec, 900)
+  assert.equal(got.value.values.ticketChecksIntervalSec, 20)
+  const bad = async (body: any, re: RegExp) => {
+    const res = await route.fetch(
+      new Request(BASE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    )
+    assert.equal(res.status, 400, JSON.stringify(body))
+    assert.match((await res.json()).error.message, re)
+  }
+  await bad({ ticketWaitForChecks: 'yes' }, /ticketWaitForChecks must be a boolean/)
+  await bad({ ticketChecksTimeoutSec: 5 }, /ticketChecksTimeoutSec/)
+  await bad({ ticketChecksTimeoutSec: 99999 }, /ticketChecksTimeoutSec/)
+  await bad({ ticketChecksIntervalSec: 1 }, /ticketChecksIntervalSec/)
+  await bad({ ticketChecksIntervalSec: 9999 }, /ticketChecksIntervalSec/)
+  assert.equal(seen.length, 0)
+  const ok = await route.fetch(
+    new Request(BASE, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ticketWaitForChecks: true, ticketChecksTimeoutSec: 120, ticketChecksIntervalSec: 15 })
+    })
+  )
+  assert.equal(ok.status, 200)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].ticketWaitForChecks, true)
+  assert.equal(seen[0].ticketChecksTimeoutSec, 120)
+  assert.equal(seen[0].ticketChecksIntervalSec, 15)
+  const { EDITABLE_KEYS } = await import('../../src/host/services/settings.ts')
+  for (const key of ['ticketWaitForChecks', 'ticketChecksTimeoutSec', 'ticketChecksIntervalSec']) assert.ok(EDITABLE_KEYS.includes(key))
+})

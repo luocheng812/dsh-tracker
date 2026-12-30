@@ -4,7 +4,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { stateDir } from './governance.ts'
 import { PlatformError } from '../platforms/errors.ts'
-import { TICKET_TRIGGERS, ticketPolicy, validTicketProject } from '../domain/ticket-policy.ts'
+import { TICKET_TRIGGERS, safeBaseRef, ticketPolicy, validTicketProject } from '../domain/ticket-policy.ts'
 import { dirWithinScanRoots } from './localgit.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import { normalizeTicketExecution } from '../domain/execution.ts'
@@ -40,6 +40,8 @@ export interface Ticket {
   issueUrl: string
   instructionSource?: string
   dir?: string
+  /** Optional explicit worktree start ref (e.g. origin/main); validated by safeBaseRef. */
+  baseRef?: string | null
   author: string
   dryRun: boolean
   requiresApproval: boolean
@@ -208,6 +210,12 @@ async function resolveAnydevPlacement(ctx: any, input: any): Promise<{ execution
   return { execution: next, ...(warning ? { warning } : {}) }
 }
 
+/** Fail closed on an explicitly requested but unsafe start ref, instead of silently ignoring it. */
+function assertSafeBaseRef(baseRef: unknown): void {
+  if (baseRef === undefined || baseRef === null || baseRef === '') return
+  if (!safeBaseRef(baseRef)) throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
+}
+
 /** Record one new ticket (deduped by triggerKey). Returns { ticket, replayed }. */
 export async function createTicket(ctx: any, config: any = {}, input: any = {}): Promise<any> {
   const policy = ticketPolicy(config)
@@ -237,6 +245,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
     .trim()
     .slice(0, 300)
   if (!title) throw new PlatformError('invalid', 'title is required for a ticket')
+  assertSafeBaseRef(input.baseRef)
   // dir is a local repository hint, not an arbitrary path: it must be an absolute path inside
   // the configured localRoots (or DSH workspace roots when localRoots is empty).
   if (input.dir && !dirWithinScanRoots(ctx, config, input.dir)) {
@@ -274,6 +283,7 @@ export async function createTicket(ctx: any, config: any = {}, input: any = {}):
       ...(input.dir && path.isAbsolute(String(input.dir)) ? { dir: String(input.dir) } : {}),
       execution,
       ...(dependsOn.length ? { dependsOn } : {}),
+      ...(safeBaseRef(input.baseRef) ? { baseRef: safeBaseRef(input.baseRef) } : {}),
       author: String(input.author ?? '').slice(0, 100),
       dryRun: input.dryRun === true,
       // Mention-triggered tickets come from comment text written by anyone who can comment on
@@ -319,10 +329,17 @@ async function createTicketPlan(ctx: any, config: any, input: any = {}): Promise
     .trim()
     .slice(0, 300)
   if (!title) throw new PlatformError('invalid', 'title is required for a ticket')
+  assertSafeBaseRef(input.baseRef)
   const trigger = TICKET_TRIGGERS.includes(input.trigger) ? input.trigger : 'manual'
   const number = input.number === undefined || input.number === null || input.number === '' ? null : String(input.number)
   const key = triggerKeyOf({ ...input, trigger, platform, project, number })
   const execution = normalizeTicketExecution(input.execution)
+  const dependsOn = Array.isArray(input.dependsOn)
+    ? [...new Set(input.dependsOn.map((d: any) => String(d ?? '').trim()).filter((d: string) => /^tkt-[A-Za-z0-9_-]+$/.test(d)))].slice(
+        0,
+        20
+      )
+    : []
   if (input.dir && !dirWithinScanRoots(ctx, config, input.dir)) {
     throw new PlatformError(
       'forbidden',
@@ -339,6 +356,8 @@ async function createTicketPlan(ctx: any, config: any, input: any = {}): Promise
     ...(key ? { triggerKey: key } : {}),
     ...(input.dir && path.isAbsolute(String(input.dir)) ? { dir: String(input.dir) } : {}),
     execution,
+    ...(dependsOn.length ? { dependsOn } : {}),
+    ...(safeBaseRef(input.baseRef) ? { baseRef: safeBaseRef(input.baseRef) } : {}),
     instructionLength: String(input.instruction ?? input.body ?? '').slice(0, 4000).length,
     ...(trigger === 'mention'
       ? { requiresApproval: true, willAutoRun: false, note: 'mention-triggered tickets need explicit ticket_run approval' }

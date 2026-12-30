@@ -14,15 +14,24 @@ export function runAsAgent<T>(actor: { agent?: string; callId?: string }, fn: ()
 
 /** Non-throwing policy question used where a write step is simply skipped (autoPr / result comment). */
 export function writeAllowed(policy: Policy, project: string): boolean {
-  return policy.writeEnabled === true && (policy.allowRepos.length === 0 || policy.allowRepos.includes(project))
+  if (policy.writeEnabled !== true) return false
+  const repos = policy.allowRepos ?? []
+  return repos.includes('*') || repos.includes(project)
 }
 
 /** Pure write-gate check shared by every write path. Throws a PlatformError on refusal. */
 export function assertWritePolicy(policy: Policy, platform: string, project: string): void {
   if (!policy.writeEnabled)
     throw new PlatformError('forbidden', 'writes are disabled: set writeEnabled=true in the plugin config', { platform })
-  if (policy.allowRepos.length > 0 && !policy.allowRepos.includes(project)) {
-    throw new PlatformError('forbidden', `project ${project} is not in allowRepos`, { platform })
+  const repos = policy.allowRepos ?? []
+  if (!repos.includes('*') && !repos.includes(project)) {
+    throw new PlatformError(
+      'forbidden',
+      repos.length === 0
+        ? `no writable repositories configured: add this project to allowRepos (or a wildcard entry to allow all)`
+        : `project ${project} is not in allowRepos`,
+      { platform }
+    )
   }
 }
 

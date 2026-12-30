@@ -16,6 +16,7 @@ const config = {
   ticketsEnabled: true,
   writeEnabled: true,
   agentWrites: true,
+  allowRepos: ['*'],
   ticketRouterEnabled: false,
   ticketLeadSessionId: 'session-lead'
 }

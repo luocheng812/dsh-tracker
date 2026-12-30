@@ -18,7 +18,7 @@ const outputs = [
       format: 'esm',
       platform: 'node',
       target: 'node22',
-      external: ['node:*'],
+      external: ['node:*', '@deepseek-ai/schemastery'],
       sourcemap: false,
       logLevel: 'warning'
     }

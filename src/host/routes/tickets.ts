@@ -13,9 +13,10 @@ import {
   pollTicketTriggers,
   needsApproval,
   approveTicket,
-  unmetDependencies
+  unmetDependencies,
+  archiveTicketSessions
 } from '../services/tickets.ts'
-import { validTicketProject } from '../domain/ticket-policy.ts'
+import { safeBaseRef, validTicketProject } from '../domain/ticket-policy.ts'
 import { PLATFORM_IDS } from '../../shared/platforms-meta.ts'
 import { PREFIX, jsonResponse, type RouteContext } from './context.ts'
 import { sendTicketMessage } from '../services/session-message.ts'
@@ -60,7 +61,7 @@ export function registerTicketRoutes(r: RouteContext): void {
       const url = new URL(request.url)
       const state = String(url.searchParams.get('state') ?? '')
       if (state && !['queued', 'running', 'waiting_input', 'done', 'failed', 'cancelled', 'skipped'].includes(state)) {
-        throw new PlatformError('invalid', 'state must be one of: queued, running, done, failed, cancelled, skipped')
+        throw new PlatformError('invalid', 'state must be one of: queued, running, waiting_input, done, failed, cancelled, skipped')
       }
       const value = await listTickets(ctx, config, { state, limit: url.searchParams.get('limit') || 100 })
       return jsonResponse({ ok: true, value: { ...value, enabled: ticketPolicy(config).enabled, policy: ticketPolicy(config) } })
@@ -105,6 +106,9 @@ export function registerTicketRoutes(r: RouteContext): void {
       // Validate the target first so a malformed request is a 400, not a misleading 403.
       if (!PLATFORM_IDS.includes(body.platform) || !validTicketProject(body.project, body.platform)) {
         throw new PlatformError('invalid', 'ticket needs platform (' + PLATFORM_IDS.join('|') + ') and project (owner/repo)')
+      }
+      if (body.baseRef !== undefined && body.baseRef !== null && body.baseRef !== '' && !safeBaseRef(body.baseRef)) {
+        throw new PlatformError('invalid', 'baseRef must be a plain branch/remote ref like origin/main')
       }
       gate(body.platform, body.project)
       // dryRun (config-level or per-request): validate and return a plan only — never write tickets.json.
@@ -181,6 +185,30 @@ export function registerTicketRoutes(r: RouteContext): void {
         { ok: true, value: { id, accepted: true, scheduled: true, alreadyScheduled: scheduling.alreadyScheduled === true } },
         202
       )
+    })
+  })
+
+  routes.push({
+    path: `${PREFIX}/ticket/sessions/archive`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: wrap(async (request) => {
+      assertTicketsEnabled()
+      const body = await readJson(request)
+      if (gateway.isDryRun(body)) {
+        return jsonResponse({ ok: true, value: await archiveTicketSessions(ctx, config, { dryRun: true }) })
+      }
+      const value = await archiveTicketSessions(ctx, config)
+      try {
+        await audit({
+          action: 'ticket.sessions.archive',
+          platform: '',
+          project: '',
+          outcome: 'ok',
+          summary: 'archived ' + value.archived + '/' + value.total + ' historical worker sessions'
+        })
+      } catch {}
+      return jsonResponse({ ok: true, value })
     })
   })
 
