@@ -63,6 +63,10 @@ export function settingsFormOf(data: any) {
     ticketPreset: values.ticketPreset || 'standard',
     ticketTimeoutSec: String(values.ticketTimeoutSec || 1200),
     ticketMaxConcurrent: String(values.ticketMaxConcurrent || 1),
+    ticketAutoRework: values.ticketAutoRework === true,
+    ticketMaxReworkRounds: String(values.ticketMaxReworkRounds || 2),
+    ticketAutoReady: values.ticketAutoReady === true,
+    ticketOrchestratorSessionId: values.ticketOrchestratorSessionId || '',
     ticketRouterEnabled: values.ticketRouterEnabled === true,
     ticketRouterSessionId: values.ticketRouterSessionId || '',
     ticketRouterCwd: values.ticketRouterCwd || '',
@@ -203,6 +207,10 @@ export function TrackerSettingsSection(_props: any) {
       ticketPreset: String(form.ticketPreset || 'standard').trim(),
       ticketTimeoutSec: Number(form.ticketTimeoutSec || 1200),
       ticketMaxConcurrent: Number(form.ticketMaxConcurrent || 1),
+      ticketAutoRework: form.ticketAutoRework === true,
+      ticketMaxReworkRounds: Number(form.ticketMaxReworkRounds || 2),
+      ticketAutoReady: form.ticketAutoReady === true,
+      ticketOrchestratorSessionId: String(form.ticketOrchestratorSessionId || '').trim(),
       ticketRouterEnabled: form.ticketRouterEnabled === true,
       ticketRouterSessionId: String(form.ticketRouterSessionId || '').trim(),
       ticketRouterCwd: String(form.ticketRouterCwd || '').trim(),
@@ -987,6 +995,73 @@ export function TrackerSettingsSection(_props: any) {
                 }
               }),
               h('span', { className: 'dtr-set-hint' }, t('settings.ticketRouterEnabled.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketAutoRework')),
+              h('input', {
+                type: 'checkbox',
+                checked: form.ticketAutoRework === true,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketAutoRework: !!e.target.checked }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketAutoRework.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketMaxReworkRounds')),
+              h('input', {
+                className: 'dtr-input dtr-set-input',
+                type: 'number',
+                min: 1,
+                max: 5,
+                value: form.ticketMaxReworkRounds,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketMaxReworkRounds: fieldValue(e) }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketMaxReworkRounds.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketAutoReady')),
+              h('input', {
+                type: 'checkbox',
+                checked: form.ticketAutoReady === true,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketAutoReady: !!e.target.checked }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketAutoReady.hint'))
+            ),
+            h(
+              'label',
+              { className: 'dtr-set-field' },
+              h('span', { className: 'dtr-set-label' }, t('settings.ticketOrchestratorSessionId')),
+              h('input', {
+                className: 'dtr-input dtr-set-input',
+                value: form.ticketOrchestratorSessionId,
+                disabled: !writableConfig || saving !== '',
+                onChange: function (e: any) {
+                  patchForm(function () {
+                    return { ticketOrchestratorSessionId: fieldValue(e) }
+                  })
+                }
+              }),
+              h('span', { className: 'dtr-set-hint' }, t('settings.ticketOrchestratorSessionId.hint'))
             ),
             h(
               'label',

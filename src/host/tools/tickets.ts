@@ -47,7 +47,19 @@ import {
 
 /** Ticket-engine tool actions: run through the same HTTP routes as the UI. */
 async function requireTicketAction(ctx: any, config: any, exec: any, action: string): Promise<void> {
-  if (['ticket_create', 'ticket_run', 'ticket_message', 'ticket_retry', 'ticket_rework', 'ticket_refresh'].includes(action)) {
+  if (
+    [
+      'ticket_create',
+      'ticket_run',
+      'ticket_message',
+      'ticket_retry',
+      'ticket_rework',
+      'ticket_refresh',
+      'ticket_poll',
+      'flow_start',
+      'ticket_epic'
+    ].includes(action)
+  ) {
     return requireOrchestratorOrHuman(ctx, config, exec, action)
   }
   return requireHumanAction(ctx, config, exec, action)
@@ -60,7 +72,15 @@ export async function runTrackerTickets(
   { ctx, config = {}, loadAccounts, fetchImpl = globalThis.fetch }: any
 ): Promise<string> {
   const policy = ticketPolicy(config)
+  const gov = policyOf(config)
   if (action === 'ticket_sessions_archive') {
+    await requireHumanAction(ctx, config, exec, 'ticket_sessions_archive')
+    if (!gov.agentWrites) {
+      throw new PlatformError(
+        'forbidden',
+        'agent writes are disabled: set agentWrites=true to archive ticket sessions from the tracker tool'
+      )
+    }
     const value = await archiveTicketSessions(ctx, config, { dryRun: args?.dryRun === true })
     const lines = [
       '# 历史工单会话归档',
@@ -176,7 +196,6 @@ export async function runTrackerTickets(
       'forbidden',
       'ticket engine is disabled: set ticketsEnabled=true in the dsh-tracker config (DSH 设置 → 项目追踪 → 工单引擎)'
     )
-  const gov = policyOf(config)
   const isDry = args.dryRun === true || gov.dryRun === true
   // Stopping a worker is a safety action: ticket_cancel is NOT behind agentWrites / writeEnabled.
   if (action === 'ticket_cancel') {
@@ -351,7 +370,15 @@ export async function runTrackerTickets(
     if (isDry) {
       return '# ticket_plan · dry-run（未启动规划）\n\n- requirement: ' + requirement.slice(0, 200) + '\n- targets: ' + targets.length
     }
-    const result = await submitPlan(ctx, config, { requirement, targets })
+    let epicId: string | undefined = args.epicId ? String(args.epicId) : undefined
+    if (epicId) {
+      const existing = await epicProgress(ctx, config, epicId)
+      if (!existing) throw new PlatformError('not_found', 'epic not found: ' + epicId)
+    } else {
+      const epic = await createEpic(ctx, config, { title: args.title || requirement.slice(0, 60), requirement, targets })
+      epicId = epic.id
+    }
+    const result = await submitPlan(ctx, config, { requirement, targets, epicId })
     return (
       '# ticket_plan · 已提交规划\n\n- plannerSessionId: ' +
       result.plannerSessionId +
@@ -359,7 +386,9 @@ export async function runTrackerTickets(
       result.requestId +
       '\n- targetCount: ' +
       result.targetCount +
-      '\n- 规划 agent 会把需求拆成 ticket 并创建；用 tickets action 查看新工单。'
+      '\n- epicId: ' +
+      epicId +
+      '\n- 规划 agent 会把需求拆成 ticket 并创建（带 parent 归属该 epic）；用 ticket_epic 查看进度。'
     )
   }
   if (action === 'ticket_help') {
@@ -531,6 +560,11 @@ export async function runTrackerTickets(
   if (action === 'ticket_epic') {
     if (args.requirement) {
       await requireTicketAction(ctx, config, exec, action)
+      if (Array.isArray(args.targets)) {
+        for (const target of args.targets) assertWritePolicy(gov, String(target?.platform ?? ''), String(target?.project ?? ''))
+      } else if (!gov.writeEnabled) {
+        throw new PlatformError('forbidden', 'writes are disabled: set writeEnabled=true in the plugin config')
+      }
       const created = await createEpic(ctx, config, { title: args.title, requirement: String(args.requirement), targets: args.targets })
       return '# epic · 已创建\n\n- epicId: ' + created.id + '\n- title: ' + created.title
     }

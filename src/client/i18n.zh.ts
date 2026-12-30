@@ -523,5 +523,14 @@ export const ZH: Dict = {
   'tickets.inbox.kind.approval': '待审批',
   'tickets.inbox.kind.review': '待评审',
   'tickets.inbox.kind.merge-ready': '可合并',
-  'tickets.inbox.kind.stuck': '卡住'
+  'tickets.inbox.kind.stuck': '卡住',
+  'tickets.inbox.kind.escalated': '待裁决',
+  'settings.ticketAutoRework': '自动返工（ticketAutoRework）',
+  'settings.ticketAutoRework.hint': '开启后，PR 反馈（CI 失败/评审要求修改）在轮次内自动排队 rework；默认关闭。',
+  'settings.ticketMaxReworkRounds': '自动返工轮次上限（ticketMaxReworkRounds）',
+  'settings.ticketMaxReworkRounds.hint': '1–5，默认 2；超限后停止自动返工并通知人。',
+  'settings.ticketAutoReady': '自动转就绪（ticketAutoReady）',
+  'settings.ticketAutoReady.hint': '允许 orchestrator 在 checks 通过后把 draft PR 标为 ready；默认关闭。',
+  'settings.ticketOrchestratorSessionId': 'Orchestrator 会话（ticketOrchestratorSessionId）',
+  'settings.ticketOrchestratorSessionId.hint': '指定编排 agent 的 DSH 会话 id；留空且启用 Router 时由 Router 会话兼任。'
 }

@@ -964,7 +964,7 @@ test('ticket_sessions_archive is a local-only one-shot cleanup with dryRun', asy
   const fs = await import('node:fs')
   fs.rmSync(state, { recursive: true, force: true })
   const ctx: any = { get: () => null, __stateDir: state }
-  const config = { ticketsEnabled: true }
+  const config = { ticketsEnabled: true, writeEnabled: true, agentWrites: true, allowRepos: ['*'] }
   const dry = await runTracker(
     { action: 'ticket_sessions_archive', dryRun: true },
     {},

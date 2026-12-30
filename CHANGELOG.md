@@ -39,6 +39,17 @@ dsh-tracker 的重要变更，遵循 [Keep a Changelog](https://keepachangelog.c
 - 新增 `ticket_sessions_archive` 工具 action 与 `POST /ticket/sessions/archive`：一次性归档历史工单 worker 会话（`ticketArchiveSession` 默认开启，结算后自动归档）。
 - 安全：web/路由相关校验与 UI 分组导航（三区）、仓库/里程碑一级页签等来自上游 v0.1.2。
 
+### Fixed
+
+- 自动返工轮次改为顶层 `autoReworkRounds` 计数，人工 rework 不再重置轮次，达到 `ticketMaxReworkRounds` 后升级而非无限循环。
+- `ticket_epic` 创建补写门禁；`ticket_sessions_archive` 拒绝 worker/Router 调用并要求 `agentWrites`。
+- orchestrator 白名单补齐 `ticket_poll` / `flow_start`，与工具门控一致。
+- 自动返工升级写入 `rework.escalatedAt` 与事件；收件箱新增 `escalated` 类型。
+- 自动返工候选包含 `failed` 且有开放 PR 的工单；`ticket_plan` 工具支持创建/复用 Epic 并返回 `epicId`。
+- 设置页新增 `ticketAutoRework`、`ticketMaxReworkRounds`、`ticketAutoReady`、`ticketOrchestratorSessionId` 字段与中英文文案。
+- `queueTicketRun` 在另一实例持有 stateDir 租约时跳过调度。
+
+
 ## [0.1.3] - 2026-12-29
 
 ### Added

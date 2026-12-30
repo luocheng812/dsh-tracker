@@ -61,6 +61,8 @@ export interface Ticket {
   parent?: string
   /** Scheduling priority: 1 (highest) .. 5 (lowest), default 3. */
   priority?: number
+  /** Number of automatic rework rounds the orchestrator has queued for this ticket (survives manual rework). */
+  autoReworkRounds?: number
   [key: string]: any
 }
 

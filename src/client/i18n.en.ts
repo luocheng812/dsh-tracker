@@ -538,5 +538,16 @@ export const EN: Dict = {
   'tickets.inbox.kind.approval': 'Approval',
   'tickets.inbox.kind.review': 'Review',
   'tickets.inbox.kind.merge-ready': 'Merge ready',
-  'tickets.inbox.kind.stuck': 'Stuck'
+  'tickets.inbox.kind.stuck': 'Stuck',
+  'tickets.inbox.kind.escalated': 'Escalated',
+  'settings.ticketAutoRework': 'Auto rework (ticketAutoRework)',
+  'settings.ticketAutoRework.hint':
+    'When on, PR feedback (CI failure / changes requested) queues a rework round within the round cap; off by default.',
+  'settings.ticketMaxReworkRounds': 'Max auto-rework rounds (ticketMaxReworkRounds)',
+  'settings.ticketMaxReworkRounds.hint': '1–5, default 2; over the cap stops auto-rework and notifies a human.',
+  'settings.ticketAutoReady': 'Auto ready (ticketAutoReady)',
+  'settings.ticketAutoReady.hint': 'Allow the orchestrator to mark a draft PR ready when checks pass; off by default.',
+  'settings.ticketOrchestratorSessionId': 'Orchestrator session (ticketOrchestratorSessionId)',
+  'settings.ticketOrchestratorSessionId.hint':
+    'DSH session id acting as the orchestrator agent; empty = the Router session when Router is enabled.'
 }

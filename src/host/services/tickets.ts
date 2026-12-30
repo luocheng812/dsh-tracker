@@ -31,7 +31,14 @@ import { execOnHost } from './remote-command.ts'
 import { anydevResolve } from './anydev-link.ts'
 import { ensureRouter, formatHelpMessage, parseHelpMessage } from './router.ts'
 import { reviewStateOf } from './pr-reflow.ts'
-import { acquireInstanceLease, assertInstanceOwner, leaseIsStale, newWorkerLease, WORKER_LEASE_TTL_MS } from './state-lease.ts'
+import {
+  acquireInstanceLease,
+  assertInstanceOwner,
+  instanceLeaseHeldByOther,
+  leaseIsStale,
+  newWorkerLease,
+  WORKER_LEASE_TTL_MS
+} from './state-lease.ts'
 import { archiveWorkerSession, waitForTicketChecks } from './ticket-runner.ts'
 
 export {
@@ -1719,6 +1726,8 @@ export function queueTicketRun(
     runningTickets.add(ticketId)
     scheduledIds.delete(ticketId)
     try {
+      // Single-writer safety: if another live instance owns the stateDir, drop this schedule.
+      if (await instanceLeaseHeldByOther(ctx, config)) return
       // Auto-run paths (poll + ticketAutoRun, pump, poll run=true, retry run=true) call this.
       // A mention ticket from untrusted comment text must wait for an explicit ticket_run /
       // approval; skip it here (leave queued) instead of turning it into a worker failure.

@@ -93,6 +93,8 @@ export const ORCHESTRATOR_ACTIONS = [
   'ticket_retry',
   'ticket_run',
   'ticket_create',
+  'ticket_poll',
+  'flow_start',
   'ticket_message',
   'ticket_router',
   'ticket_epic',

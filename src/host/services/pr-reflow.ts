@@ -1,7 +1,7 @@
 /** PR reflow: derive the review/merge-ready state from ticket.pr and refresh it from the platform (read-only). */
 import { PlatformError } from '../platforms/errors.ts'
 import { ticketPolicy } from '../domain/ticket-policy.ts'
-import { getTicket, patchTicketEvent, readState } from './ticket-store.ts'
+import { getTicket, readState, patchTicketEvent } from './ticket-store.ts'
 import { buildRegistry, defaultLoadAccounts, policyOf } from './policy.ts'
 
 export interface ReviewState {
@@ -199,7 +199,7 @@ export async function refreshOpenPrs(
   if (!policy.enabled) return { refreshed: 0, changed: 0, errors: 0 }
   const data = await readState(ctx, config)
   const candidates = data.tickets.filter(
-    (t: any) => t.state === 'done' && t.prNumber && t.pr?.state !== 'merged' && t.pr?.state !== 'closed'
+    (t: any) => (t.state === 'done' || t.state === 'failed') && t.prNumber && t.pr?.state !== 'merged' && t.pr?.state !== 'closed'
   )
   let refreshed = 0
   let changed = 0
@@ -243,7 +243,7 @@ export async function maybeAutoRework(ctx: any, config: any, ticketId: string): 
   const rs = reviewStateOf(ticket)
   if (!shouldAutoRework(ticket, rs.stage, rs.reasons))
     return { queued: false, rounds: 0, escalated: false, reason: 'no actionable feedback (stage ' + rs.stage + ')' }
-  const rounds = Number(ticket.rework?.context?.rounds ?? 0)
+  const rounds = Number(ticket.autoReworkRounds ?? 0)
   if (rounds >= auto.maxReworkRounds) {
     try {
       const { notifyHuman } = await import('./notify.ts')
@@ -264,6 +264,16 @@ export async function maybeAutoRework(ctx: any, config: any, ticketId: string): 
         signature: ticket.id + ':' + String(ticket.pr?.headSha || ticket.prNumber) + ':escalate'
       })
     } catch {}
+    try {
+      await patchTicketEvent(
+        ctx,
+        config,
+        ticketId,
+        { rework: { ...(ticket.rework || {}), escalatedAt: new Date().toISOString() } },
+        'auto_rework_escalated',
+        { rounds, max: auto.maxReworkRounds }
+      )
+    } catch {}
     return { queued: false, rounds, escalated: true, reason: 'maxReworkRounds reached' }
   }
   const signature = String(ticket.pr?.headSha || '') + ':' + rs.stage
@@ -281,9 +291,12 @@ export async function maybeAutoRework(ctx: any, config: any, ticketId: string): 
     }
   }
   // Reuse reworkTicket's state transition, then attach structured context.
-  const { reworkTicket, patchTicketEvent } = await import('./ticket-store.ts')
+  const { reworkTicket } = await import('./ticket-store.ts')
   await reworkTicket(ctx, config, ticketId, { reason })
-  await patchTicketEvent(ctx, config, ticketId, { rework: withContext }, 'auto_rework_queued', { stage: rs.stage, rounds: rounds + 1 })
+  await patchTicketEvent(ctx, config, ticketId, { rework: withContext, autoReworkRounds: rounds + 1 }, 'auto_rework_queued', {
+    stage: rs.stage,
+    rounds: rounds + 1
+  })
   try {
     const { queueTicketRun } = await import('./tickets.ts')
     queueTicketRun(ctx, config, ticketId)
@@ -308,7 +321,7 @@ export async function refreshAndAutoRework(
   let reworked = 0
   let escalated = 0
   const data = await readState(ctx, config)
-  for (const t of data.tickets.filter((x: any) => x.state === 'done' && x.prNumber)) {
+  for (const t of data.tickets.filter((x: any) => (x.state === 'done' || x.state === 'failed') && x.prNumber)) {
     try {
       const res = await maybeAutoRework(ctx, config, t.id)
       if (res.queued) reworked++

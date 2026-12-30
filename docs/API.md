@@ -122,6 +122,8 @@
 
 `allowRepos`、`ticketRepos` 接受合法多段路径（工蜂）；不安全的路径段返回 400 `invalid`。`stateDir` 不在设置页的可写字段内。
 
+工单引擎设置键：`ticketsEnabled`、`ticketAutoRun`、`ticketAutoPr`、`ticketWaitForChecks`、`ticketChecksTimeoutSec`、`ticketChecksIntervalSec`、`ticketVerifyCommand`、`ticketVerifyTimeoutSec`、`ticketCleanup`、`ticketArchiveSession`、`ticketLabels`、`ticketMentions`、`ticketRepos`、`ticketPreset`、`ticketTimeoutSec`、`ticketMaxConcurrent`、`ticketRepoMaxConcurrent`、`ticketRouterEnabled`、`ticketRouterSessionId`、`ticketRouterCwd`、`ticketRouterPreset`、`ticketLeadSessionId`、`ticketHelpTimeoutSec`、`ticketHelpTimeoutAction`、`ticketWorkerPreset`、`ticketPlannerPreset`、`ticketAutoRework`、`ticketMaxReworkRounds`、`ticketAutoReady`、`ticketOrchestratorSessionId`、`ticketRebaseBeforeRun`、`ticketResumeOnRestart`。
+
 ## 工单与 flow
 
 | 方法 | 路径 | 参数 / body | 说明 |

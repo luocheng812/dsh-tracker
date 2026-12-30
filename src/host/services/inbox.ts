@@ -8,7 +8,7 @@ import { reviewStateOf } from './pr-reflow.ts'
 
 export interface AttentionItem {
   key: string
-  kind: 'help' | 'approval' | 'review' | 'merge-ready' | 'stuck'
+  kind: 'help' | 'approval' | 'review' | 'merge-ready' | 'stuck' | 'escalated'
   ticketId: string
   title: string
   detail: string
@@ -58,6 +58,16 @@ export function computeAttention(tickets: any[], now = Date.now()): AttentionIte
         ticketId: t.id,
         title: t.title,
         detail: String(t.help.question || '').slice(0, 200),
+        at
+      })
+    }
+    if (t.rework && t.rework.escalatedAt) {
+      items.push({
+        key: 'escalated:' + t.id + ':' + String(t.rework.escalatedAt),
+        kind: 'escalated',
+        ticketId: t.id,
+        title: t.title,
+        detail: 'auto-rework reached max rounds; needs a human decision',
         at
       })
     }
